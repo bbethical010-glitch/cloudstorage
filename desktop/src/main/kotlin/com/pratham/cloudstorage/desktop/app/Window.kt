@@ -48,6 +48,7 @@ import java.awt.desktop.AppReopenedListener
 import java.net.URI
 import java.nio.file.Path
 import java.nio.file.Paths
+import javax.imageio.ImageIO
 import javax.swing.JFileChooser
 import javax.swing.JOptionPane
 import javax.swing.SwingUtilities
@@ -134,7 +135,11 @@ fun runEnablit(atLogin: Boolean) {
         }
         CompositionLocalProvider(LocalWindowExceptionHandlerFactory provides trouble) { key(trouble.window) { Window(onCloseRequest = model::closeWindow, visible = window.open, title = "Enablit", state = rememberWindowState(size = DpSize(1080.dp, 700.dp)), icon = remember { SmallCloud(color = true) }) {
             window.frame = this.window
-            LaunchedEffect(Unit) { this@Window.window.minimumSize = Dimension(1000, 640) }
+            LaunchedEffect(Unit) {
+                this@Window.window.minimumSize = Dimension(1000, 640)
+                // Without it Windows shows Java's own icon in the title bar and the taskbar.
+                AppModel::class.java.getResource("/enablit-icon.png")?.let { this@Window.window.iconImage = ImageIO.read(it) }
+            }
             val dark = isDark(view.look)
             LaunchedEffect(dark) { ThisComputer.dress(dark) }
             var over by remember { mutableStateOf(false) }
