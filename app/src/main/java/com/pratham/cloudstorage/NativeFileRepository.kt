@@ -35,7 +35,25 @@ enum class NativeFilesErrorKind {
     ACCESS_REVOKED,
     PROVIDER_UNAVAILABLE,
     STALE_CONTEXT,
-    OPERATION_FAILED
+    OPERATION_FAILED,
+    // Another device's files. What to say about them is in the problem's own words (OtherCloudWords).
+    DEVICE_OFFLINE, DEVICE_SIGN_IN, DEVICE_NO_INTERNET, DEVICE_SERVICE_DOWN, DEVICE_DRIVE, DEVICE_REFUSED;
+
+    /** The device itself can't be asked, so asking about another folder on it is no use either. */
+    val cutOff: Boolean get() = this == DEVICE_OFFLINE || this == DEVICE_SIGN_IN || this == DEVICE_NO_INTERNET || this == DEVICE_SERVICE_DOWN || this == DEVICE_DRIVE
+}
+
+/** The files of one place, for [NativeFilesController]: this phone's folder, or another device's. Every call may block. */
+interface FilesRepository {
+    fun checkCurrent()
+    fun list(path: CanonicalStoragePath): NativeFolder
+    /** The new folder. */
+    fun createFolder(parent: CanonicalStoragePath, value: String): NativeFileEntry
+    /** The item under its new name. */
+    fun rename(entry: NativeFileEntry, value: String): NativeFileEntry
+    fun delete(entries: List<NativeFileEntry>)
+    /** Into the folder [destination], under the same name. */
+    fun move(entry: NativeFileEntry, destination: CanonicalStoragePath)
 }
 
 /** Only Android provider I/O is abstracted. Authorization, traversal and verification live below. */
@@ -62,7 +80,7 @@ class NativeFileRepository(
     /** When given, deleting moves items to the shared Bin (kept 30 days) instead of erasing them. */
     private val moveToBin: ((CanonicalStoragePath) -> Unit)? = null,
     private val checkAccess: (write: Boolean) -> Unit
-) {
+) : FilesRepository {
     companion object {
         const val MAX_CHILDREN = 10_000
         const val MAX_SELECTION = 100
@@ -72,7 +90,7 @@ class NativeFileRepository(
     /** The folders this instance has listed. */
     private val listed = java.util.concurrent.ConcurrentHashMap<String, NativeDocument>()
 
-    fun checkCurrent() = checkAccess(false)
+    override fun checkCurrent() = checkAccess(false)
 
     private fun allowed(path: CanonicalStoragePath) {
         if (!StorageAccessPolicy.canAccess("OWNER", "", path.relative))
@@ -120,7 +138,7 @@ class NativeFileRepository(
         return now?.takeIf { it.id == known.id && it.name == known.name && it.directory } ?: resolve(path)
     }
 
-    fun list(path: CanonicalStoragePath): NativeFolder {
+    override fun list(path: CanonicalStoragePath): NativeFolder {
         val directory = resolve(path)
         val entries = children(directory).map { NativeFileEntry(path.child(it.name), it) }
             .filter { StorageAccessPolicy.canAccess("OWNER", "", it.path.relative) }
@@ -168,7 +186,7 @@ class NativeFileRepository(
     }
 
     /** The new folder. */
-    fun createFolder(parent: CanonicalStoragePath, value: String): NativeFileEntry {
+    override fun createFolder(parent: CanonicalStoragePath, value: String): NativeFileEntry {
         val path = name(parent, value)
         val directory = folder(parent)
         if (!directory.canCreate) throw NativeFileProblem("This provider does not allow creating folders here.")
@@ -193,7 +211,7 @@ class NativeFileRepository(
     }
 
     /** The item under its new name. */
-    fun rename(entry: NativeFileEntry, value: String): NativeFileEntry {
+    override fun rename(entry: NativeFileEntry, value: String): NativeFileEntry {
         val parent = parent(entry)
         val destination = name(parent, value)
         val siblings = children(folder(parent))
@@ -211,7 +229,11 @@ class NativeFileRepository(
         }
     }
 
-    fun delete(entries: List<NativeFileEntry>) {
+    /** No screen offers it for this phone's own folder yet. */
+    override fun move(entry: NativeFileEntry, destination: CanonicalStoragePath): Unit =
+        throw NativeFileProblem("Files in this phone's own folder can't be moved from here yet. Use a browser.")
+
+    override fun delete(entries: List<NativeFileEntry>) {
         if (entries.isEmpty() || entries.size > MAX_SELECTION) throw NativeFileProblem("Select 1–100 items to delete.")
         moveToBin?.let { bin -> moveSelectionToBin(entries, bin); return }
         val plan = mutableListOf<NativeFileEntry>()

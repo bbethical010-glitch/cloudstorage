@@ -73,7 +73,7 @@ class AndroidUiStateV2Test {
     @Test
     fun homeDoesNotWaitForTheFileList() {
         fun state(lifecycle: HostLifecycleUiState, storage: StorageAccessUiState) =
-            AndroidUiStateV2(lifecycle, storage, NativeFilesState(loading = true), RemoteClientSnapshot(), TransferSnapshot())
+            AndroidUiStateV2(lifecycle, storage, NativeFilesState(loading = true), TransferSnapshot())
         assertEquals(false, state(HostLifecycleUiState.RUNNING, StorageAccessUiState.CHECKING).dashboardLoading)
         assertEquals(true, state(HostLifecycleUiState.INITIALIZING, StorageAccessUiState.CHECKING).dashboardLoading)
     }

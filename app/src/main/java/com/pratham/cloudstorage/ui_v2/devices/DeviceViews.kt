@@ -1,0 +1,341 @@
+package com.pratham.cloudstorage.ui_v2.devices
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.CanonicalStoragePath
+import com.pratham.cloudstorage.DeviceRow
+import com.pratham.cloudstorage.DeviceSignIn
+import com.pratham.cloudstorage.JoinLinkContract
+import com.pratham.cloudstorage.NativeDocument
+import com.pratham.cloudstorage.NativeFileEntry
+import com.pratham.cloudstorage.OtherDevice
+import com.pratham.cloudstorage.OtherDevicesActions
+import com.pratham.cloudstorage.OtherDevicesState
+import com.pratham.cloudstorage.nodeIdFromUserInput
+import com.pratham.cloudstorage.transferBytes
+import com.pratham.cloudstorage.ui_v2.components.QrCodeModalV2
+import com.pratham.cloudstorage.ui_v2.components.graphite.GBottomSheet
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
+import com.pratham.cloudstorage.ui_v2.components.graphite.GCard
+import com.pratham.cloudstorage.ui_v2.components.graphite.GDialog
+import com.pratham.cloudstorage.ui_v2.components.graphite.GDivider
+import com.pratham.cloudstorage.ui_v2.components.graphite.GErrorCard
+import com.pratham.cloudstorage.ui_v2.components.graphite.GErrorLevel
+import com.pratham.cloudstorage.ui_v2.components.graphite.GIconButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GIconTile
+import com.pratham.cloudstorage.ui_v2.components.graphite.GLift
+import com.pratham.cloudstorage.ui_v2.components.graphite.GMenu
+import com.pratham.cloudstorage.ui_v2.components.graphite.GMenuItem
+import com.pratham.cloudstorage.ui_v2.components.graphite.GTextField
+import com.pratham.cloudstorage.ui_v2.components.graphite.hardShadow
+import com.pratham.cloudstorage.ui_v2.icons.Lucide
+import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteStroke
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
+
+/** This phone, as it stands in the list of devices. */
+data class ThisPhone(val storage: String, val on: Boolean)
+
+private val OtherDevice.Kind.icon: ImageVector get() = if (this == OtherDevice.Kind.PHONE) Lucide.Smartphone else Lucide.Laptop
+private fun DeviceRow.line() = when (online) { false -> "Not online"; true -> listOfNotNull(storage, "On").joinToString(" · "); null -> storage ?: "Checking…" }
+private fun ThisPhone.line() = "$storage · ${if (on) "On" else "Off"}"
+
+/** Two lines: what it is, and how it is doing with a dot that says the same in colour. */
+@Composable
+private fun TwoLines(title: String, line: String, on: Boolean?, modifier: Modifier = Modifier, soft: Color = GraphiteTheme.colors.text2) {
+    val c = GraphiteTheme.colors
+    Column(modifier) {
+        Text(title, style = EnablitTypographyV2.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (on != null) Box(Modifier.size(8.dp).clip(CircleShape).background(if (on) c.success else c.text3))
+            Text(line, style = EnablitTypographyV2.bodySmall, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Over the files: whose they are. Another device's bar is blue and stands out, so nobody deletes on the wrong one. */
+@Composable
+fun DeviceBar(phone: ThisPhone, current: DeviceRow?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c = GraphiteTheme.colors
+    val shape = RoundedCornerShape(GraphiteRadius.Card)
+    Row(
+        modifier.fillMaxWidth().then(if (current != null) Modifier.hardShadow(c.hardShadow, GLift.Card, GraphiteRadius.Card) else Modifier)
+            .clip(shape).background(if (current != null) c.tintBlue else c.surface).border(GraphiteStroke.Emphasis, c.outline, shape)
+            .clickable(role = Role.Button, onClickLabel = "Choose another device", onClick = onClick)
+            .semantics(mergeDescendants = true) {}.padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        GIconTile(current?.kind?.icon ?: Lucide.Smartphone, if (current != null) c.surface else c.tintMustard, size = 40.dp)
+        TwoLines(current?.name ?: "This phone", current?.line() ?: phone.line(), if (current != null) current.online else phone.on, Modifier.weight(1f), if (current != null) c.text else c.text2)
+        Icon(Lucide.ChevronDown, contentDescription = null, tint = c.text, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** This phone and every other device, in one framed list. */
+@Composable
+private fun DeviceList(phone: ThisPhone, state: OtherDevicesState, actions: OtherDevicesActions, withPhone: Boolean, onChoose: (String?) -> Unit) {
+    val c = GraphiteTheme.colors
+    val shape = RoundedCornerShape(GraphiteRadius.Card)
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    var renaming by remember { mutableStateOf<DeviceRow?>(null) }
+    var removing by remember { mutableStateOf<DeviceRow?>(null) }
+
+    @Composable
+    fun row(icon: ImageVector, tint: Color, name: String, line: String, on: Boolean?, open: Boolean, onClick: () -> Unit, more: (@Composable () -> Unit)?) =
+        Row(Modifier.fillMaxWidth().background(c.surface), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).clickable(role = Role.Button, onClickLabel = "Open its files", onClick = onClick)
+                    .semantics(mergeDescendants = true) { if (open) stateDescription = "Open now" }
+                    .heightIn(min = 68.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                GIconTile(icon, tint, size = 44.dp)
+                TwoLines(name, line, on, Modifier.weight(1f))
+                if (open) Icon(Lucide.Check, contentDescription = null, tint = c.text, modifier = Modifier.size(20.dp))
+            }
+            more?.invoke()
+        }
+
+    Column(Modifier.fillMaxWidth().clip(shape).border(GraphiteStroke.Emphasis, c.outline, shape)) {
+        if (withPhone) row(Lucide.Smartphone, c.tintMustard, "This phone", phone.line(), phone.on, state.current == null, { onChoose(null) }, null)
+        state.devices.forEachIndexed { index, device ->
+            if (index > 0 || withPhone) GDivider()
+            row(device.kind.icon, c.tintBlue, device.name, device.line(), device.online, withPhone && state.current?.nodeId == device.nodeId, { onChoose(device.nodeId) }) {
+                Box {
+                    GIconButton(Lucide.EllipsisVertical, "Rename or remove ${device.name}", { menuFor = device.nodeId })
+                    GMenu(menuFor == device.nodeId, { menuFor = null }, listOf(
+                        GMenuItem("Rename", Lucide.Pencil, onClick = { renaming = device }),
+                        GMenuItem("Remove from this phone", Lucide.Unplug, destructive = true, onClick = { removing = device })))
+                }
+            }
+        }
+    }
+
+    renaming?.let { device ->
+        var name by remember(device.nodeId) { mutableStateOf(device.name) }
+        GDialog("Rename", "Only this phone calls it that.", "Rename", { actions.rename(device.nodeId, name); renaming = null }, { renaming = null }, icon = Lucide.Pencil, confirmEnabled = name.isNotBlank()) {
+            GTextField(name, { name = it.take(40) }, "Name")
+        }
+    }
+    removing?.let { device ->
+        GDialog("Remove ${device.name}?", "This phone forgets it and signs out. Nothing is deleted on ${device.name}. You can add it again any time.",
+            "Remove", { actions.remove(device.nodeId); removing = null }, { removing = null }, destructive = true, icon = Lucide.Unplug)
+    }
+}
+
+/** From the bar over the files: which device's files to see. */
+@Composable
+fun ChooseDeviceSheet(phone: ThisPhone, state: OtherDevicesState, actions: OtherDevicesActions, onAdd: () -> Unit, onDismiss: () -> Unit) {
+    LaunchedEffect(Unit) { actions.look() }
+    GBottomSheet(onDismiss, "Choose a device") {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            DeviceList(phone, state, actions, withPhone = true) { actions.choose(it); onDismiss() }
+            GButton("Add a device", { onDismiss(); onAdd() }, icon = Lucide.ScanQrCode, fullWidth = true)
+            Text("Add a phone or computer that has Enablit. Scan the code it shows, or paste its link.", style = EnablitTypographyV2.bodyMedium, color = GraphiteTheme.colors.text2)
+        }
+    }
+}
+
+@Composable
+private fun PageTitle(title: String, back: String, onBack: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    GIconButton(Lucide.ArrowLeft, back, onBack)
+    Text(title, style = EnablitTypographyV2.headlineSmall, color = GraphiteTheme.colors.text, modifier = Modifier.weight(1f).semantics { heading() })
+}
+
+/** More, then Your other devices: the devices this phone knows, adding one, and this phone's own code. */
+@Composable
+fun OtherDevicesScreen(
+    phone: ThisPhone, state: OtherDevicesState, actions: OtherDevicesActions, shareCode: String,
+    /** The cloud a pasted link or code leads to, or null. */
+    parse: (String) -> JoinLinkContract.Target?,
+    onFound: (JoinLinkContract.Target) -> Unit, onChoose: (String) -> Unit, onScan: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier
+) {
+    val c = GraphiteTheme.colors
+    var pasted by rememberSaveable { mutableStateOf("") }
+    var showMyCode by remember { mutableStateOf(false) }
+    val target = parse(pasted)
+    BackHandler(onBack = onBack)
+    LaunchedEffect(state.devices.size) { actions.look() }
+    Column(modifier.fillMaxSize().background(c.bg).statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PageTitle("Your other devices", "Back", onBack)
+        Text("Open the files on your laptop or another phone, right here.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
+        if (state.devices.isNotEmpty()) DeviceList(phone, state, actions, withPhone = false) { it?.let(onChoose) }
+        GCard {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Add a device", style = EnablitTypographyV2.titleMedium, color = c.text, modifier = Modifier.semantics { heading() })
+                Text("Open Enablit on the other phone or computer and turn its cloud on. Then scan the code it shows.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
+                GButton("Scan its code", onScan, style = GButtonStyle.Primary, icon = Lucide.ScanQrCode, fullWidth = true)
+                GTextField(pasted, { if (it.length <= 512) pasted = it }, "Or paste its link", leadingIcon = Lucide.Link,
+                    error = if (pasted.isNotBlank() && target == null) (if (nodeIdFromUserInput(pasted) != null) "That device uses a different online address than this phone." else "That doesn't look like an Enablit link yet.") else null,
+                    trailing = if (pasted.isNotEmpty()) ({ GIconButton(Lucide.X, "Clear", { pasted = "" }) }) else null)
+                if (pasted.isNotBlank()) GButton("Continue", { target?.let { pasted = ""; onFound(it) } }, icon = Lucide.ArrowRight, enabled = target != null, fullWidth = true)
+            }
+        }
+        GButton("Show this phone's code", { showMyCode = true }, style = GButtonStyle.Tertiary, icon = Lucide.QrCode, fullWidth = true)
+    }
+    if (showMyCode) QrCodeModalV2(
+        title = "This phone's code", subtitle = "Scan it from Enablit on another phone (More, then Your other devices) or with its camera.",
+        qrContent = JoinLinkContract.qrPayload(shareCode), codeDisplay = shareCode, onDismiss = { showMyCode = false }
+    )
+}
+
+/** The device was found; its own username and password open it. The password is only kept while this page is open. */
+@Composable
+fun DeviceSignInScreen(page: DeviceSignIn, onSignIn: (username: String, password: String, name: String) -> Unit, onOpenInBrowser: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val c = GraphiteTheme.colors
+    var username by rememberSaveable(page.nodeId) { mutableStateOf(page.username) }
+    var password by remember(page.nodeId) { mutableStateOf("") }
+    var name by rememberSaveable(page.nodeId) { mutableStateOf(page.name) }
+    val what = when (page.kind) { OtherDevice.Kind.COMPUTER -> "computer"; OtherDevice.Kind.PHONE -> "phone"; OtherDevice.Kind.UNKNOWN -> "device" }
+    val ready = username.isNotBlank() && password.isNotEmpty() && !page.working
+    val go = { if (ready) onSignIn(username, password, name) }
+    BackHandler(onBack = onBack)
+    Column(
+        // Takes every touch, so nothing behind it can be pressed.
+        modifier.fillMaxSize().background(c.bg).pointerInput(Unit) {}
+            .statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        PageTitle("Sign in", "Back", onBack)
+        val shape = RoundedCornerShape(GraphiteRadius.Card)
+        Row(Modifier.fillMaxWidth().hardShadow(c.hardShadow, GLift.Card, GraphiteRadius.Card).clip(shape).background(c.tintBlue).border(GraphiteStroke.Emphasis, c.outline, shape)
+            .semantics(mergeDescendants = true) {}.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GIconTile(page.kind.icon, c.surface, size = 44.dp)
+            TwoLines(if (page.known) page.name else "Found a $what", when (page.online) { true -> "Its cloud is on"; false -> "Its cloud is off"; null -> if (page.problem == null) "Looking for its cloud…" else "Couldn't ask it" }, page.online, Modifier.weight(1f), c.text)
+        }
+        Text("Use the username and password for that $what, not the ones for this phone.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
+        page.problem?.let { GErrorCard(GErrorLevel.Nudge, it.title, it.why, AppProblem(it.title, it.code)) }
+        if (page.problem == null && page.online == false) Text("Open Enablit on it and turn its cloud on, then sign in.", style = EnablitTypographyV2.bodyMedium, color = c.text)
+        GTextField(username, { username = it.take(128) }, "Username", enabled = !page.working,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrect = false, imeAction = ImeAction.Next))
+        GTextField(password, { password = it.take(1024) }, "Password", enabled = !page.working, visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrect = false, imeAction = ImeAction.Next))
+        GTextField(name, { name = it.take(40) }, "What should this phone call it?", enabled = !page.working,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { go() }))
+        GButton(if (page.working) "Signing in…" else "Sign in", { go() }, style = GButtonStyle.Primary, enabled = ready, loading = page.working, fullWidth = true, modifier = Modifier.padding(top = 6.dp))
+        GButton("Open it in the browser instead", onOpenInBrowser, style = GButtonStyle.Tertiary, icon = Lucide.ExternalLink, fullWidth = true)
+    }
+}
+
+/** What can be done with one item on another device. */
+@Composable
+fun DeviceItemSheet(document: NativeDocument, device: DeviceRow, onDismiss: () -> Unit, onOpen: () -> Unit, onSave: () -> Unit, onRename: () -> Unit, onMove: () -> Unit, onDelete: () -> Unit) {
+    val c = GraphiteTheme.colors
+    val shape = RoundedCornerShape(GraphiteRadius.Card)
+    data class Choice(val icon: ImageVector, val label: String, val danger: Boolean, val act: () -> Unit)
+    val choices = buildList {
+        if (!document.directory && device.may("DOWNLOAD")) add(Choice(Lucide.Download, "Save to this phone", false, onSave))
+        add(Choice(Lucide.Eye, "Open", false, onOpen))
+        if (device.may("RENAME")) { add(Choice(Lucide.Pencil, "Rename", false, onRename)); add(Choice(Lucide.FolderInput, "Move to another folder", false, onMove)) }
+        if (device.may("DELETE")) add(Choice(Lucide.Trash2, "Move to the Bin", true, onDelete))
+    }
+    GBottomSheet(onDismiss, document.name) {
+        Text(if (document.directory) "Folder · On ${device.name}" else "${transferBytes(document.size ?: 0)} · On ${device.name}", style = EnablitTypographyV2.bodyMedium, color = c.text2)
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).clip(shape).border(GraphiteStroke.Emphasis, c.outline, shape)) {
+            choices.forEachIndexed { index, choice ->
+                if (index > 0) GDivider()
+                // Red marks what takes something away, as in GMenu.
+                val ink = if (choice.danger) c.primaryText else c.text
+                Row(Modifier.fillMaxWidth().background(c.surface).clickable(role = Role.Button) { onDismiss(); choice.act() }.heightIn(min = 52.dp).padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Icon(choice.icon, contentDescription = null, tint = ink, modifier = Modifier.size(22.dp))
+                    Text(choice.label, style = EnablitTypographyV2.titleSmall, color = ink)
+                }
+            }
+        }
+    }
+}
+
+/** Where to move [document], one folder at a time, starting in the folder it is in. */
+@Composable
+fun MoveSheet(document: NativeDocument, from: CanonicalStoragePath, device: DeviceRow, folders: suspend (CanonicalStoragePath) -> Result<List<NativeFileEntry>>, onMove: (CanonicalStoragePath) -> Unit, onDismiss: () -> Unit) {
+    val c = GraphiteTheme.colors
+    val shape = RoundedCornerShape(GraphiteRadius.Card)
+    var path by remember { mutableStateOf(from) }
+    var shown by remember { mutableStateOf<Result<List<NativeFileEntry>>?>(null) }
+    var tries by remember { mutableIntStateOf(0) }
+    LaunchedEffect(path, tries) { shown = null; shown = folders(path) }
+    GBottomSheet(onDismiss, "Move “${document.name}”") {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (path.segments.isNotEmpty()) GIconButton(Lucide.ArrowLeft, "Go up a folder", { path = CanonicalStoragePath.parse(path.segments.dropLast(1).joinToString("/")) })
+            Text(path.segments.lastOrNull() ?: "Files on ${device.name}", style = EnablitTypographyV2.titleMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() })
+        }
+        Box(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(min = 160.dp).clip(shape).background(c.surface).border(GraphiteStroke.Emphasis, c.outline, shape), contentAlignment = Alignment.Center) {
+            val now = shown
+            val inside = now?.getOrNull()?.filterNot { document.directory && it.document.id == document.id } // Not into itself.
+            when {
+                now == null -> CircularProgressIndicator(Modifier.padding(24.dp).size(28.dp).semantics { contentDescription = "Reading the folder" }, color = c.text)
+                inside == null -> Column(Modifier.padding(12.dp)) {
+                    GErrorCard(GErrorLevel.Nudge, "Can't show this folder", now.exceptionOrNull()?.message ?: "Try again.", AppProblem("Can't show this folder", "OTHER_DEVICE_FOLDERS"), fixLabel = "Try again", onFix = { tries++ })
+                }
+                inside.isEmpty() -> Text("No folders in here", style = EnablitTypographyV2.bodyMedium, color = c.text2, modifier = Modifier.padding(24.dp))
+                else -> LazyColumn(Modifier.fillMaxWidth().align(Alignment.TopStart)) {
+                    items(inside, key = { it.document.id }) { folder ->
+                        Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open folder") { path = folder.path }.heightIn(min = 52.dp).padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(Lucide.Folder, contentDescription = null, tint = c.text, modifier = Modifier.size(22.dp))
+                            Text(folder.document.name, style = EnablitTypographyV2.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Icon(Lucide.ChevronRight, contentDescription = null, tint = c.text2, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                }
+            }
+        }
+        GButton(if (path == from) "It's already here" else "Move here", { onDismiss(); onMove(path) }, style = GButtonStyle.Primary, enabled = path != from && shown?.isSuccess == true, fullWidth = true)
+        Spacer(Modifier.size(0.dp))
+    }
+}

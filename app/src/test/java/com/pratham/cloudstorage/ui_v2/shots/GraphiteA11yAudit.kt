@@ -30,15 +30,15 @@ import com.pratham.cloudstorage.NativeDocument
 import com.pratham.cloudstorage.NativeFileEntry
 import com.pratham.cloudstorage.NativeFilesState
 import com.pratham.cloudstorage.NativeFolder
-import com.pratham.cloudstorage.RemoteClientSnapshot
+import com.pratham.cloudstorage.OtherDevicesActions
+import com.pratham.cloudstorage.ui_v2.devices.DeviceSignInScreen
+import com.pratham.cloudstorage.ui_v2.devices.OtherDevicesScreen
 import com.pratham.cloudstorage.TransferItem
 import com.pratham.cloudstorage.TransferSnapshot
 import com.pratham.cloudstorage.TransferStatus
 import com.pratham.cloudstorage.ui_v2.components.weather.WeatherState
 import com.pratham.cloudstorage.ui_v2.screens.FilesScreenV2
 import com.pratham.cloudstorage.ui_v2.screens.HomeScreenV2
-import com.pratham.cloudstorage.ui_v2.screens.QrScannerPairingScreenV2
-import com.pratham.cloudstorage.ui_v2.screens.RemoteScreenV2
 import com.pratham.cloudstorage.ui_v2.screens.SettingsScreenV2
 import com.pratham.cloudstorage.ui_v2.screens.SetupFlowV2
 import com.pratham.cloudstorage.ui_v2.screens.SetupStep
@@ -118,9 +118,10 @@ class GraphiteA11yAudit {
                 onToggleGuestAccess = {}, onSetMemoryMode = {}, onUpdateRelayBaseUrl = {}, onResetPassword = {},
                 onOpenBatterySettings = {}, onOpenNotificationSettings = {}, onManageUsers = {}, onOpenRemote = {})
         },
-        "another_phone" to {
-            RemoteScreenV2(RemoteClientSnapshot(error = "HTTP 401 unauthorized"), onConnectRemote = { _, _, _, _ -> }, onDisconnectRemote = {}, onRefreshFiles = {}, onBack = {})
-        },
+        "other_devices" to { OtherDevicesScreen(DeviceSamples.phone, DeviceSamples.state(), OtherDevicesActions.NONE, "7KQ29F4M", { null }, {}, {}, {}, {}) },
+        "other_device_files" to { DeviceSamples.Files(DeviceSamples.state(DeviceSamples.laptop)) },
+        "other_device_away" to { DeviceSamples.Files(DeviceSamples.away) },
+        "device_sign_in" to { DeviceSignInScreen(DeviceSamples.refused, { _, _, _ -> }, {}, {}) },
         "problem_report" to {
             androidx.compose.foundation.layout.Column {
                 com.pratham.cloudstorage.ui_v2.components.ProblemReportSheet(com.pratham.cloudstorage.ProblemReporter.Stage.Writing(com.pratham.cloudstorage.AppProblem("Couldn't delete it", "TEST"), "0".repeat(32)))
@@ -128,7 +129,6 @@ class GraphiteA11yAudit {
         },
         "report_page" to { com.pratham.cloudstorage.DiagnosticsContent(listOf("12:01:03 APP_START"), "CONNECTED", "", false, {}, {}, {}, {}, {}) },
         "storage_gone" to { com.pratham.cloudstorage.ui_v2.screens.StorageDisconnectedScreenV2({}, {}) },
-        "pairing" to { QrScannerPairingScreenV2(onScanQr = {}, onManualConnect = {}, onClose = {}) },
     )
 
     private class Case(val screen: String, val mode: ThemeMode, val fontScale: Float, val content: @Composable () -> Unit)

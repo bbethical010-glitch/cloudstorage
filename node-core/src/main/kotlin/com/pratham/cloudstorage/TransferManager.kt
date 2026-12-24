@@ -8,7 +8,11 @@ import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
-enum class TransferSource { LOCAL, WEBRTC, RELAY, HOST_API, HOST_WEBRTC }
+enum class TransferSource {
+    LOCAL, WEBRTC, RELAY, HOST_API, HOST_WEBRTC,
+    /** Between this phone and another device that is open in its Files screen: a download is saved here, an upload goes there. */
+    OTHER_DEVICE
+}
 enum class TransferStatus(val terminal: Boolean, val label: String) {
     ACTIVE(false, "Transferring"), WAITING(false, "Waiting for sender"), VERIFYING(false, "Verifying"),
     CANCEL_REQUESTED(false, "Cancellation requested"), COMPLETED(true, "Completed"),

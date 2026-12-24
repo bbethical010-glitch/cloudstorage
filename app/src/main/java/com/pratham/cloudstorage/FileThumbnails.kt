@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.graphics.Point
 import android.graphics.pdf.PdfRenderer
+import android.media.ExifInterface
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
@@ -86,7 +87,24 @@ object FileThumbnails {
                 val scale = max.toFloat() / maxOf(width, height, 1)
                 if (scale < 1f) decoder.setTargetSize((width * scale).toInt().coerceAtLeast(1), (height * scale).toInt().coerceAtLeast(1))
             }
-        } else DocumentsContract.getDocumentThumbnail(context.contentResolver, uri, Point(max, max), null)
+        } else if (uri.scheme == "file") file(uri.path!!, max) // Another device's picture, fetched into the cache.
+        else DocumentsContract.getDocumentThumbnail(context.contentResolver, uri, Point(max, max), null)
+
+    private fun file(path: String, max: Int): Bitmap? {
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, size)
+        require(size.outWidth.toLong() * size.outHeight <= MAX_SOURCE_PIXELS) { "Too large" }
+        var sample = 1
+        while (maxOf(size.outWidth, size.outHeight) / (sample * 2) >= max) sample *= 2
+        val bitmap = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        val turn = when (ExifInterface(path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> return bitmap
+        }
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, android.graphics.Matrix().apply { postRotate(turn) }, true)
+    }
 
     private fun media(context: Context, uri: Uri, read: (MediaMetadataRetriever) -> Bitmap?): Bitmap? {
         val retriever = MediaMetadataRetriever()

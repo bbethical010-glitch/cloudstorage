@@ -5,11 +5,8 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.ComponentName
 import android.content.Intent
-import android.content.ServiceConnection
 import android.content.SharedPreferences
-import android.os.IBinder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -60,6 +57,7 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
 
     private val filesViewModel: NativeFilesViewModel by viewModels()
+    private val otherDevices = OtherDevicesHost(this)
     private lateinit var preferences: SharedPreferences
 
     private var selectedUriState = mutableStateOf<Uri?>(null)
@@ -76,24 +74,7 @@ class MainActivity : ComponentActivity() {
     private var pendingHostOperation = AndroidOperationV2.HOST_START
     private val transferOpenRequestState = mutableLongStateOf(0L)
     private var tunnelStatusState = mutableStateOf(TunnelStatus.Offline.name)
-    private var remoteSnapshotState = mutableStateOf(RemoteClientSnapshot())
-    private var remoteClientService: P2PClientService? = null
 
-    private val remoteServiceConnection = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            remoteClientService = (service as? P2PClientService.LocalBinder)?.getService()
-            remoteSnapshotState.value = P2PClientService.remoteSnapshot.value
-        }
-
-        override fun onServiceDisconnected(name: ComponentName?) {
-            remoteClientService = null
-            remoteSnapshotState.value = RemoteClientSnapshot(
-                status = RemoteConnectionStatus.DISCONNECTED,
-                error = "Remote client service disconnected"
-            )
-        }
-    }
-    
     private var healthCpuState = mutableStateOf("Not sampled")
     private var healthMemState = mutableStateOf("Not sampled")
     private var healthPingState = mutableStateOf("Not measured")
@@ -212,7 +193,6 @@ class MainActivity : ComponentActivity() {
         // Control backend check-in every 6 h (no-op until local owner setup exists).
         ControlPlane.schedule(this)
         PushNotifications.ensureChannel(this)
-        bindService(Intent(this, P2PClientService::class.java), remoteServiceConnection, Context.BIND_AUTO_CREATE)
         consumeIncomingIntent(intent)
 
         val uriStr = preferences.getString(PREF_SELECTED_URI, null)
@@ -275,6 +255,7 @@ class MainActivity : ComponentActivity() {
             EnablitThemeV2(themeMode = themeModeState.value) {
                 val filesState by filesViewModel.controller.state.collectAsState()
                 val transferSnapshot by TransferManager.snapshot.collectAsState()
+                val devices by otherDevices.model.state.collectAsState()
                 val authPrefs = remember { nodeAuthStore() }
                 val appPrefs = remember { getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
                 var hasAccount by hasAccountState
@@ -291,7 +272,6 @@ class MainActivity : ComponentActivity() {
                         filesState = filesState
                     ),
                     files = filesState,
-                    remote = remoteSnapshotState.value,
                     transfers = transferSnapshot,
                     operationError = operationErrorState.value
                 )
@@ -335,7 +315,6 @@ class MainActivity : ComponentActivity() {
                         recentEvents = recentEventsState.toList(),
                         guestAccessEnabled = guestAccessEnabledState.value,
                         memoryMode = memoryModeState.value,
-                        remoteSnapshot = remoteSnapshotState.value,
                         filesState = filesState,
                         transferSnapshot = transferSnapshot,
                         hasOwnerAccount = hasAccount,
@@ -356,7 +335,7 @@ class MainActivity : ComponentActivity() {
                         onShareInvite = { role, hours -> shareInviteForRole(role, hours) },
                         onScanQr = { scanQRCode() },
                         pendingJoinNodeId = pendingJoinNodeState.value,
-                        pendingJoinInBrowser = pendingJoinSourceState.value == JoinLinkContract.Source.WEB_LINK,
+                        pendingJoinIsComputer = pendingJoinSourceState.value == JoinLinkContract.Source.WEB_LINK,
                         onOpenInBrowser = { openInBrowser(it) },
                         onJoinHandled = {
                             pendingJoinNodeState.value = null
@@ -375,9 +354,6 @@ class MainActivity : ComponentActivity() {
                         onOpenFile = { entry -> openNativeFile(entry) },
                         onCancelTransfer = { id -> TransferManager.requestCancellation(id) },
                         onClearTransferHistory = { TransferManager.clearHistory() },
-                        onConnectRemote = { nodeId, relayUrl, username, pass -> connectRemoteClient(nodeId, relayUrl, username, pass) },
-                        onDisconnectRemote = { disconnectRemoteClient() },
-                        onRefreshRemoteFiles = { refreshRemoteFiles() },
                         onToggleGuestAccess = { toggleGuestAccess(it) },
                         onSetMemoryMode = { setMemoryMode(it) },
                         themeMode = themeModeState.value,
@@ -406,7 +382,9 @@ class MainActivity : ComponentActivity() {
                         onDismissOperation = { operationErrorState.value = null },
                         updateOffer = update.offeredVersion?.let {
                             UpdateOfferV2(update.opening, update.failed, onUpdate = { appUpdater.update(updateLauncher) }, onLater = { appUpdater.later() })
-                        }
+                        },
+                        devices = devices,
+                        deviceActions = otherDevices
                     )
                     // The reset confirmation was lost in an earlier rebuild, so "Reset your password" did nothing.
                     // Same behaviour and warning as the original dialog; the reset itself is unchanged.
@@ -484,11 +462,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 launch { filesViewModel.controller.followChanges(ServerService.filesChangedFlow) }
-                launch {
-                    P2PClientService.remoteSnapshot.collect { snapshot ->
-                        remoteSnapshotState.value = snapshot
-                    }
-                }
+                launch { otherDevices.model.watch() }
             }
         }
 
@@ -544,6 +518,7 @@ class MainActivity : ComponentActivity() {
         storageGrantValidState.value = selected?.let(::isUriPermissionValid) == true
         // Quietly: what was on screen stays there. NativeFilesViewModel starts over by itself when the folder changes.
         filesViewModel.controller.refreshQuietly()
+        otherDevices.model.resumed()
     }
 
     private fun isUriPermissionValid(uri: Uri): Boolean {
@@ -565,44 +540,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         appUpdater.close()
-        runCatching { unbindService(remoteServiceConnection) }
-        remoteClientService = null
         super.onDestroy()
     }
 
     private fun appLinkHost(): String = BuildConfig.APP_LINK_HOST.trim().ifBlank { "invite.easystoragecloud.app" }
-
-    private fun connectRemoteClient(nodeId: String, relayUrl: String, username: String, password: String) {
-        val config = runCatching { RemoteClientContract.create(nodeId, relayUrl, username, password) }
-            .getOrElse {
-                reportOperationFailure(AndroidOperationV2.REMOTE_CONNECTION, it.message ?: "Remote connection details are invalid", error = it)
-                return
-            }
-        val intent = Intent(this, P2PClientService::class.java).apply {
-            action = P2PClientService.ACTION_CONNECT_REMOTE
-            putExtra(P2PClientService.EXTRA_REMOTE_NODE_ID, config.nodeId)
-            putExtra(P2PClientService.EXTRA_REMOTE_RELAY_URL, config.relayBaseUrl)
-            putExtra(P2PClientService.EXTRA_REMOTE_USERNAME, config.username)
-            putExtra(P2PClientService.EXTRA_REMOTE_PASSWORD, config.password)
-        }
-        runCatching { ContextCompat.startForegroundService(this, intent) }
-            .onSuccess { operationErrorState.value = null }
-            .onFailure {
-                reportOperationFailure(AndroidOperationV2.REMOTE_CONNECTION, "Could not start remote client service", error = it)
-            }
-    }
-
-    private fun disconnectRemoteClient() {
-        remoteClientService?.stopClient()
-            ?: stopService(Intent(this, P2PClientService::class.java).setAction(P2PClientService.ACTION_DISCONNECT_REMOTE))
-    }
-
-    private fun refreshRemoteFiles() {
-        remoteClientService?.refreshRemoteFiles()
-            ?: run {
-                reportOperationFailure(AndroidOperationV2.REMOTE_CONNECTION, "Remote client service is unavailable")
-            }
-    }
 
     private fun showJoinTarget(target: JoinLinkContract.Target) {
         pendingJoinSourceState.value = target.source

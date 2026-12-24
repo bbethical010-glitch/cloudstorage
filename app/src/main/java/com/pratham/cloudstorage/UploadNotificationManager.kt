@@ -78,7 +78,7 @@ class UploadNotificationManager(context: Context) {
                         TransferNotificationPolicy.toPost(previous, visible.values, System.currentTimeMillis()).forEach { item ->
                             val builder = NotificationCompat.Builder(app, CHANNEL_ID)
                                 .setSmallIcon(transferGlyph(item.status))
-                                .setContentTitle(item.status.plainLabel(item.isDownload))
+                                .setContentTitle(item.plainLabel)
                                 .setContentText("${transferBytes(item.bytesTransferred)} of ${if (item.totalBytes > 0) transferBytes(item.totalBytes) else "unknown size"}")
                                 .setSubText(item.filename).setContentIntent(open).setOnlyAlertOnce(true)
                                 .setOngoing(!item.status.terminal).setAutoCancel(item.status.terminal)

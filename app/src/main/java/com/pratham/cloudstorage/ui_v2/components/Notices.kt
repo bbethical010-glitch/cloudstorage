@@ -34,6 +34,7 @@ import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.FilesNotice
 import com.pratham.cloudstorage.TransferItem
 import com.pratham.cloudstorage.TransferSnapshot
+import com.pratham.cloudstorage.TransferSource
 import com.pratham.cloudstorage.TransferStatus
 import com.pratham.cloudstorage.ui_v2.components.graphite.GLift
 import com.pratham.cloudstorage.ui_v2.components.graphite.GToast
@@ -60,6 +61,8 @@ internal class TransferBatches(private val since: Long) {
     private val counted = HashSet<String>()
     private val arrived = ArrayList<String>()
     private val sent = ArrayList<String>()
+    private val saved = ArrayList<String>()
+    private var savedIn: String? = null
     private var failed = 0
 
     /** Takes note of [snapshot]; true while something is still on its way. */
@@ -76,28 +79,37 @@ internal class TransferBatches(private val since: Long) {
     private fun count(item: TransferItem) {
         when (item.status) {
             // 206 is a part of a file: a browser playing a video asks for hundreds of them.
-            TransferStatus.COMPLETED -> if (item.responseStatus != 206) (if (item.isDownload) sent else arrived) += item.filename
+            TransferStatus.COMPLETED -> when {
+                item.responseStatus == 206 -> Unit
+                item.source == TransferSource.OTHER_DEVICE && item.isDownload -> { saved += item.filename; savedIn = item.scope.destination }
+                item.isDownload || item.source == TransferSource.OTHER_DEVICE -> sent += item.filename
+                else -> arrived += item.filename
+            }
             TransferStatus.CANCELLED -> Unit // They stopped it themselves.
-            else -> failed++
+            // What went wrong between this phone and another device was said when it happened, with the reason.
+            else -> if (item.source != TransferSource.OTHER_DEVICE) failed++
         }
     }
 
     /** The message for what ended since the last one, if anything did. */
     fun summary(): AppNotice? {
-        val done = arrived.size + sent.size
+        val done = arrived.size + sent.size + saved.size
         fun files(count: Int) = if (count == 1) "1 file" else "%,d files".format(count)
         val notice = when {
             done == 0 && failed == 0 -> null
             done == 0 -> AppNotice(false, if (failed == 1) "A file didn't finish" else "${files(failed)} didn't finish", "See Activity for what happened.", true)
+            failed == 0 && done == saved.size -> AppNotice(true, if (done == 1) "Saved to this phone" else "${files(done)} saved to this phone",
+                savedIn?.let { if (done == 1) "“${saved.single()}” is in $it." else "They're in $it." } ?: "“${saved.single()}”".takeIf { done == 1 }, true)
             else -> AppNotice(
                 failed == 0,
-                listOfNotNull(files(arrived.size).takeIf { arrived.isNotEmpty() }?.plus(" arrived"), files(sent.size).takeIf { sent.isNotEmpty() }?.plus(" sent")).joinToString(", "),
+                listOfNotNull(files(arrived.size).takeIf { arrived.isNotEmpty() }?.plus(" arrived"), files(sent.size).takeIf { sent.isNotEmpty() }?.plus(" sent"),
+                    files(saved.size).takeIf { saved.isNotEmpty() }?.plus(" saved to this phone")).joinToString(", "),
                 if (failed > 0) "${files(failed)} didn't finish. See Activity for what happened."
-                else if (done == 1) "“${(arrived + sent).single()}”" else if (sent.isEmpty()) "They're in your folder." else null,
+                else if (done == 1) "“${(arrived + sent + saved).single()}”" else if (sent.isEmpty() && saved.isEmpty()) "They're in your folder." else null,
                 true
             )
         }
-        arrived.clear(); sent.clear(); failed = 0
+        arrived.clear(); sent.clear(); saved.clear(); failed = 0
         return notice
     }
 }
@@ -115,7 +127,8 @@ internal fun NoticesV2(files: FilesNotice?, transfers: TransferSnapshot, onOpenT
     var lastSeen by rememberSaveable { mutableStateOf(files?.id ?: 0L) }
     LaunchedEffect(files?.id) {
         val notice = files ?: return@LaunchedEffect
-        if (notice.id != lastSeen) { lastSeen = notice.id; show(AppNotice(notice.done, notice.title, notice.detail, code = notice.code)) }
+        // Going back to a place whose last message was already shown doesn't show it again.
+        if (notice.id > lastSeen) { lastSeen = notice.id; show(AppNotice(notice.done, notice.title, notice.detail, code = notice.code)) }
     }
     val latest by rememberUpdatedState(transfers)
     LaunchedEffect(Unit) {

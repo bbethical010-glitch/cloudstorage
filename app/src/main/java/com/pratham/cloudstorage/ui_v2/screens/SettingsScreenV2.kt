@@ -75,7 +75,7 @@ fun SettingsScreenV2(
     onManageUsers: () -> Unit,
     onReplayTutorial: () -> Unit = {},
     onViewLogs: () -> Unit = {},
-    /** G3c: "Connect another phone" lives under More now that it has no tab of its own. */
+    /** G3c: "Your other devices" lives under More now that it has no tab of its own. */
     onOpenRemote: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -108,7 +108,7 @@ fun SettingsScreenV2(
             NavRow(Lucide.Users, "People", "Who can sign in, and what they can do", onManageUsers)
             if (onOpenRemote != null) {
                 GDivider()
-                NavRow(Lucide.Smartphone, "Connect another phone", "Open a friend's Enablit from here", onOpenRemote)
+                NavRow(Lucide.Laptop, "Your other devices", "Open the files on your laptop or another phone", onOpenRemote)
             }
         }
 

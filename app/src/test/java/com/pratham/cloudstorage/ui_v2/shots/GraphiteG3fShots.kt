@@ -11,15 +11,10 @@ import com.pratham.cloudstorage.NativeDocument
 import com.pratham.cloudstorage.NativeFileEntry
 import com.pratham.cloudstorage.NativeFilesState
 import com.pratham.cloudstorage.NativeFolder
-import com.pratham.cloudstorage.RemoteClientSnapshot
-import com.pratham.cloudstorage.RemoteConnectionStatus
-import com.pratham.cloudstorage.RemoteFile
 import com.pratham.cloudstorage.TransferItem
 import com.pratham.cloudstorage.TransferSnapshot
 import com.pratham.cloudstorage.TransferStatus
 import com.pratham.cloudstorage.ui_v2.screens.FilesScreenV2
-import com.pratham.cloudstorage.ui_v2.screens.QrScannerPairingScreenV2
-import com.pratham.cloudstorage.ui_v2.screens.RemoteScreenV2
 import com.pratham.cloudstorage.ui_v2.screens.SharedAccessControlScreenV2
 import com.pratham.cloudstorage.ui_v2.screens.TransfersScreenV2
 import com.pratham.cloudstorage.ui_v2.theme.EnablitThemeV2
@@ -79,14 +74,5 @@ class GraphiteG3fShots {
             SharedAccessControlScreenV2(shareCode = "7KQ29F4M", onCopyCode = {}, consoleUrl = "https://enablit.onrender.com/#/c/7KQ29F4M",
                 onShareInvite = { _, _ -> }, currentFolderPath = "Docs/Enablit", onManageUsers = {})
         }
-        shot("remote") {
-            RemoteScreenV2(RemoteClientSnapshot(error = "HTTP 401 unauthorized"), onConnectRemote = { _, _, _, _ -> }, onDisconnectRemote = {}, onRefreshFiles = {}, onBack = {})
-        }
-        shot("remote_connected") {
-            RemoteScreenV2(RemoteClientSnapshot(status = RemoteConnectionStatus.CONNECTED, files = listOf(
-                RemoteFile("1", "Photos", "Photos", true), RemoteFile("2", "Song.mp3", "Song.mp3", false, 4_100_000, now, "audio/mpeg"))),
-                onConnectRemote = { _, _, _, _ -> }, onDisconnectRemote = {}, onRefreshFiles = {}, onBack = {})
-        }
-        shot("pairing") { QrScannerPairingScreenV2(onScanQr = {}, onManualConnect = {}, onClose = {}) }
     }
 }

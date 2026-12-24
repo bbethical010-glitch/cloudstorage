@@ -50,7 +50,6 @@ data class AndroidUiStateV2(
     val hostLifecycle: HostLifecycleUiState,
     val storage: StorageAccessUiState,
     val files: NativeFilesState,
-    val remote: RemoteClientSnapshot,
     val transfers: TransferSnapshot,
     val operationError: AndroidOperationErrorV2? = null
 ) {

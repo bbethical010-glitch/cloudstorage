@@ -10,13 +10,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicLong
 
+/** The numbers of all notices about files. They start at the time, so they also grow from one run of the app to the next. */
+internal val fileNoticeNumbers = AtomicLong(System.currentTimeMillis())
+
 class NativeFilesViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application
     private val prefs = app.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
     private val authPrefs = app.getSharedPreferences(NodeSecurity.PREFS_NAME, Context.MODE_PRIVATE)
     private val auth = authPrefs.asKeyValueStore()
     private val rootRevision = AtomicLong()
-    val controller = NativeFilesController(viewModelScope, ::repository)
+    val controller = NativeFilesController(viewModelScope, ::repository, notices = fileNoticeNumbers)
     private val rootListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == null || key == MainActivity.PREF_SELECTED_URI) invalidate()
     }

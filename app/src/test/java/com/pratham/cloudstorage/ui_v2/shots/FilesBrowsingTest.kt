@@ -121,7 +121,7 @@ class FilesBrowsingTest {
         shadowOf(resolver).registerInputStreamSupplier(DocumentsContract.buildDocumentUriUsingTree(tree, "id/gone.txt")) { throw IllegalStateException("The drive is gone") }
         var closed = 0; var showing = ""
         rule.setContent {
-            EnablitThemeV2(themeMode = ThemeMode.LIGHT) { FileViewerV2(files, 0, tree, { showing = it.path.relative }, { opened += it.path.relative }, { closed++ }) }
+            EnablitThemeV2(themeMode = ThemeMode.LIGHT) { FileViewerV2(files, 0, com.pratham.cloudstorage.PhoneFolder(tree), { showing = it.path.relative }, { opened += it.path.relative }, { closed++ }) }
         }
         fun waitFor(text: String) = rule.waitUntil(5_000) { runCatching { rule.onNodeWithText(text).assertIsDisplayed() }.isSuccess }
         waitFor("The first file")
