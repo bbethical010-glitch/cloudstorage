@@ -69,8 +69,8 @@
     },
     "STORAGE_ACCESS_LOST": {
       "level": "stop",
-      "title": "Can't find your folder",
-      "why": "The USB drive may be unplugged, or Android took back access. Your files are still on it.",
+      "title": "Can't find your drive",
+      "why": "It may be unplugged, or Android took back access. Your files are still on it.",
       "fix": "CHOOSE_FOLDER",
       "weather": "NoFolder"
     },

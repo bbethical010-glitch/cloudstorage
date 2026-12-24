@@ -45,21 +45,16 @@ class GraphiteG0Shots {
                     isNodeRunning = running, isNodeStarting = false,
                     tunnelStatus = if (running) "Connected" else "Offline", shareCode = "842910",
                     consoleUrl = if (running) "https://relay.example/node/demo" else null,
-                    folderUri = null, cpu = "2%", memory = "142 MB", speed = "0 KB/s", recentEvents = emptyList(),
+                    folderUri = null,
                     onToggleNode = {}, onSelectFolder = {}, onCopyCode = {}, onShareInvite = { _, _ -> },
-                    onNavigateToFiles = {}, onNavigateToTransfers = {}, onNavigateToShared = {}, onNavigateToVault = {}
+                    onOpenFiles = {}
                 )
             }
         }
     }
 
     @Test fun settings() = shot("settings") {
-        SettingsScreenV2(
-            guestAccessEnabled = false, memoryMode = "Balanced", relayBaseUrl = "https://relay.example",
-            onToggleGuestAccess = {}, onSetMemoryMode = {}, themeMode = ThemeMode.SYSTEM, onSetThemeMode = {},
-            onUpdateRelayBaseUrl = {}, onResetPassword = {}, onOpenBatterySettings = {},
-            onOpenNotificationSettings = {}, onManageUsers = {}
-        )
+        SettingsScreenV2(onOpen = {}, onOpenDevices = {})
     }
 
     @Test fun transfers() = shot("transfers") {

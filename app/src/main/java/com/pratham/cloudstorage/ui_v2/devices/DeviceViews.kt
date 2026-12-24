@@ -67,6 +67,10 @@ import com.pratham.cloudstorage.transferBytes
 import com.pratham.cloudstorage.ui_v2.components.QrCodeModalV2
 import com.pratham.cloudstorage.ui_v2.components.graphite.GBottomSheet
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GChoice
+import com.pratham.cloudstorage.ui_v2.components.graphite.GChoices
+import com.pratham.cloudstorage.ui_v2.components.graphite.GListRow
+import com.pratham.cloudstorage.ui_v2.components.graphite.GPageTitle
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
 import com.pratham.cloudstorage.ui_v2.components.graphite.GCard
 import com.pratham.cloudstorage.ui_v2.components.graphite.GDialog
@@ -106,21 +110,33 @@ private fun TwoLines(title: String, line: String, on: Boolean?, modifier: Modifi
     }
 }
 
-/** Over the files: whose they are. Another device's bar is blue and stands out, so nobody deletes on the wrong one. */
+/** Over another device's files: whose they are. Blue stands out, so nobody deletes on the wrong one. */
 @Composable
-fun DeviceBar(phone: ThisPhone, current: DeviceRow?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun DeviceBar(current: DeviceRow, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = GraphiteTheme.colors
     val shape = RoundedCornerShape(GraphiteRadius.Card)
     Row(
-        modifier.fillMaxWidth().then(if (current != null) Modifier.hardShadow(c.hardShadow, GLift.Card, GraphiteRadius.Card) else Modifier)
-            .clip(shape).background(if (current != null) c.tintBlue else c.surface).border(GraphiteStroke.Emphasis, c.outline, shape)
+        modifier.fillMaxWidth().clip(shape).background(c.tintBlue).border(GraphiteStroke.Emphasis, c.outline, shape)
             .clickable(role = Role.Button, onClickLabel = "Choose another device", onClick = onClick)
-            .semantics(mergeDescendants = true) {}.padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+            .semantics(mergeDescendants = true) {}.heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        GIconTile(current?.kind?.icon ?: Lucide.Smartphone, if (current != null) c.surface else c.tintMustard, size = 40.dp)
-        TwoLines(current?.name ?: "This phone", current?.line() ?: phone.line(), if (current != null) current.online else phone.on, Modifier.weight(1f), if (current != null) c.text else c.text2)
-        Icon(Lucide.ChevronDown, contentDescription = null, tint = c.text, modifier = Modifier.size(20.dp))
+        Icon(current.kind.icon, contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp))
+        TwoLines(current.name, current.line(), current.online, Modifier.weight(1f), c.text)
+        Icon(Lucide.ChevronDown, contentDescription = null, tint = c.text, modifier = Modifier.size(22.dp))
+    }
+}
+
+/** The title of Files while it shows this phone's own drive. */
+@Composable
+fun PlaceTitle(drive: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c = GraphiteTheme.colors
+    Column(modifier.clickable(role = Role.Button, onClickLabel = "Choose another device", onClick = onClick).semantics(mergeDescendants = true) { heading() }.heightIn(min = 48.dp), verticalArrangement = Arrangement.Center) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("This phone", style = EnablitTypographyV2.headlineLarge, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Icon(Lucide.ChevronDown, contentDescription = null, tint = c.text, modifier = Modifier.size(22.dp))
+        }
+        if (drive != null) Text(drive, style = EnablitTypographyV2.bodySmall, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -176,6 +192,16 @@ private fun DeviceList(phone: ThisPhone, state: OtherDevicesState, actions: Othe
     }
 }
 
+/** The devices as plain rows, for a place where they are only opened. */
+@Composable
+internal fun DeviceLines(devices: List<DeviceRow>, onOpen: (String) -> Unit) {
+    val c = GraphiteTheme.colors
+    devices.forEachIndexed { index, device ->
+        if (index > 0) GDivider()
+        GListRow(device.name, device.line(), leading = { GIconTile(device.kind.icon, c.tintBlue) }, dot = device.online?.let { if (it) c.success else c.text3 }, onClick = { onOpen(device.nodeId) }, onClickLabel = "Open its files")
+    }
+}
+
 /** From the bar over the files: which device's files to see. */
 @Composable
 fun ChooseDeviceSheet(phone: ThisPhone, state: OtherDevicesState, actions: OtherDevicesActions, onAdd: () -> Unit, onDismiss: () -> Unit) {
@@ -187,12 +213,6 @@ fun ChooseDeviceSheet(phone: ThisPhone, state: OtherDevicesState, actions: Other
             Text("Add a phone or computer that has Enablit. Scan the code it shows, or paste its link.", style = EnablitTypographyV2.bodyMedium, color = GraphiteTheme.colors.text2)
         }
     }
-}
-
-@Composable
-private fun PageTitle(title: String, back: String, onBack: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
-    GIconButton(Lucide.ArrowLeft, back, onBack)
-    Text(title, style = EnablitTypographyV2.headlineSmall, color = GraphiteTheme.colors.text, modifier = Modifier.weight(1f).semantics { heading() })
 }
 
 /** More, then Your other devices: the devices this phone knows, adding one, and this phone's own code. */
@@ -211,7 +231,7 @@ fun OtherDevicesScreen(
     LaunchedEffect(state.devices.size) { actions.look() }
     Column(modifier.fillMaxSize().background(c.bg).statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PageTitle("Your other devices", "Back", onBack)
+        GPageTitle("Your other devices", "Back", onBack)
         Text("Open the files on your laptop or another phone, right here.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
         if (state.devices.isNotEmpty()) DeviceList(phone, state, actions, withPhone = false) { it?.let(onChoose) }
         GCard {
@@ -250,7 +270,7 @@ fun DeviceSignInScreen(page: DeviceSignIn, onSignIn: (username: String, password
             .statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        PageTitle("Sign in", "Back", onBack)
+        GPageTitle("Sign in", "Back", onBack)
         val shape = RoundedCornerShape(GraphiteRadius.Card)
         Row(Modifier.fillMaxWidth().hardShadow(c.hardShadow, GLift.Card, GraphiteRadius.Card).clip(shape).background(c.tintBlue).border(GraphiteStroke.Emphasis, c.outline, shape)
             .semantics(mergeDescendants = true) {}.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -274,35 +294,21 @@ fun DeviceSignInScreen(page: DeviceSignIn, onSignIn: (username: String, password
 /** What can be done with one item on another device. */
 @Composable
 fun DeviceItemSheet(document: NativeDocument, device: DeviceRow, onDismiss: () -> Unit, onOpen: () -> Unit, onSave: () -> Unit, onRename: () -> Unit, onMove: () -> Unit, onDelete: () -> Unit) {
-    val c = GraphiteTheme.colors
-    val shape = RoundedCornerShape(GraphiteRadius.Card)
-    data class Choice(val icon: ImageVector, val label: String, val danger: Boolean, val act: () -> Unit)
     val choices = buildList {
-        if (!document.directory && device.may("DOWNLOAD")) add(Choice(Lucide.Download, "Save to this phone", false, onSave))
-        add(Choice(Lucide.Eye, "Open", false, onOpen))
-        if (device.may("RENAME")) { add(Choice(Lucide.Pencil, "Rename", false, onRename)); add(Choice(Lucide.FolderInput, "Move to another folder", false, onMove)) }
-        if (device.may("DELETE")) add(Choice(Lucide.Trash2, "Move to the Bin", true, onDelete))
+        if (!document.directory && device.may("DOWNLOAD")) add(GChoice(Lucide.Download, "Save to this phone", act = onSave))
+        add(GChoice(Lucide.Eye, "Open", act = onOpen))
+        if (device.may("RENAME")) { add(GChoice(Lucide.Pencil, "Rename", act = onRename)); add(GChoice(Lucide.FolderInput, "Move to another folder", act = onMove)) }
+        if (device.may("DELETE")) add(GChoice(Lucide.Trash2, "Move to the Bin", danger = true, act = onDelete))
     }
     GBottomSheet(onDismiss, document.name) {
-        Text(if (document.directory) "Folder · On ${device.name}" else "${transferBytes(document.size ?: 0)} · On ${device.name}", style = EnablitTypographyV2.bodyMedium, color = c.text2)
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).clip(shape).border(GraphiteStroke.Emphasis, c.outline, shape)) {
-            choices.forEachIndexed { index, choice ->
-                if (index > 0) GDivider()
-                // Red marks what takes something away, as in GMenu.
-                val ink = if (choice.danger) c.primaryText else c.text
-                Row(Modifier.fillMaxWidth().background(c.surface).clickable(role = Role.Button) { onDismiss(); choice.act() }.heightIn(min = 52.dp).padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Icon(choice.icon, contentDescription = null, tint = ink, modifier = Modifier.size(22.dp))
-                    Text(choice.label, style = EnablitTypographyV2.titleSmall, color = ink)
-                }
-            }
-        }
+        Text(if (document.directory) "Folder · On ${device.name}" else "${transferBytes(document.size ?: 0)} · On ${device.name}", style = EnablitTypographyV2.bodyMedium, color = GraphiteTheme.colors.text2)
+        GChoices(choices, onDismiss, Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()))
     }
 }
 
-/** Where to move [document], one folder at a time, starting in the folder it is in. */
+/** Where to move [document], one folder at a time, starting in the folder it is in. [top] names the first folder. */
 @Composable
-fun MoveSheet(document: NativeDocument, from: CanonicalStoragePath, device: DeviceRow, folders: suspend (CanonicalStoragePath) -> Result<List<NativeFileEntry>>, onMove: (CanonicalStoragePath) -> Unit, onDismiss: () -> Unit) {
+fun MoveSheet(document: NativeDocument, from: CanonicalStoragePath, top: String, folders: suspend (CanonicalStoragePath) -> Result<List<NativeFileEntry>>, onMove: (CanonicalStoragePath) -> Unit, onDismiss: () -> Unit) {
     val c = GraphiteTheme.colors
     val shape = RoundedCornerShape(GraphiteRadius.Card)
     var path by remember { mutableStateOf(from) }
@@ -312,7 +318,7 @@ fun MoveSheet(document: NativeDocument, from: CanonicalStoragePath, device: Devi
     GBottomSheet(onDismiss, "Move “${document.name}”") {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (path.segments.isNotEmpty()) GIconButton(Lucide.ArrowLeft, "Go up a folder", { path = CanonicalStoragePath.parse(path.segments.dropLast(1).joinToString("/")) })
-            Text(path.segments.lastOrNull() ?: "Files on ${device.name}", style = EnablitTypographyV2.titleMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() })
+            Text(path.segments.lastOrNull() ?: top, style = EnablitTypographyV2.titleMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() })
         }
         Box(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(min = 160.dp).clip(shape).background(c.surface).border(GraphiteStroke.Emphasis, c.outline, shape), contentAlignment = Alignment.Center) {
             val now = shown
@@ -320,7 +326,7 @@ fun MoveSheet(document: NativeDocument, from: CanonicalStoragePath, device: Devi
             when {
                 now == null -> CircularProgressIndicator(Modifier.padding(24.dp).size(28.dp).semantics { contentDescription = "Reading the folder" }, color = c.text)
                 inside == null -> Column(Modifier.padding(12.dp)) {
-                    GErrorCard(GErrorLevel.Nudge, "Can't show this folder", now.exceptionOrNull()?.message ?: "Try again.", AppProblem("Can't show this folder", "OTHER_DEVICE_FOLDERS"), fixLabel = "Try again", onFix = { tries++ })
+                    GErrorCard(GErrorLevel.Nudge, "Can't show this folder", now.exceptionOrNull()?.message ?: "Try again.", AppProblem("Can't show this folder", "MOVE_FOLDERS"), fixLabel = "Try again", onFix = { tries++ })
                 }
                 inside.isEmpty() -> Text("No folders in here", style = EnablitTypographyV2.bodyMedium, color = c.text2, modifier = Modifier.padding(24.dp))
                 else -> LazyColumn(Modifier.fillMaxWidth().align(Alignment.TopStart)) {

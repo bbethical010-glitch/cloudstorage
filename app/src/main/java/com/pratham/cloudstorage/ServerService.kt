@@ -68,6 +68,7 @@ class ServerService : Service() {
         CrashRecorder.install(this)
         installAndroidNodeLog()
         TransferManager.attachJournal(FileTransferJournal(filesDir))
+        AuditLogger.attachJournal(FileAuditJournal(filesDir))
         uploadNotificationManager = UploadNotificationManager(this)
     }
 
@@ -344,7 +345,7 @@ class ServerService : Service() {
             offlineStorage = SafOfflineStorage(this, rootUri),
             shareStorage = SafShareStorage(this, rootUri),
             bin = NodeBin.store(this, rootUri),
-            search = SearchIndexManager(this, rootUri),
+            search = SearchIndexManager.shared(this, rootUri),
             sync = SyncManager(this),
             uploadJournal = File(filesDir, "upload-journal-v1"),
             nodeId = { NodeIdentity.getOrCreate(this).nodeId },

@@ -38,7 +38,7 @@ fun AndroidErrorKind.problem(): ProblemCopy = when (this) {
     AndroidErrorKind.RELAY_CONNECTION_DROPPED -> ProblemCopy(CopyLevel.Quiet, "Lost the connection for a moment", "Reconnecting now. If this keeps happening with the screen off, your phone may be pausing Enablit.", FixAction.KEEP_AWAKE, WeatherState.Waiting)
     AndroidErrorKind.RELAY_TIMEOUT -> ProblemCopy(CopyLevel.Quiet, "The internet is slow right now", "We'll keep trying. Nothing for you to do.", null, WeatherState.Waiting)
     AndroidErrorKind.RELAY_REJECTED -> ProblemCopy(CopyLevel.Nudge, "Enablit online didn't let this phone in", "Turning your cloud off and on again usually fixes it.", FixAction.RESTART_CLOUD, WeatherState.Needs)
-    AndroidErrorKind.STORAGE_ACCESS_LOST -> ProblemCopy(CopyLevel.Stop, "Can't find your folder", "The USB drive may be unplugged, or Android took back access. Your files are still on it.", FixAction.CHOOSE_FOLDER, WeatherState.NoFolder)
+    AndroidErrorKind.STORAGE_ACCESS_LOST -> ProblemCopy(CopyLevel.Stop, "Can't find your drive", "It may be unplugged, or Android took back access. Your files are still on it.", FixAction.CHOOSE_FOLDER, WeatherState.NoFolder)
     AndroidErrorKind.PERMISSION_DENIED -> ProblemCopy(CopyLevel.Nudge, "Enablit needs your OK", "Android asks before Enablit can do this.", FixAction.GIVE_PERMISSION, WeatherState.Needs)
     AndroidErrorKind.STORAGE_FULL -> ProblemCopy(CopyLevel.Nudge, "Your phone is full", "There's no room left for new files.", FixAction.SEE_SPACE, WeatherState.Needs)
     AndroidErrorKind.ALREADY_EXISTS -> ProblemCopy(CopyLevel.Inline, "That name is taken", "There's already something with that name here.", FixAction.PICK_ANOTHER_NAME, null)

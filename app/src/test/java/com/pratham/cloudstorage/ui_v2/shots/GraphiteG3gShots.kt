@@ -28,9 +28,7 @@ class GraphiteG3gShots {
 
     @Test fun screens() {
         shot("more") {
-            SettingsScreenV2(guestAccessEnabled = true, memoryMode = "Balanced", relayBaseUrl = "https://enablit.onrender.com",
-                onToggleGuestAccess = {}, onSetMemoryMode = {}, onUpdateRelayBaseUrl = {}, onResetPassword = {},
-                onOpenBatterySettings = {}, onOpenNotificationSettings = {}, onManageUsers = {}, onOpenRemote = {})
+            SettingsScreenV2(onOpen = {}, onOpenDevices = {})
         }
         shot("report") {
             DiagnosticsContent(listOf("12:01:03 APP_START", "12:01:05 TUNNEL_STATUS Connected"), "CONNECTED", "Logs copied. Paste them into your support message.",

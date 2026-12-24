@@ -7,6 +7,8 @@ import android.content.pm.ProviderInfo
 import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
+import com.pratham.cloudstorage.AuditAction
+import com.pratham.cloudstorage.AuditLogger
 import com.pratham.cloudstorage.DEFAULT_PORT
 import com.pratham.cloudstorage.NodeSecurity
 import com.pratham.cloudstorage.ServerService
@@ -60,6 +62,7 @@ class HostRoutesContractTest {
     @Before fun start() {
         assumeTrue("Port $DEFAULT_PORT is in use on this machine", runCatching { ServerSocket(DEFAULT_PORT, 1, InetAddress.getByName("127.0.0.1")).close() }.isSuccess)
         FakeAndroidKeyStore.install()
+        AuditLogger.forget()
         drive = temporary.newFolder("drive").canonicalFile
         FakeDriveProvider.root = drive
         FakeDriveProvider.order = ::stable
@@ -195,6 +198,12 @@ class HostRoutesContractTest {
         assertEquals(before, drive.walkTopDown().map { it.path }.toSet())
         assertEquals(200, code("owner", "GET", "/api/files?path=Photos").first)
         assertTrue("still in the Bin", code("owner", "GET", "/api/bin").second.contains(binned))
+    }
+
+    /** Both have no path of their own, and the owner must be able to tell them apart in the history. */
+    @Test fun aLinkToTheWholeDriveIsNotAnInvitation() {
+        assertTrue(call("owner", "POST", "/api/shares", json("""{"path":""}""")).contains("\"token\""))
+        assertEquals("/", AuditLogger.history.value.first { it.action == AuditAction.SHARE_CREATED }.path)
     }
 
     /** One folder deep inside cannot be read: the browser must never get a whole-looking zip with its files missing. */

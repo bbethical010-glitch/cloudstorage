@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -98,7 +99,7 @@ internal fun GCheckSquare(checked: Boolean, modifier: Modifier = Modifier, fill:
 fun GTextLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = GraphiteTheme.colors
     Box(
-        modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick),
+        modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(

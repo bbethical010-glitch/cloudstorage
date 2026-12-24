@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.components.graphite
 
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -228,6 +229,14 @@ fun <T> GSegmented(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Four choices don't fit side by side at large text: words would break, so they stand in pairs.
+    if (options.size > 3 && LocalDensity.current.fontScale > 1.3f) Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.chunked(2).forEach { SegmentRow(it, selected, onSelect, Modifier) }
+    } else SegmentRow(options, selected, onSelect, modifier)
+}
+
+@Composable
+private fun <T> SegmentRow(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier) {
     val c = GraphiteTheme.colors
     val shape = RoundedCornerShape(GraphiteRadius.Button)
     Row(

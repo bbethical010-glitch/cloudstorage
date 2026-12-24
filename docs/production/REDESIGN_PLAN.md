@@ -238,7 +238,7 @@ fixed separately, under its own name.
   emits. They are additive only; auth and share logic are unchanged. Tour missions 2 and 4 and setup step 6
   complete on these real events.
 - Users who finished the old tour (`tutorial_completed_v3`) get a one-time, dismissible "Learn by doing" card on
-  Home. More → Show me around replays the tour.
+  Home. More → Show me around replays the tour. Since 2026-12-24 what each tab holds is in [PHONE_LAYOUT](PHONE_LAYOUT.md).
 - No support channel or store listing exists yet. "Send a report" and "Contact support" become "Copy details for
   support"; "Update now" is left out until there is a store listing.
 - G3 is committed in parts (G3a–G3g), each after `check:ui` and `check:gradle`, with the full gate before push.

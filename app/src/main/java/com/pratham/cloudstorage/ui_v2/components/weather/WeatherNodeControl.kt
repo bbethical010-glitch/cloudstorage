@@ -18,6 +18,8 @@ import androidx.compose.ui.platform.LocalView
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -79,13 +81,13 @@ fun WeatherNodeControl(
         label = "cloud-press",
     )
     val view = LocalView.current
-    Column(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .hardShadow(c.hardShadow, GLift.Dialog, GraphiteRadius.Dialog)
             .graphicsLayer { translationX = sink * GLift.Dialog.toPx(); translationY = sink * GLift.Dialog.toPx() }
             .clip(shape)
-            .background(if (isNodeRunning || isNodeStarting) c.tintBlue else c.surface)
+            .background(when { weather == WeatherState.NoFolder -> c.tintRed; isNodeRunning || isNodeStarting -> c.tintBlue; else -> c.surface })
             .border(GraphiteStroke.Emphasis, c.outline, shape)
             .clickable(
                 interactionSource = interaction,
@@ -98,20 +100,17 @@ fun WeatherNodeControl(
                     onToggle()
                 }
             )
-            .padding(vertical = 24.dp, horizontal = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .heightIn(min = 132.dp)
+            .padding(start = 10.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        WeatherElement(weather, size = 152.dp)
-        Text(
-            weather.line,
-            style = GraphiteType.figure,
-            color = c.text,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { heading() }
-        )
-        Text(shownHint, style = EnablitTypographyV2.bodyMedium, color = c.text, textAlign = TextAlign.Center)
-        if (tapCue != null) Text(tapCue, style = EnablitTypographyV2.labelMedium, color = c.text, textAlign = TextAlign.Center)
+        WeatherElement(weather, size = 108.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(weather.line, style = EnablitTypographyV2.titleLarge, color = c.text, modifier = Modifier.semantics { heading() })
+            Text(shownHint, style = EnablitTypographyV2.bodyMedium, color = c.text)
+            if (tapCue != null) Text(tapCue, style = EnablitTypographyV2.labelMedium, color = c.text)
+        }
     }
 }
 

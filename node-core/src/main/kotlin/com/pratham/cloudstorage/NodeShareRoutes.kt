@@ -40,11 +40,16 @@ fun Route.nodeShareRoutes(
     shares: PublicShareAccess,
     storage: ShareStorage,
     /** Called after a share link is really created (G3: audit event for the "share something" mission). */
-    onShareCreated: (path: String) -> Unit = {},
+    onShareCreated: (path: String, actor: String) -> Unit = { _, _ -> },
+    /** Called after someone stopped a share link that still worked. */
+    onShareStopped: (actor: String) -> Unit = {},
+    /** Called after someone added or got a file through a share link. They have no name: a link needs no account. */
+    onShareUsed: (action: AuditAction, path: String) -> Unit = { _, _ -> },
     shareUrl: (ApplicationCall, String) -> String
 ) {
     fun ApplicationCall.principal(): PublicShareAccess.Principal? =
         (NodeSecurity.sessionStatus(prefs, nodeSessionToken()) as? NodeSecurity.SessionStatus.Valid)?.record?.let(PublicShareAccess.Principal::fromSession)
+    fun ApplicationCall.actor(): String = (NodeSecurity.sessionStatus(prefs, nodeSessionToken()) as? NodeSecurity.SessionStatus.Valid)?.record?.displayName ?: "Someone"
     suspend fun ApplicationCall.body(): com.google.gson.JsonObject {
         val text = receiveText()
         require(text.length <= 16_384)
@@ -151,7 +156,7 @@ fun Route.nodeShareRoutes(
             when (result) {
                 is PublicShareAccess.Result.Allowed -> {
                     call.respond(payload(result.value) + ("shareUrl" to shareUrl(call, result.value.token)))
-                    onShareCreated(path.relative)
+                    onShareCreated(path.relative, call.actor())
                 }
                 is PublicShareAccess.Result.Denied -> call.denied(result)
             }
@@ -174,7 +179,7 @@ fun Route.nodeShareRoutes(
                 NodeSecurity.withSession(prefs, call.nodeSessionToken()) { shares.revoke(PublicShareAccess.Principal.fromSession(it), call.parameters["token"].orEmpty()) }
             } ?: return@action call.respond(HttpStatusCode.Unauthorized)
             when (result) {
-                is PublicShareAccess.Result.Allowed -> call.respond(mapOf("revoked" to result.value))
+                is PublicShareAccess.Result.Allowed -> { call.respond(mapOf("revoked" to result.value)); if (result.value) onShareStopped(call.actor()) }
                 is PublicShareAccess.Result.Denied -> call.denied(result)
             }
         }
@@ -214,6 +219,7 @@ fun Route.nodeShareRoutes(
                     })
                 }
             }
+            onShareUsed(AuditAction.FILE_DOWNLOAD, access.path.relative)
         }
     }
     get("/share/{token}/download-archive") {
@@ -238,6 +244,7 @@ fun Route.nodeShareRoutes(
                 }
                 zip.finish()
             }
+            onShareUsed(AuditAction.FILE_DOWNLOAD, access.path.relative)
         }
     }
     post("/share/{token}/upload") {
@@ -280,6 +287,7 @@ fun Route.nodeShareRoutes(
                 committed = staged.commit { shares.authorize(access.share.token, PublicShareAccess.Operation.UPLOAD, destination.relative, call.grant()) is PublicShareAccess.Result.Allowed }
                 if (!committed) throw java.io.IOException("Unable to commit upload")
                 call.respond(mapOf("success" to true, "bytesWritten" to count))
+                onShareUsed(AuditAction.FILE_UPLOAD, destination.relative)
             } finally {
                 TransferManager.finish(transferId, if (committed) TransferStatus.COMPLETED else if (publishing) TransferStatus.NEEDS_REVIEW else TransferStatus.FAILED)
                 if (!committed) staged.abort()

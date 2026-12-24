@@ -1587,3 +1587,15 @@ How it works: [OTHER_DEVICES](OTHER_DEVICES.md). Needs a phone and a computer (a
 - [ ] Close the app fully and open it: the sign-in is still there. After 24 hours: "Sign in to … again", then the same folder.
 - [ ] This phone's cloud off, app in the background during a long save: note how long Android lets it run.
 - [ ] TalkBack on the device bar, the list and the sign-in page.
+
+## New layout of the phone app (2026-12-24): DEFERRED_TESTS
+
+How it works: [PHONE_LAYOUT](PHONE_LAYOUT.md). Test files only in an own subfolder.
+
+- [ ] Install over the current app: the folder, sign-in and favorites made in a browser are still there.
+- [ ] Home with a real pen drive: its name and room are right. Pull it out: "Can't find your drive"; plug it in and tap Look again.
+- [ ] Recent, search and Favorites on a drive with thousands of files: how long the first reading takes, and that Home stays smooth meanwhile.
+- [ ] Rename, move, star and delete from Recent and from a search; Put back; Empty the Bin. A browser shows each.
+- [ ] A browser adds, opens and deletes files: each is in Activity with the right name. Close the app fully: the history is still there.
+- [ ] Scan a page into an open folder, and once with the drive pulled out: an error with a report link, and no picture left in the gallery.
+- [ ] Largest text, TalkBack and turning the phone on Home, Files, its search, and the sheets.

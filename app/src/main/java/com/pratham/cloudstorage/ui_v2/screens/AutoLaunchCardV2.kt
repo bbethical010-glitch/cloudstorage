@@ -23,17 +23,12 @@ import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.AutoLaunchGuidance
 import com.pratham.cloudstorage.BackgroundAccess
 
-/**
- * Shown on phones whose OEM blocks start-after-reboot unless "Auto launch" is allowed, once the
- * battery exemption is in place (one card at a time), until the owner confirms it is on.
- */
-@Composable
-fun AutoLaunchCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val family = remember { AutoLaunchGuidance.currentFamily() } ?: return
-    val acknowledged = remember { mutableStateOf(AutoLaunchGuidance.isAcknowledged(context)) }
-    if (!isNodeRunning || acknowledged.value || !BackgroundAccess.isExempt(context)) return
+/** The phone's maker blocks starting after a restart unless "Auto launch" is allowed, and nobody said it is. */
+internal fun autoLaunchToDo(context: android.content.Context): Boolean = AutoLaunchGuidance.currentFamily() != null && !AutoLaunchGuidance.isAcknowledged(context)
 
+/** How to allow "Auto launch" on this phone. Android doesn't say whether it is on, so the person does. */
+@Composable
+fun AutoLaunchCardV2(family: AutoLaunchGuidance.Family, onAllowed: () -> Unit, modifier: Modifier = Modifier) {
     val copy = NoticeKind.AUTO_LAUNCH.problem()
     ProblemCard(
         copy = copy,
@@ -41,9 +36,6 @@ fun AutoLaunchCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxWidth(),
         why = "${copy.why} ${AutoLaunchGuidance.steps(family)}",
         secondaryLabel = "It's on",
-        onSecondary = {
-            AutoLaunchGuidance.acknowledge(context)
-            acknowledged.value = true
-        },
+        onSecondary = onAllowed,
     )
 }

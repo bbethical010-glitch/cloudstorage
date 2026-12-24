@@ -16,7 +16,7 @@ internal class TestNativeDocuments : NativeDocuments {
     var deleteFailure: String? = null
     var adjustedName = false
     fun add(path: String, directory: Boolean = false): NativeDocument = NativeDocument(
-        "id:$path", path.substringAfterLast('/'), directory, 7, 123, "text/plain", true, true, true
+        "id:$path", path.substringAfterLast('/'), directory, 7, 123, "text/plain", true, true, true, true
     ).also { rows[path] = it }
     private fun path(document: NativeDocument) = rows.entries.single { it.value.id == document.id }.key
     override fun root() = root
@@ -44,6 +44,13 @@ internal class TestNativeDocuments : NativeDocuments {
         writes += "delete:${document.name}"
         if (deleteFailure == document.name) throw IOException("Provider failed")
         rows.remove(path(document))
+    }
+    override fun move(document: NativeDocument, from: NativeDocument, to: NativeDocument): NativeDocument {
+        writes += "move:${document.name}"
+        val old = path(document); val new = listOf(path(to), document.name).filter { it.isNotEmpty() }.joinToString("/")
+        assertEquals(path(from), old.substringBeforeLast('/', ""))
+        for (key in rows.keys.filter { it == old || it.startsWith("$old/") }) rows[new + key.removePrefix(old)] = rows.remove(key)!!
+        return rows.getValue(new)
     }
     override fun readUri(document: NativeDocument) = "content://test/tree/root/document/${document.id}"
     /** Runs before a question about one document. */

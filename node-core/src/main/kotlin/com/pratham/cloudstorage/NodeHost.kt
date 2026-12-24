@@ -27,6 +27,8 @@ import java.util.zip.ZipOutputStream
  * times, about 66 KB of headers on one reply, over the limits proxies and browsers allow (device run 2026-12-22).
  */
 fun ApplicationCall.setVaultRoleHeader(role: String) {
+    // The history asks who it was after a file is sent; a header can no longer be set then, and trying to would end the request.
+    if (response.isCommitted) return
     if (response.headers["X-Vault-Role"] == null) response.header("X-Vault-Role", role)
 }
 

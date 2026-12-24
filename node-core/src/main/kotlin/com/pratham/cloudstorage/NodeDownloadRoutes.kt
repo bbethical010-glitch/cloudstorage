@@ -67,6 +67,7 @@ fun Route.nodeDownloadRoutes(host: NodeHost) = with(host) {
                 }
                 // Fix 2: Emit activity for download
                 activity.emit("download", fileName, call.getActorName(), authorizationPaths = listOf(targetPath))
+                AuditLogger.done(AuditAction.FILE_DOWNLOAD, targetPath, call.getActorName(), fileLength)
             }
         } else {
             call.respond(HttpStatusCode.NotFound, "File not found or unreadable")
@@ -112,6 +113,7 @@ fun Route.nodeDownloadRoutes(host: NodeHost) = with(host) {
                 call.writeScopedZip(zip, folderDoc, path, top = top)
                 zip.finish()
             }
+            AuditLogger.done(AuditAction.FILE_DOWNLOAD, path, call.getActorName())
         } catch (e: Exception) {
             if (e is StorageNotAnsweringException) throw e
             NodeLog.e("DownloadFolder", "Error creating ZIP", e)
@@ -144,6 +146,7 @@ fun Route.nodeDownloadRoutes(host: NodeHost) = with(host) {
                 call.writeScopedZip(zipOut, targetFolder, folderPath, top = top)
                 zipOut.finish()
             }
+            AuditLogger.done(AuditAction.FILE_DOWNLOAD, folderPath, call.getActorName())
         } else {
             call.respond(HttpStatusCode.NotFound, mapOf("error" to "Folder not found"))
         }
@@ -155,6 +158,7 @@ fun Route.nodeDownloadRoutes(host: NodeHost) = with(host) {
 
         val root = storage.root() ?: return@get call.respond(HttpStatusCode.NotFound)
 
+        val sent = mutableListOf<String>()
         call.respondTrackedDownload(contentType = ContentType.parse("application/zip"), status = HttpStatusCode.OK) {
             val zipOut = ZipOutputStream(this)
 
@@ -175,8 +179,11 @@ fun Route.nodeDownloadRoutes(host: NodeHost) = with(host) {
                     targetFile.input()?.use { AuthorizedStorageIo.copy(it, zipOut, fullPath, call.allowedStorage()) }
                     zipOut.closeEntry()
                 }
+                sent += fullPath
             }
             zipOut.finish()
         }
+        val actor = call.getActorName()
+        sent.forEach { AuditLogger.done(AuditAction.FILE_DOWNLOAD, it, actor) }
     }
 }
