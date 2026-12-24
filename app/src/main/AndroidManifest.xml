@@ -14,8 +14,12 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <!-- enableOnBackInvokedCallback: Android 16 stops sending the Back key, which is all that the menus and bottom sheets of
+         the Compose version in use listen for; Back would leave the app instead of closing them. This keeps the key.
+         Google calls it temporary: remove it together with a newer Compose. See docs/production/ANDROID_16.md. -->
     <application
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="false"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
@@ -25,7 +29,7 @@
         android:theme="@style/Theme.AndroidCloudStorage"
         android:networkSecurityConfig="@xml/network_security_config"
         android:usesCleartextTraffic="false"
-        tools:targetApi="31">
+        tools:targetApi="33">
 
         <activity
             android:name=".MainActivity"

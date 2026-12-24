@@ -52,8 +52,8 @@ jobs:
           # The legacy 'tools' package (the action's default) no longer exists in current cmdline-tools.
           packages: platform-tools
 
-      - name: Install Android SDK 35
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Android SDK 36
+        run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
 
       - name: Pin npm 10.9.8
         run: |
