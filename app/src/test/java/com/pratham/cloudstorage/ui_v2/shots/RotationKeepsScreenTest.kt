@@ -63,7 +63,8 @@ class RotationKeepsScreenTest {
         restore.emulateSavedInstanceStateRestore()
         rule.waitForIdle()
         rule.onNodeWithText("Holiday").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Refresh").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Sort files: Name").performClick()
+        rule.onNodeWithText("Refresh").assertIsDisplayed()
     }
 
     @Test

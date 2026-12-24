@@ -61,7 +61,7 @@ class FilesBrowsingTest {
     private fun show() = rule.setContent {
         EnablitThemeV2(themeMode = ThemeMode.LIGHT) {
             FilesScreenV2(state, tree, { went += it.relative }, {}, {}, { _, _ -> }, {}, { opened += it.path.relative }, {}, {}, {},
-                onView = { files, index -> viewed = files.map { it.path.relative } to index })
+                onView = { files, index, _ -> viewed = files.map { it.path.relative } to index })
         }
     }
 

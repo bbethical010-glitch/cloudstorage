@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -42,7 +43,9 @@ fun StorageDisconnectedScreenV2(
     onSelectFolder: () -> Unit,
     onRetry: () -> Unit,
     lastKnownLocation: String = "Your storage folder",
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Stays over it: the way to the files on another device, which are still there. */
+    top: (@Composable () -> Unit)? = null
 ) {
     val c = GraphiteTheme.colors
     val copy = AndroidErrorKind.STORAGE_ACCESS_LOST.problem()
@@ -50,12 +53,14 @@ fun StorageDisconnectedScreenV2(
         modifier = modifier
             .fillMaxSize()
             .background(c.bg)
+            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 32.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        WeatherElement(WeatherState.NoFolder, size = 184.dp)
+        top?.invoke()
+        WeatherElement(WeatherState.NoFolder, size = 160.dp)
         Text(copy.title, style = EnablitTypographyV2.headlineLarge, color = c.text, textAlign = TextAlign.Center,
             modifier = Modifier.semantics { heading() })
         Text(copy.why, style = EnablitTypographyV2.bodyLarge, color = c.text2, textAlign = TextAlign.Center)

@@ -19,7 +19,9 @@ import kotlinx.coroutines.withContext
 
 /** The same real handlers are reached by relay/HTTP/P2P and durable JVM route tests. */
 fun Route.nodeOfflineRoutes(prefs: KeyValueStore, storage: OfflineStorage, nodeId: () -> String,
-    rootAvailable: () -> Boolean, fileMutex: Mutex, storageId: String = UUID.randomUUID().toString(), receipts: OfflineReceipts = OfflineReceipts()) {
+    rootAvailable: () -> Boolean, fileMutex: Mutex, storageId: String = UUID.randomUUID().toString(), receipts: OfflineReceipts = OfflineReceipts(),
+    /** Called once for each change that was really made. */
+    onDone: (operation: String, path: String, actor: String) -> Unit = { _, _, _ -> }) {
     fun ApplicationCall.allowed(ticket: OfflineReceipts.Ticket? = null): (String) -> Boolean {
         val principal = storagePrincipal()
         return { path ->
@@ -65,6 +67,7 @@ fun Route.nodeOfflineRoutes(prefs: KeyValueStore, storage: OfflineStorage, nodeI
                     block()
                     ticket.state = "COMPLETED"
                 } }
+                onDone(ticket.operation, ticket.path, storagePrincipal().session.displayName)
             } catch (_: OfflineCancelled) { ticket.state = "CANCELLED"; ticket.error = "OFFLINE_CANCELLED" }
               catch (_: OfflineConflict) { ticket.state = "CONFLICT"; ticket.error = "OFFLINE_CONFLICT" }
               catch (_: StorageDeniedException) { ticket.state = "NEEDS_REVIEW"; ticket.error = "AUTHORITY_CHANGED" }

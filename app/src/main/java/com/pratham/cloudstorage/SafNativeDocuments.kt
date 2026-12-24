@@ -50,7 +50,8 @@ internal class SafNativeDocuments(private val context: Context, private val tree
             mime == Document.MIME_TYPE_DIR, number(Document.COLUMN_SIZE), number(Document.COLUMN_LAST_MODIFIED), mime,
             flags and Document.FLAG_DIR_SUPPORTS_CREATE.toLong() != 0L,
             flags and Document.FLAG_SUPPORTS_RENAME.toLong() != 0L,
-            flags and Document.FLAG_SUPPORTS_DELETE.toLong() != 0L)
+            flags and Document.FLAG_SUPPORTS_DELETE.toLong() != 0L,
+            flags and Document.FLAG_SUPPORTS_MOVE.toLong() != 0L)
     }
 
     private fun document(target: Uri): NativeDocument = query(target).singleOrNull()
@@ -81,6 +82,11 @@ internal class SafNativeDocuments(private val context: Context, private val tree
     override fun delete(document: NativeDocument) {
         if (!DocumentsContract.deleteDocument(resolver, uri(document.id)))
             throw NativeFileProblem("The provider did not confirm deletion.")
+    }
+    override fun move(document: NativeDocument, from: NativeDocument, to: NativeDocument): NativeDocument {
+        val moved = DocumentsContract.moveDocument(resolver, uri(document.id), uri(from.id), uri(to.id))
+            ?: throw NativeFileProblem("The provider did not confirm the move.")
+        return document(moved)
     }
     override fun readUri(document: NativeDocument): String = uri(document.id).toString()
     override fun reread(document: NativeDocument): NativeDocument = document(uri(document.id))

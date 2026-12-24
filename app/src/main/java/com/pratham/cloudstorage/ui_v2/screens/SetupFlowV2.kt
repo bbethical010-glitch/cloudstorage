@@ -455,7 +455,7 @@ private fun ColumnScope.TurnOnStep(
     }
     Text("The first time can take up to a minute while Enablit online wakes up.", style = EnablitTypographyV2.bodySmall, color = c.text2)
     if (isNodeRunning && reachability != HostReachability.CONNECTING && !reachable) {
-        RelayIssueCardV2(isNodeRunning = true)
+        rememberConnectionIssue(true)?.let { RelayIssueCardV2(it) }
     }
     if (isNodeRunning) GButton("Go on without waiting", onNext, style = GButtonStyle.Tertiary, fullWidth = true)
 }

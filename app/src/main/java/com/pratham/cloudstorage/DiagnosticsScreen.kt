@@ -181,7 +181,7 @@ internal fun DiagnosticsContent(
         item {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 com.pratham.cloudstorage.ui_v2.components.graphite.GIconButton(
-                    com.pratham.cloudstorage.ui_v2.icons.Lucide.ArrowLeft, "Back to More", onBack, tint = c.text
+                    com.pratham.cloudstorage.ui_v2.icons.Lucide.ArrowLeft, "Back", onBack, tint = c.text
                 )
                 Text("Report a problem", style = type.headlineSmall, color = c.text, modifier = Modifier.semantics { heading() })
             }

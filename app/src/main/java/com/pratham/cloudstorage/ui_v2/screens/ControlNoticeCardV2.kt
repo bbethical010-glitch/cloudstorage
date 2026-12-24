@@ -42,12 +42,15 @@ internal fun controlNoticeFor(state: ControlState, versionName: String, now: Lon
 }
 
 @Composable
-fun ControlNoticeCardV2(modifier: Modifier = Modifier) {
+internal fun rememberControlNotice(): ControlNotice? {
     val context = LocalContext.current
     val flow = remember { ControlPlane.stateFlow(context) }
     val state by flow.collectAsState()
-    val notice = state?.let { controlNoticeFor(it, BuildConfig.VERSION_NAME, System.currentTimeMillis()) } ?: return
+    return state?.let { controlNoticeFor(it, BuildConfig.VERSION_NAME, System.currentTimeMillis()) }
+}
 
+@Composable
+internal fun ControlNoticeCardV2(notice: ControlNotice, modifier: Modifier = Modifier) {
     val copy = notice.kind.problem()
     ProblemCard(
         copy = copy,

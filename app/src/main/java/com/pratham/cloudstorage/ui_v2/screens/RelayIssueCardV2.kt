@@ -34,23 +34,28 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.AndroidErrorCatalog
+import com.pratham.cloudstorage.AndroidErrorKind
 import com.pratham.cloudstorage.RelayDiagnostics
 import com.pratham.cloudstorage.ServerService
 
-/** Explains, in plain words, why your link is not working right now; hidden while connected or stopped. */
+/** Why your link is not working right now, or null while connected or stopped. */
 @Composable
-fun RelayIssueCardV2(isNodeRunning: Boolean, modifier: Modifier = Modifier, onOpenSettings: (() -> Unit)? = null) {
+internal fun rememberConnectionIssue(isNodeRunning: Boolean): AndroidErrorKind? {
     val status by ServerService.tunnelStatusFlow.collectAsState()
     val diagnostics by RelayDiagnostics.state.collectAsState()
-    val online = rememberDeviceOnline()
-    val issue = AndroidErrorCatalog.relayIssue(
+    return AndroidErrorCatalog.relayIssue(
         nodeRunning = isNodeRunning,
         status = status,
         category = diagnostics.lastExceptionMessage,
         dnsFailed = diagnostics.dnsError.isNotBlank(),
-        deviceOnline = online,
-    ) ?: return
+        deviceOnline = rememberDeviceOnline(),
+    )
+}
 
+@Composable
+internal fun RelayIssueCardV2(issue: AndroidErrorKind, modifier: Modifier = Modifier, onOpenSettings: (() -> Unit)? = null) {
+    val status by ServerService.tunnelStatusFlow.collectAsState()
+    val diagnostics by RelayDiagnostics.state.collectAsState()
     ProblemCard(
         copy = issue.problem(),
         problem = AppProblem(issue.problem().title, "CONNECTION $issue ${diagnostics.lastExceptionMessage}".trim()),

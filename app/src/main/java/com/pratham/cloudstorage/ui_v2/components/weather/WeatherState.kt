@@ -5,13 +5,13 @@ package com.pratham.cloudstorage.ui_v2.components.weather
  * signal the app really has (REDESIGN_PLAN "Final 2026-12-14"); none is invented.
  */
 enum class WeatherState(val title: String, val line: String, val hint: String) {
-    Off("Off", "Your cloud is resting", "Tap it to turn it on"),
+    Off("Off", "Your cloud is resting", "Tap to turn it on"),
     Starting("Starting", "Waking up…", "This takes a few seconds"),
-    On("On", "Your cloud is on", "Tap it to turn it off"),
+    On("On", "Your cloud is on", "Tap to turn it off"),
     Busy("Moving files", "Moving files", "Your files are on their way"),
     Waiting("Reconnecting", "Getting back online…", "Your files are safe. Nothing to do."),
     Local("Home Wi-Fi only", "Only on your Wi-Fi", "Enablit online is taking a short break"),
-    NoFolder("Folder missing", "Can't find your folder", "Plug the USB drive back in"),
+    NoFolder("Folder missing", "Can't find your drive", "Plug it back in"),
     Offline("No internet", "Waiting for internet", "Turn on Wi-Fi or mobile data"),
     Needs("Needs you", "Needs your help", "One quick fix below"),
 }

@@ -164,8 +164,8 @@ class ProblemReportShots(private val mode: ThemeMode) {
         show {
             com.pratham.cloudstorage.ui_v2.screens.HomeScreenV2(
                 isNodeRunning = true, isNodeStarting = false, tunnelStatus = "Connected", shareCode = "7KQ29F4M", folderUri = Uri.parse("content://x/tree/1A2B%3A"),
-                cpu = "12%", memory = "184 MB", speed = "0", recentEvents = emptyList(), onToggleNode = {}, onSelectFolder = {}, onCopyCode = {},
-                onShareInvite = { _, _ -> }, onNavigateToFiles = {}, onNavigateToTransfers = {}, onNavigateToShared = {}, onNavigateToVault = {},
+                onToggleNode = {}, onSelectFolder = {}, onCopyCode = {},
+                onShareInvite = { _, _ -> }, onOpenFiles = {},
                 weather = com.pratham.cloudstorage.ui_v2.components.weather.WeatherState.NoFolder)
         }
         picture("home_no_drive")

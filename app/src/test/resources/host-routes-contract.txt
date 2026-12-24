@@ -4225,7 +4225,7 @@ b/two.txt = already here
 ### owner: GET /audit
 200
 Content-Type: application/json
-Content-Length: 2498
+Content-Length: 8704
 X-Vault-Role: OWNER
 [
   {
@@ -4239,9 +4239,97 @@ X-Vault-Role: OWNER
   {
     "id": "<uuid>",
     "timestamp": <time>,
-    "actor": "browser",
+    "actor": "owner",
+    "action": "FILE_RESTORE",
+    "path": "Photos/beach.jpg",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "SHARE_REVOKED",
+    "path": "",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "Someone with a link",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "Someone with a link",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/sent ü.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
     "action": "SHARE_CREATED",
     "path": "Docs",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "ed",
+    "action": "FILE_UPLOAD",
+    "path": "Docs/sent ü.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FILE_MOVE",
+    "path": "b/three.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FILE_DELETE",
+    "path": "Photos/beach.jpg",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FILE_DELETE",
+    "path": "b/move me.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FILE_MOVE",
+    "path": "b/move me.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FOLDER_DELETE",
+    "path": "Photos/Summer 2024",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FILE_DELETE",
+    "path": "no extension",
     "status": "SUCCESS"
   },
   {
@@ -4281,7 +4369,7 @@ X-Vault-Role: OWNER
     "timestamp": <time>,
     "actor": "mia",
     "action": "FILE_RENAME",
-    "path": "renamed.txt",
+    "path": "Docs/renamed.txt",
     "status": "SUCCESS"
   },
   {
@@ -4289,7 +4377,7 @@ X-Vault-Role: OWNER
     "timestamp": <time>,
     "actor": "ed",
     "action": "FOLDER_CREATE",
-    "path": "Made by ed",
+    "path": "Docs/Made by ed",
     "status": "SUCCESS"
   },
   {
@@ -4305,7 +4393,7 @@ X-Vault-Role: OWNER
     "timestamp": <time>,
     "actor": "mia",
     "action": "FOLDER_CREATE",
-    "path": "Made by mia",
+    "path": "Docs/Made by mia",
     "status": "SUCCESS"
   },
   {
@@ -4321,7 +4409,7 @@ X-Vault-Role: OWNER
     "timestamp": <time>,
     "actor": "owner",
     "action": "FOLDER_CREATE",
-    "path": "Made by owner",
+    "path": "Docs/Made by owner",
     "status": "SUCCESS"
   },
   {
@@ -4330,6 +4418,171 @@ X-Vault-Role: OWNER
     "actor": "owner",
     "action": "FOLDER_CREATE",
     "path": "New by owner",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "Photos",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "notes.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "Photos/Summer 2024",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "ed",
+    "action": "FILE_DOWNLOAD",
+    "path": "Private/<ed>",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "FILE_DOWNLOAD",
+    "path": "/",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "Photos",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/report.txt",
+    "sizeBytes": 10,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "ed",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/report.txt",
+    "sizeBytes": 10,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/report.txt",
+    "sizeBytes": 10,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/report.txt",
+    "sizeBytes": 10,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/report.txt",
+    "sizeBytes": 10,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/empty.txt",
+    "sizeBytes": 0,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "no extension",
+    "sizeBytes": 5,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "Photos/Summer 2024/ünïcode näme.txt",
+    "sizeBytes": 7,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/report.txt",
+    "sizeBytes": 10,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/report.txt",
+    "sizeBytes": 10,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "ed",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/report.txt",
+    "sizeBytes": 10,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/report.txt",
+    "sizeBytes": 10,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/report.txt",
+    "sizeBytes": 10,
     "status": "SUCCESS"
   }
 ]
@@ -4353,7 +4606,7 @@ Content-Length: 28
 ### owner: GET /api/audit
 200
 Content-Type: application/json
-Content-Length: 2498
+Content-Length: 8704
 X-Vault-Role: OWNER
 [
   {
@@ -4367,9 +4620,97 @@ X-Vault-Role: OWNER
   {
     "id": "<uuid>",
     "timestamp": <time>,
-    "actor": "browser",
+    "actor": "owner",
+    "action": "FILE_RESTORE",
+    "path": "Photos/beach.jpg",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "SHARE_REVOKED",
+    "path": "",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "Someone with a link",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "Someone with a link",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/sent ü.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
     "action": "SHARE_CREATED",
     "path": "Docs",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "ed",
+    "action": "FILE_UPLOAD",
+    "path": "Docs/sent ü.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FILE_MOVE",
+    "path": "b/three.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FILE_DELETE",
+    "path": "Photos/beach.jpg",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FILE_DELETE",
+    "path": "b/move me.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FILE_MOVE",
+    "path": "b/move me.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FOLDER_DELETE",
+    "path": "Photos/Summer 2024",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FILE_DELETE",
+    "path": "no extension",
     "status": "SUCCESS"
   },
   {
@@ -4409,7 +4750,7 @@ X-Vault-Role: OWNER
     "timestamp": <time>,
     "actor": "mia",
     "action": "FILE_RENAME",
-    "path": "renamed.txt",
+    "path": "Docs/renamed.txt",
     "status": "SUCCESS"
   },
   {
@@ -4417,7 +4758,7 @@ X-Vault-Role: OWNER
     "timestamp": <time>,
     "actor": "ed",
     "action": "FOLDER_CREATE",
-    "path": "Made by ed",
+    "path": "Docs/Made by ed",
     "status": "SUCCESS"
   },
   {
@@ -4433,7 +4774,7 @@ X-Vault-Role: OWNER
     "timestamp": <time>,
     "actor": "mia",
     "action": "FOLDER_CREATE",
-    "path": "Made by mia",
+    "path": "Docs/Made by mia",
     "status": "SUCCESS"
   },
   {
@@ -4449,7 +4790,7 @@ X-Vault-Role: OWNER
     "timestamp": <time>,
     "actor": "owner",
     "action": "FOLDER_CREATE",
-    "path": "Made by owner",
+    "path": "Docs/Made by owner",
     "status": "SUCCESS"
   },
   {
@@ -4458,6 +4799,171 @@ X-Vault-Role: OWNER
     "actor": "owner",
     "action": "FOLDER_CREATE",
     "path": "New by owner",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "Photos",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "notes.txt",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "Photos/Summer 2024",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "ed",
+    "action": "FILE_DOWNLOAD",
+    "path": "Private/<ed>",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "FILE_DOWNLOAD",
+    "path": "/",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "Photos",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/report.txt",
+    "sizeBytes": 10,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "ed",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/report.txt",
+    "sizeBytes": 10,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/report.txt",
+    "sizeBytes": 10,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/report.txt",
+    "sizeBytes": 10,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/report.txt",
+    "sizeBytes": 10,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/empty.txt",
+    "sizeBytes": 0,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "no extension",
+    "sizeBytes": 5,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "Photos/Summer 2024/ünïcode näme.txt",
+    "sizeBytes": 7,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/report.txt",
+    "sizeBytes": 10,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "vic",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/report.txt",
+    "sizeBytes": 10,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "ed",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/report.txt",
+    "sizeBytes": 10,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "mia",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/report.txt",
+    "sizeBytes": 10,
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "FILE_DOWNLOAD",
+    "path": "Docs/report.txt",
+    "sizeBytes": 10,
     "status": "SUCCESS"
   }
 ]
@@ -4481,22 +4987,52 @@ Content-Length: 28
 ### owner: GET /api/audit/export
 200
 Content-Type: text/csv; charset=UTF-8
-Content-Length: 1255
+Content-Length: 4214
 Content-Disposition: attachment; filename=audit-log-<date>.csv
 X-Vault-Role: OWNER
 id,timestamp,actor,action,path,sizeBytes,durationMs,status
+<uuid>,<time>,owner,FILE_DOWNLOAD,"Docs/report.txt",10,,SUCCESS
+<uuid>,<time>,mia,FILE_DOWNLOAD,"Docs/report.txt",10,,SUCCESS
+<uuid>,<time>,ed,FILE_DOWNLOAD,"Docs/report.txt",10,,SUCCESS
+<uuid>,<time>,vic,FILE_DOWNLOAD,"Docs/report.txt",10,,SUCCESS
+<uuid>,<time>,vic,FILE_DOWNLOAD,"Docs/report.txt",10,,SUCCESS
+<uuid>,<time>,vic,FILE_DOWNLOAD,"Photos/Summer 2024/ünïcode näme.txt",7,,SUCCESS
+<uuid>,<time>,vic,FILE_DOWNLOAD,"no extension",5,,SUCCESS
+<uuid>,<time>,vic,FILE_DOWNLOAD,"Docs/empty.txt",0,,SUCCESS
+<uuid>,<time>,vic,FILE_DOWNLOAD,"Docs/report.txt",10,,SUCCESS
+<uuid>,<time>,owner,FILE_DOWNLOAD,"Docs/report.txt",10,,SUCCESS
+<uuid>,<time>,mia,FILE_DOWNLOAD,"Docs/report.txt",10,,SUCCESS
+<uuid>,<time>,ed,FILE_DOWNLOAD,"Docs/report.txt",10,,SUCCESS
+<uuid>,<time>,vic,FILE_DOWNLOAD,"Docs/report.txt",10,,SUCCESS
+<uuid>,<time>,vic,FILE_DOWNLOAD,"Photos",,,SUCCESS
+<uuid>,<time>,owner,FILE_DOWNLOAD,"/",,,SUCCESS
+<uuid>,<time>,ed,FILE_DOWNLOAD,"Private/<ed>",,,SUCCESS
+<uuid>,<time>,vic,FILE_DOWNLOAD,"Photos/Summer 2024",,,SUCCESS
+<uuid>,<time>,vic,FILE_DOWNLOAD,"notes.txt",,,SUCCESS
+<uuid>,<time>,vic,FILE_DOWNLOAD,"Photos",,,SUCCESS
 <uuid>,<time>,owner,FOLDER_CREATE,"New by owner",,,SUCCESS
-<uuid>,<time>,owner,FOLDER_CREATE,"Made by owner",,,SUCCESS
+<uuid>,<time>,owner,FOLDER_CREATE,"Docs/Made by owner",,,SUCCESS
 <uuid>,<time>,mia,FOLDER_CREATE,"New by mia",,,SUCCESS
-<uuid>,<time>,mia,FOLDER_CREATE,"Made by mia",,,SUCCESS
+<uuid>,<time>,mia,FOLDER_CREATE,"Docs/Made by mia",,,SUCCESS
 <uuid>,<time>,ed,FOLDER_CREATE,"New by ed",,,SUCCESS
-<uuid>,<time>,ed,FOLDER_CREATE,"Made by ed",,,SUCCESS
-<uuid>,<time>,mia,FILE_RENAME,"renamed.txt",,,SUCCESS
+<uuid>,<time>,ed,FOLDER_CREATE,"Docs/Made by ed",,,SUCCESS
+<uuid>,<time>,mia,FILE_RENAME,"Docs/renamed.txt",,,SUCCESS
 <uuid>,<time>,mia,FILE_RENAME,"a renamed",,,SUCCESS
 <uuid>,<time>,owner,FILE_DELETE,"notes.txt",,,SUCCESS
 <uuid>,<time>,owner,FILE_DELETE,"Docs/renamed.txt",,,SUCCESS
 <uuid>,<time>,owner,FILE_DELETE,"Docs/empty.txt",,,SUCCESS
-<uuid>,<time>,browser,SHARE_CREATED,"Docs",,,SUCCESS
+<uuid>,<time>,mia,FILE_DELETE,"no extension",,,SUCCESS
+<uuid>,<time>,mia,FOLDER_DELETE,"Photos/Summer 2024",,,SUCCESS
+<uuid>,<time>,mia,FILE_MOVE,"b/move me.txt",,,SUCCESS
+<uuid>,<time>,mia,FILE_DELETE,"b/move me.txt",,,SUCCESS
+<uuid>,<time>,mia,FILE_DELETE,"Photos/beach.jpg",,,SUCCESS
+<uuid>,<time>,mia,FILE_MOVE,"b/three.txt",,,SUCCESS
+<uuid>,<time>,ed,FILE_UPLOAD,"Docs/sent ü.txt",,,SUCCESS
+<uuid>,<time>,owner,SHARE_CREATED,"Docs",,,SUCCESS
+<uuid>,<time>,Someone with a link,FILE_DOWNLOAD,"Docs/sent ü.txt",,,SUCCESS
+<uuid>,<time>,Someone with a link,FILE_DOWNLOAD,"Docs",,,SUCCESS
+<uuid>,<time>,owner,SHARE_REVOKED,"",,,SUCCESS
+<uuid>,<time>,owner,FILE_RESTORE,"Photos/beach.jpg",,,SUCCESS
 <uuid>,<time>,mia,LOGIN_SUCCESS,"",,,SUCCESS
 
 ### mia: GET /api/audit/export
@@ -4518,18 +5054,18 @@ Content-Length: 28
 ### owner: GET /api/analytics/summary
 200
 Content-Type: application/json
-Content-Length: 630
+Content-Length: 634
 X-Vault-Role: OWNER
 {
-  "totalUploadsCount": 0,
+  "totalUploadsCount": 1,
   "totalUploadsBytes": 0,
-  "totalDownloadsCount": 0,
-  "totalDownloadsBytes": 0,
-  "mostUploadedExt": "N/A",
+  "totalDownloadsCount": 21,
+  "totalDownloadsBytes": 112,
+  "mostUploadedExt": "txt",
   "storageUsed": 4294967296,
   "storageFree": 4294967296,
   "activeSessions": 5,
-  "eventsLast24h": 13,
+  "eventsLast24h": 43,
   "hourlyUploads": [
     0,
     0,
@@ -4554,7 +5090,7 @@ X-Vault-Role: OWNER
     0,
     0,
     0,
-    0
+    1
   ],
   "hourlyDownloads": [
     0,
@@ -4580,7 +5116,7 @@ X-Vault-Role: OWNER
     0,
     0,
     0,
-    0
+    21
   ]
 }
 
@@ -4603,23 +5139,23 @@ Content-Length: 28
 ### owner: GET /api/audit?limit=2&action=FILE_DELETE
 200
 Content-Type: application/json
-Content-Length: 396
+Content-Length: 391
 X-Vault-Role: OWNER
 [
   {
     "id": "<uuid>",
     "timestamp": <time>,
-    "actor": "owner",
+    "actor": "mia",
     "action": "FILE_DELETE",
-    "path": "Docs/empty.txt",
+    "path": "Photos/beach.jpg",
     "status": "SUCCESS"
   },
   {
     "id": "<uuid>",
     "timestamp": <time>,
-    "actor": "owner",
+    "actor": "mia",
     "action": "FILE_DELETE",
-    "path": "Docs/renamed.txt",
+    "path": "b/move me.txt",
     "status": "SUCCESS"
   }
 ]

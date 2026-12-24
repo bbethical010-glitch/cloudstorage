@@ -6,17 +6,17 @@ import com.pratham.cloudstorage.AuditEvent
 import com.pratham.cloudstorage.AuditStatus
 
 /** The four missions of the approved tour (flow.html T1–T6). Each one is ticked by a real event, never by a tap. */
-enum class Mission(val title: String) {
-    TurnOn("Turn on your cloud"),
-    OpenOnLaptop("Open it on your laptop"),
-    SendFile("Send yourself a file"),
-    ShareSomething("Share something"),
+enum class Mission(val title: String, val line: String) {
+    TurnOn("Turn on your cloud", "Tap the moon above"),
+    OpenOnLaptop("Open it on your laptop", "We'll give you a link"),
+    SendFile("Send yourself a file", "From your laptop to your drive"),
+    ShareSomething("Share something", "With a link that ends by itself"),
 }
 
 /**
  * Offer: someone who finished the old tour sees a one-time "Learn by doing" card.
  * Active: the checklist is on Home. Hidden: tucked away from its menu, still ticking.
- * Finished: all four done, "You know the basics!" is showing. Closed: gone until More → Show me around.
+ * Finished: all four done, "You know the basics!" is showing. Closed: gone until More → Get help.
  */
 enum class TourStatus { Offer, Active, Hidden, Finished, Closed }
 
@@ -48,7 +48,7 @@ object MissionTour {
         return state.copy(status = status, done = done)
     }
 
-    /** Start (from the offer) or replay (More → Show me around): a fresh checklist counting only new events. */
+    /** Start (from the offer) or replay (More → Get help): a fresh checklist counting only new events. */
     fun start(now: Long) = TourState(TourStatus.Active, emptySet(), now)
     fun hide(state: TourState) = state.copy(status = TourStatus.Hidden)
     fun resume(state: TourState) = state.copy(status = if (state.done.size == total) TourStatus.Finished else TourStatus.Active)

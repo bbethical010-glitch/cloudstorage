@@ -12,7 +12,8 @@ data class NativeDocument(
     val mimeType: String = "application/octet-stream",
     val canCreate: Boolean = false,
     val canRename: Boolean = false,
-    val canDelete: Boolean = false
+    val canDelete: Boolean = false,
+    val canMove: Boolean = false
 )
 
 data class NativeFileEntry(val path: CanonicalStoragePath, val document: NativeDocument)
@@ -20,7 +21,8 @@ data class NativeFolder(val path: CanonicalStoragePath, val document: NativeDocu
     /** This folder after a change here: without the entries at [gone], and with [added] in its place. */
     fun changed(gone: Set<String>, added: NativeFileEntry?): NativeFolder =
         if (gone.isEmpty() && added == null) this
-        else copy(entries = (entries.filterNot { it.path.relative in gone || it.path == added?.path } + listOfNotNull(added)).sortedWith(ORDER))
+        else copy(entries = (entries.filterNot { it.path.relative in gone || it.path == added?.path } +
+            listOfNotNull(added?.takeIf { it.path.segments.dropLast(1) == path.segments })).sortedWith(ORDER))
 
     companion object {
         /** Folders first, then by name. */
@@ -54,6 +56,8 @@ interface FilesRepository {
     fun delete(entries: List<NativeFileEntry>)
     /** Into the folder [destination], under the same name. */
     fun move(entry: NativeFileEntry, destination: CanonicalStoragePath)
+    /** [entry] as it is now, for one that came from Recent, a search or the favorites and not from [list]. */
+    fun fresh(entry: NativeFileEntry): NativeFileEntry = entry
 }
 
 /** Only Android provider I/O is abstracted. Authorization, traversal and verification live below. */
@@ -63,6 +67,8 @@ interface NativeDocuments {
     fun createDirectory(parent: NativeDocument, name: String): NativeDocument
     fun rename(document: NativeDocument, name: String): NativeDocument
     fun delete(document: NativeDocument)
+    /** [document] out of the folder [from] and into [to]; gives it back as it is there. */
+    fun move(document: NativeDocument, from: NativeDocument, to: NativeDocument): NativeDocument
     fun readUri(document: NativeDocument): String
     /** [document] as it is now: one question to the provider, however large its folder is. Fails when it is gone. */
     fun reread(document: NativeDocument): NativeDocument
@@ -79,6 +85,8 @@ class NativeFileRepository(
     private val documents: NativeDocuments,
     /** When given, deleting moves items to the shared Bin (kept 30 days) instead of erasing them. */
     private val moveToBin: ((CanonicalStoragePath) -> Unit)? = null,
+    /** Told about every change that worked: the item as it was, and as it is now (null when it went to the Bin). */
+    private val done: (action: AuditAction, old: NativeFileEntry?, new: NativeFileEntry?) -> Unit = { _, _, _ -> },
     private val checkAccess: (write: Boolean) -> Unit
 ) : FilesRepository {
     companion object {
@@ -196,7 +204,7 @@ class NativeFileRepository(
             if (created.name != value || !created.directory || documents.reread(created).id != created.id)
                 throw NativeFileProblem("The provider changed the folder name or could not verify creation.")
             NativeFileEntry(path, created)
-        }
+        }.also { done(AuditAction.FOLDER_CREATE, null, it) }
     }
 
     /** Preflight the whole subtree so internal/auth/staging files cannot be mutated indirectly. */
@@ -226,12 +234,36 @@ class NativeFileRepository(
             if (renamed.name != value || documents.reread(renamed).id != renamed.id)
                 throw NativeFileProblem("The provider did not confirm the requested name.")
             NativeFileEntry(destination, renamed)
-        }
+        }.also { done(AuditAction.FILE_RENAME, entry, it) }
     }
 
-    /** No screen offers it for this phone's own folder yet. */
-    override fun move(entry: NativeFileEntry, destination: CanonicalStoragePath): Unit =
-        throw NativeFileProblem("Files in this phone's own folder can't be moved from here yet. Use a browser.")
+    override fun move(entry: NativeFileEntry, destination: CanonicalStoragePath) {
+        val from = parent(entry)
+        if (destination == from) throw NativeFileProblem("It is already in this folder.")
+        if (destination.isWithin(entry.path)) throw NativeFileProblem("A folder can't be moved into itself.")
+        if (VaultPathPolicy.isInVault(destination) || VaultPathPolicy.isInVault(entry.path)) throw NativeFileProblem(VaultPathPolicy.NATIVE_WRITE_MESSAGE)
+        val target = name(destination, entry.document.name)
+        val source = folder(from)
+        val actual = current(entry, children(source))
+        if (!actual.canMove) throw NativeFileProblem("This drive can't move files from one folder to another.")
+        val into = folder(destination)
+        if (children(into).any { it.name == actual.name }) throw NativeFileProblem("That folder already has something called “${actual.name}”.")
+        tree(entry, mutableSetOf(), mutableListOf())
+        if (read { documents.reread(actual) } != actual) throw NativeFileProblem("The selected item changed. Refresh and select it again.")
+        val moved = mutate {
+            documents.move(actual, source, into).also {
+                if (it.name != actual.name || it.directory != actual.directory) throw NativeFileProblem("The provider did not confirm the move.")
+            }
+        }
+        done(AuditAction.FILE_MOVE, entry, NativeFileEntry(target, moved))
+    }
+
+    /** Asked about by its own address first; found from the top when that no longer answers (a folder above it was renamed, say). */
+    override fun fresh(entry: NativeFileEntry): NativeFileEntry {
+        allowed(entry.path)
+        val now = try { read { documents.reread(entry.document) } } catch (error: java.io.IOException) { null } catch (error: IllegalArgumentException) { null }
+        return NativeFileEntry(entry.path, now?.takeIf { it.name == entry.path.segments.last() } ?: resolve(entry.path))
+    }
 
     override fun delete(entries: List<NativeFileEntry>) {
         if (entries.isEmpty() || entries.size > MAX_SELECTION) throw NativeFileProblem("Select 1–100 items to delete.")
@@ -278,6 +310,7 @@ class NativeFileRepository(
                 val ids = actual.mapTo(HashSet()) { it.id }
                 val left = children(directory).count { it.id in ids }
                 if (left > 0) { moved -= left; throw NativeFileProblem("The provider still reports a deleted item.") }
+                inside.forEach { done(if (it.document.directory) AuditAction.FOLDER_DELETE else AuditAction.FILE_DELETE, it, null) }
             }
         } catch (error: Exception) {
             throw NativeFileProblem("Moving to the Bin stopped: $moved item(s) moved. Refresh the folder before trying again.", cause = error)

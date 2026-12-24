@@ -22,9 +22,9 @@ class FavoritesStore(private val prefs: KeyValueStore, private val clock: () -> 
     private val gson = Gson()
     private fun key(profileId: String) = "favorites_v1:$profileId"
 
-    @Synchronized fun list(profileId: String): List<Favorite> {
-        val raw = prefs.getString(key(profileId), null) ?: return emptyList()
-        return runCatching {
+    fun list(profileId: String): List<Favorite> = synchronized(lock) {
+        val raw = prefs.getString(key(profileId), null) ?: return@synchronized emptyList()
+        runCatching {
             JsonParser.parseString(raw).asJsonArray.mapNotNull { element ->
                 val item = element.asJsonObject
                 val path = item["path"]?.asString ?: return@mapNotNull null
@@ -35,23 +35,35 @@ class FavoritesStore(private val prefs: KeyValueStore, private val clock: () -> 
     }
 
     /** Adds [path] for [profileId]. Returns false when it was already a favorite. */
-    @Synchronized fun add(profileId: String, path: String): Boolean {
+    fun add(profileId: String, path: String): Boolean = synchronized(lock) {
         val canonical = CanonicalStoragePath.parse(path).relative
         require(canonical.isNotEmpty()) { "The storage root cannot be a favorite" }
         val current = list(profileId)
-        if (current.any { it.path == canonical }) return false
+        if (current.any { it.path == canonical }) return@synchronized false
         if (current.size >= MAX_PER_PERSON) throw FavoritesFullException()
         save(profileId, listOf(Favorite(canonical, clock())) + current)
-        return true
+        true
     }
 
     /** Removes [path] for [profileId]. Returns false when it was not a favorite. */
-    @Synchronized fun remove(profileId: String, path: String): Boolean {
+    fun remove(profileId: String, path: String): Boolean = synchronized(lock) {
         val canonical = CanonicalStoragePath.parse(path).relative
         val current = list(profileId)
-        if (current.none { it.path == canonical }) return false
+        if (current.none { it.path == canonical }) return@synchronized false
         save(profileId, current.filterNot { it.path == canonical })
-        return true
+        true
+    }
+
+    /** What was at [from] is now at [to]: the favorites there, and inside it when it is a folder, stay favorites. */
+    fun moved(profileId: String, from: String, to: String): Unit = synchronized(lock) {
+        val old = CanonicalStoragePath.parse(from)
+        val new = CanonicalStoragePath.parse(to)
+        val current = list(profileId)
+        val changed = current.map { favorite ->
+            val path = CanonicalStoragePath.parse(favorite.path)
+            if (path.isWithin(old)) favorite.copy(path = (new.segments + path.segments.drop(old.segments.size)).joinToString("/")) else favorite
+        }.distinctBy { it.path }
+        if (changed != current) save(profileId, changed)
     }
 
     private fun save(profileId: String, items: List<Favorite>) {
@@ -59,7 +71,11 @@ class FavoritesStore(private val prefs: KeyValueStore, private val clock: () -> 
         check(prefs.edit().putString(key(profileId), json).commit()) { "Favorites could not be saved" }
     }
 
-    companion object { const val MAX_PER_PERSON = 500 }
+    companion object {
+        const val MAX_PER_PERSON = 500
+        /** One for all: the phone's own screens and its server each have a store over the same preferences. */
+        private val lock = Any()
+    }
 }
 
 /**

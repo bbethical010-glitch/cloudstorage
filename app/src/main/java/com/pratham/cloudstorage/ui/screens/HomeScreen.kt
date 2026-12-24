@@ -335,6 +335,8 @@ fun HomeScreen(
                             com.pratham.cloudstorage.AuditAction.LOGIN_FAILURE -> "Sign-in attempt"
                             com.pratham.cloudstorage.AuditAction.SHARE_CREATED -> "Created a share link"
                             com.pratham.cloudstorage.AuditAction.SHARE_REVOKED -> "Revoked a share link"
+                            com.pratham.cloudstorage.AuditAction.FILE_MOVE -> "Moved ${event.path.substringAfterLast('/')}"
+                            com.pratham.cloudstorage.AuditAction.FILE_RESTORE -> "Put back ${event.path.substringAfterLast('/')}"
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(

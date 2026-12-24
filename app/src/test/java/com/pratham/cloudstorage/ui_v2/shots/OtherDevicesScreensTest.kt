@@ -134,12 +134,11 @@ class OtherDevicesScreensTest {
     @Test fun onlyWhatThatSignInMayDoIsOffered() {
         devices = DeviceSamples.state(DeviceSamples.laptop)
         show { DeviceSamples.Files(devices, actions, { done += "this phone" }) }
-        rule.onNodeWithContentDescription("Add files from this phone").performClick(); assertEquals("add", done.last())
+        button("Add").performClick(); rule.waitForIdle(); button("Files or photos").performClick(); rule.waitForIdle(); assertEquals("add", done.last())
         rule.onNodeWithText("budget.xlsx").performClick(); assertEquals("elsewhere budget.xlsx", done.last())
         rule.onNodeWithText("Work").performClick(); assertEquals("go Work", done.last())
         devices = DeviceSamples.state(DeviceSamples.oldPhone.copy(online = true)); rule.waitForIdle()
-        rule.onNodeWithContentDescription("Add files from this phone").assertDoesNotExist()
-        rule.onNodeWithContentDescription("New folder").assertDoesNotExist()
+        button("Add").assertDoesNotExist()
         devices = DeviceSamples.away; rule.waitForIdle()
         rule.onNodeWithText("Can't reach Laptop").assertIsDisplayed(); rule.onNodeWithText("Report this problem").assertExists()
         button("Try again").performClick(); assertEquals("refresh", done.last())
@@ -168,7 +167,7 @@ class OtherDevicesScreensTest {
         fun item(id: String, saving: Boolean, status: TransferStatus) = TransferItem(id, "$id.jpg", 5, 10, saving, System.currentTimeMillis(), status = status, source = TransferSource.OTHER_DEVICE)
         show { com.pratham.cloudstorage.ui_v2.screens.TransfersScreenV2(TransferSnapshot(listOf(item("in", true, TransferStatus.ACTIVE), item("out", false, TransferStatus.ACTIVE),
             item("old", true, TransferStatus.INTERRUPTED))), {}, {}) }
-        for (text in listOf("Downloading", "Uploading", "Interrupted. Save it again.")) rule.onNodeWithText(text, useUnmergedTree = true).assertExists()
+        for (text in listOf("Downloading ·", "Uploading ·", "Interrupted. Save it again.")) rule.onNodeWithText(text, substring = true, useUnmergedTree = true).assertExists()
         rule.onNodeWithContentDescription("Stop sending out.jpg").assertExists()
         rule.onNodeWithContentDescription("Stop saving in.jpg").performClick(); rule.onNodeWithText("Stop saving “in.jpg”?").assertIsDisplayed()
         picture("activity_light")
@@ -190,7 +189,7 @@ class OtherDevicesScreensTest {
 
     @Test fun movingGoesFolderByFolder() {
         val sunset = DeviceSamples.entries.first { it.document.name == "sunset.jpg" }.document
-        show { MoveSheet(sunset, DeviceSamples.root, DeviceSamples.laptop, actions::folders, { actions.move(sunset, it) }, {}) }
+        show { MoveSheet(sunset, DeviceSamples.root, "Files on Laptop", actions::folders, { actions.move(sunset, it) }, {}) }
         rule.waitForIdle()
         button("It's already here").assertIsNotEnabled()
         picture("move_light")

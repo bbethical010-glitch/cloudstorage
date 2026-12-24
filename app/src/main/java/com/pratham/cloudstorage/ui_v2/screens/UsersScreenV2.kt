@@ -140,7 +140,7 @@ fun UsersScreenV2(manager: ProfileManager, consoleUrl: String?, onBack: () -> Un
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            GIconButton(Lucide.ArrowLeft, "Back to More", onBack, tint = c.text)
+            GIconButton(Lucide.ArrowLeft, "Back", onBack, tint = c.text)
             Text("People", style = EnablitTypographyV2.headlineLarge, color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
         }
         Text(

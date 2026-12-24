@@ -132,7 +132,8 @@ class PermissionAndPrivacyPolicyTest {
         assertTrue("Document scanner must route granted permission through the guarded launcher", source.contains("requestCameraPermissionLauncher.launch(Manifest.permission.CAMERA)"))
         assertTrue("QR scanner must use the same camera permission gate", source.contains("private fun launchQrScanner()"))
         assertTrue("Cancelled document captures must clear the temporary URI", source.contains("tempCameraUri = null"))
-        assertTrue("Document capture cleanup must run even when saving fails", source.contains("finally") && source.contains("contentResolver.delete(uri, null, null)"))
+        assertTrue("Document capture cleanup must run even when saving fails", source.contains("filesViewModel.addScan(finished = ::discard)") && source.contains("contentResolver.delete(uri, null, null)") &&
+            resolveProjectFile("src/main/java/com/pratham/cloudstorage/NativeFilesViewModel.kt").readText().contains(".invokeOnCompletion { finished() }"))
     }
 
     @Test

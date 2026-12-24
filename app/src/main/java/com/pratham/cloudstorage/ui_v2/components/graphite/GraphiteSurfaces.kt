@@ -72,7 +72,7 @@ fun GSectionHeader(title: String, modifier: Modifier = Modifier, trailing: (@Com
     Row(modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             title,
-            style = EnablitTypographyV2.titleMedium,
+            style = EnablitTypographyV2.headlineSmall,
             color = GraphiteTheme.colors.text,
             modifier = Modifier.weight(1f).semantics { heading() }
         )
@@ -140,7 +140,7 @@ fun GFileRow(
             leading()
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(name, style = EnablitTypographyV2.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("$sizeText · $modifiedText", style = GraphiteType.technical, color = c.text2, maxLines = 1)
+                Text(listOf(sizeText, modifiedText).filter { it.isNotEmpty() }.joinToString(" · "), style = GraphiteType.technical, color = c.text2, maxLines = 1)
             }
             if (shared) GStatusBadge(GStatus.Shared)
         }
