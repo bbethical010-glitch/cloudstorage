@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { consoleFetch } from '../../app/lib/apiUtils';
+import type { ControllerFetchOptions } from '../../app/lib/p2p/TransportController';
 import { lockVault } from '../../app/lib/crypto';
 import { isValidNodeId } from '../../app/lib/endpointContract';
 import { notifyRoleChanged } from '../../app/hooks/usePermissions';
@@ -176,7 +177,7 @@ export function useConsoleSession(rawNodeId: string, inviteCode = '') {
     }
   }, [nodeId, inviteCode, context, clear, validate]);
 
-  const request = useCallback(async (path: string, init: RequestInit = {}) => {
+  const request = useCallback(async (path: string, init: ControllerFetchOptions = {}) => {
     const captured = session;
     const assertCurrent = () => {
       if (!captured || current.current !== captured || route.current !== captured.context ||

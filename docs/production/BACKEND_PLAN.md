@@ -59,6 +59,7 @@ when that changes.
 | `nodes` | node ID, public key, first/last seen, app/OS version, device model, notification opt-in | Deleted 12 months after last seen, or on request |
 | `push_tokens` | node ID, FCM token, updated at | Replaced on refresh; deleted with the node or when FCM reports it invalid |
 | `node_events` | online/offline, crash/exit summaries (content-free) | 90 days |
+| `node_traffic` | bytes per device, day and route (direct, TURN, relay): amounts only ([DIRECT_FIRST](DIRECT_FIRST.md)) | 90 days; deleted with the node's record |
 | `config` | minimum version, feature flags, banners | Kept |
 | `abuse_reports` | reported link/token, reason, reporter contact (optional), status | 1 year after closing, or as the law requires |
 | `blocklist` | blocked node IDs or share tokens, reason, admin, date | Kept while active |

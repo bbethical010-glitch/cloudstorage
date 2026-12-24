@@ -1,4 +1,4 @@
-import { browserTransportController } from './p2p/TransportController';
+import { browserTransportController, type ControllerFetchOptions } from './p2p/TransportController';
 import { lockVault } from './crypto';
 
 export class ApiError extends Error {
@@ -18,7 +18,7 @@ const SESSION_CRITICAL_ENDPOINTS = [
   '/api/status'
 ]
 
-export async function consoleFetch(url: string, options: RequestInit = {}): Promise<Response> {
+export async function consoleFetch(url: string, options: ControllerFetchOptions = {}): Promise<Response> {
   const token = sessionStorage.getItem('node_session_token');
   const headers = new Headers(options.headers as Record<string, string> || {});
 

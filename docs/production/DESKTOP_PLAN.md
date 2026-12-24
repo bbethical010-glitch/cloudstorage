@@ -27,7 +27,7 @@ Status (2026-12-24): **DT6** built and tried on a Mac against local services: in
   - **43 routes are still defined inline in `ServerService.kt`** (3,631 lines), next to 47 in the route files. Moving them out is the largest single job (DT1).
   - The backend check-in stores `android_sdk`, manufacturer and model; desktop nodes need a `platform` field (DT5).
   - The console says "your phone" in ~88 places.
-- **Not in v1:** the WebRTC direct path (`WebRTCPeer` is Android-bound, and the console doesn't initialise WebRTC yet). Desktop v1 is relay-only, like the phone in practice today.
+- **Not in v1:** the WebRTC direct path (`WebRTCPeer` is Android-bound, which stays on the phone). Desktop v1 is relay-only; it is step 4 of [DIRECT_FIRST](DIRECT_FIRST.md).
 
 ## 3. Shape
 

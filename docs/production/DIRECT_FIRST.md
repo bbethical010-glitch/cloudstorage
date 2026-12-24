@@ -1,0 +1,81 @@
+# Direct first
+
+**Owner's direction, 2026-12-24:** about 99% of the data goes straight between the devices and never touches Render. TURN is the
+second way, Render the last. A change of route must not be noticeable.
+
+The target is not reached or proven yet. Steps 1 and 2 are built on branch `feat/direct-first`; nothing is deployed, and no real
+phone has sent a file this way (H1 and H2 in the [ledger](DEVICE_TEST_LEDGER.md)). Don't advertise "direct" before those pass.
+
+## Steps
+
+| Step | What | State |
+|---|---|---|
+| 1 | Count the data by route | Built |
+| 2 | Web console: downloads and previews go direct first | Built |
+| 3 | Web console: uploads | Not started |
+| 4 | Computers as hosts (they only have the relay today) | Not started |
+| 5 | The phone app opening another device | Not started |
+| 6 | Share links | Not started |
+
+Until 3 to 6 are done, 99% is out of reach: all of those still use Render.
+
+## How a download travels
+
+1. `TransportController.fetch` recognises a whole file (`/api/file-content`) or folder (`/api/download-folder`) and hands it to
+   `openFileDownload` (`ui/src/app/lib/p2p/fileDownload.ts`). The caller gets one ordinary `Response`.
+2. The direct link is used if it is up. WebRTC itself chooses between a truly direct path and TURN.
+3. If it breaks, or nothing arrives for 8 s (the longest pause a switch should cause), the relay is asked for the rest: `Range: bytes=<next>-`. The two parts are joined only if
+   the total size and `X-File-Version` (size and time of the last change) are the same.
+4. While the relay helps, the direct link is asked in the background for a part 2 MiB ahead, and takes over when the relay gets
+   there. If it doesn't answer, the relay goes on, and it is asked again later (after 2 s, then longer, at most 60 s). After three
+   breaks a download stays on the relay; 8 MiB of good direct data clears that count.
+5. With neither route it keeps trying for up to two minutes at each break.
+
+Every direct reply ends with a SHA-256 that is checked. A file with a known hash is also checked as a whole, on any route.
+
+**The phone waits for the reader.** Bytes are acknowledged when they are read, so at most about 1 MB is on its way (`DirectStream`).
+
+**Large files.** Up to 64 MiB stays in memory. More goes to a file in the browser's private storage (`diskSpool.ts`), is checked, and is
+then saved like any other download. It needs free space for the file twice for a moment.
+
+**Protecting Render.** A file over 64 MiB must *start* on the direct link; otherwise the person is told. After a break it may *finish*
+over the relay. So one bad connection can still send a large rest through Render; watch the relay's share in the dashboard.
+
+## What doesn't change route in the middle
+
+- **Folder zips** are made on the way and can't be continued. If the direct link breaks, the zip starts again: once more direct if it is
+  up, else over the relay, where 64 MiB is the limit. The progress bar never goes back.
+- **Older apps** don't send `X-File-Version`, so their files use the relay as before.
+- **Thumbnails** and **videos played in the page** still go through the relay: the browser loads them by address.
+- **When the phone's tunnel to the relay drops, the phone closes its direct links too** (`RelayTunnelClient`). A restart of Render
+  therefore interrupts direct downloads. They go on when the relay is back, within the two minutes. Worth changing in step 3.
+- A download that changes route can show as more than one entry in Activity on the phone.
+
+## Counting (step 1)
+
+- The phone and the computer count bytes per route: `DIRECT`, `TURN`, `RELAY` (`RouteTraffic`). Amounts only, no names, no people.
+  Up to 16 MiB can be lost if the app is killed.
+- The route comes from WebRTC's own statistics. Data whose route never became known counts as TURN, so the direct share is never flattered.
+- The check-in carries the totals. The backend adds the difference to `node_traffic` per day, kept for 90 days and deleted with the
+  device's record. The first totals only set the starting point. At most 5 TB counts between two check-ins.
+- Dashboard, Relay page: "How data travels · 30 days". Cross-check with "Data relayed" there, which the relay counts itself.
+- The amounts are part of every check-in, like the app version; the switch in the app is only for the phone's model. Devices with an
+  older app, or whose owner deleted their record, aren't counted.
+- In the browser's console: `[ROUTE] the direct link is direct` or `uses TURN`, and the bytes of each file per route.
+
+The texts "What Enablit shares" in both apps say so. **The privacy policy must say it too before a release.**
+
+## Release order (each step with the owner's approval)
+
+1. Back up D1, then migration `0009_route_traffic.sql`.
+2. The control API, then the dashboard. On the old database the new API fails check-ins with amounts, deleting
+   a device, the clean-up job and the overview.
+3. The relay with its new web console. Old phones keep working through the relay.
+4. The app. Only then do files go direct.
+
+**TURN.** Files will now really use the Azure server, and it costs traffic there. The student subscription must not serve a paid product.
+
+## Tests
+
+`direct-downloads.spec.ts` uses a real WebRTC connection inside one page, with a stand-in for the phone's side. `ComputerNodeTest` checks
+the version, the rest of a file and the counted bytes through the real relay. Neither replaces a phone on a real network.

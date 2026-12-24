@@ -13,6 +13,25 @@ type Range = '24h' | '7d' | '30d';
 const EVENT_LABEL = { down: 'No answer', restart: 'Unexpected restart', cold_start: 'Woke from sleep', degraded: 'Degraded' } as const;
 const EVENT_TONE = { down: 'crit', restart: 'info', cold_start: 'warn', degraded: 'warn' } as const;
 
+/** The share that stays off the relay is what the direct connections are for. */
+function Routes({ traffic }: { traffic: Overview['traffic'] }) {
+  const total = traffic.direct + traffic.turn + traffic.relay;
+  const share = (bytes: number) => fmtPct(total ? bytes / total : null);
+  return (
+    <Panel title="How data travels · 30 days" description={total ? `Reported by ${fmtInt(traffic.devices)} phones and computers. Amounts only, up to 6 hours old.` : undefined}>
+      {total ? (
+        <div className="stats">
+          <Stat label="Straight between devices" value={share(traffic.direct)} foot={`${fmtBytes(traffic.direct)} · costs nothing`} />
+          <Stat label="Over TURN" value={share(traffic.turn)} foot={`${fmtBytes(traffic.turn)} · Azure traffic`} />
+          <Stat label="Through the relay" value={share(traffic.relay)} foot={`${fmtBytes(traffic.relay)} · Render traffic`} />
+        </div>
+      ) : (
+        <span className="muted">No device has reported any yet. Older app versions don’t.</span>
+      )}
+    </Panel>
+  );
+}
+
 export function Relay() {
   const [range, setRange] = useState<Range>('24h');
   const data = useApi<RelaySeries>(`/relay?range=${range}`, 60_000);
@@ -129,6 +148,8 @@ export function Relay() {
           </div>
         </div>
       )}
+
+      {o && <Routes traffic={o.traffic} />}
 
       <Panel title="Availability" description="Each cell is one probe, oldest on the left">
         {sparse && (

@@ -77,7 +77,7 @@ class CheckIns(
         // A clock that was set back must not stop the check-ins until it has caught up.
         if (last.lastAttemptAt <= now && !ControlPolicy.shouldCheckIn(last, now, every)) return@withLock
         val answer = post(signed("/v1/node/checkin", ControlCheckinProtocol.body(CheckinPayload(
-            appVersionName = appVersion, notificationsEnabled = false, platform = system.platform, osName = system.name, osVersion = system.version,
+            appVersionName = appVersion, notificationsEnabled = false, platform = system.platform, osName = system.name, osVersion = system.version, traffic = data.traffic.totals(),
         ))))
         val next = ControlPolicy.afterAttempt(states.value, answer.status, ControlCheckinProtocol.parse(answer.text), clock(), answer.error)
         save(next)
@@ -92,6 +92,7 @@ class CheckIns(
             if (answer.status != 200 || ControlCheckinProtocol.parse(answer.text)?.ok != true) throw IOException("Not deleted: ${answer.error ?: answer.status}")
         }
         if (!data.settings.edit().putBoolean(FORGOTTEN, true).commit()) throw IOException("commit")
+        data.traffic.forget()
     } }
 
     suspend fun startAgain() {

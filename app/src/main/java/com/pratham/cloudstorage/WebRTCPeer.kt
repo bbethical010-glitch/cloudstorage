@@ -12,6 +12,7 @@ import io.ktor.client.request.prepareRequest
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.ContentType
+import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.content.ByteArrayContent
@@ -55,6 +56,27 @@ private const val TAG = "WebRTCPeer"
  */
 internal fun isUserFileTransfer(path: String): Boolean =
     path.startsWith("/api/download") || path.startsWith("/api/file-content") || path.startsWith("/api/stream")
+
+/**
+ * The headers a browser gets over the direct link: all but the two that are about this phone's own connection. A download
+ * that changes routes needs `Content-Range` and `X-File-Version` among them.
+ */
+internal fun directReplyHeaders(headers: Headers): Map<String, String> = buildMap {
+    headers.forEach { name, values ->
+        if (!name.equals("Transfer-Encoding", true) && !name.equals("Connection", true)) put(name, values.joinToString(", "))
+    }
+}
+
+/** The parts of WebRTC's statistics that name the route, apart from its own classes so that they can be tested. */
+internal class StatsEntry(val type: String, val members: Map<String, Any?>)
+
+/** The candidate types at both ends of the pair in use, or null while there is none. */
+internal fun selectedCandidateTypes(stats: Map<String, StatsEntry>): Pair<String?, String?>? {
+    val chosen = stats.values.firstOrNull { it.type == "transport" }?.members?.get("selectedCandidatePairId") as? String
+    val pair = stats[chosen] ?: stats.values.firstOrNull { it.type == "candidate-pair" && it.members["nominated"] == true && it.members["state"] == "succeeded" } ?: return null
+    fun typeOf(end: String) = stats[pair.members[end] as? String]?.members?.get("candidateType") as? String
+    return typeOf("localCandidateId") to typeOf("remoteCandidateId")
+}
 
 private const val CHUNK_SIZE = 16348 // 16,384 bytes (Safari MTU) - 36 bytes (Max Header) = 16,348 bytes
 
@@ -103,6 +125,31 @@ class WebRTCPeer(
         if (session == null) browserSessionHashes.remove(browserId) else browserSessionHashes[browserId] = session.tokenHash
     }
     private val peerChunkSizes = ConcurrentHashMap<String, Int>()
+
+    /** Counts each connection's bytes as direct or TURN, whichever it really uses. */
+    private val peerRoutes = ConcurrentHashMap<String, PeerRoute>()
+    private fun count(browserId: String, bytes: Long) { peerRoutes[browserId]?.add(bytes) }
+
+    /**
+     * Asks WebRTC which pair of addresses is in use. Only from its own callbacks: closing a connection waits for them,
+     * so the connection can't be freed in the middle. The answer comes later.
+     */
+    private fun refreshRoute(browserId: String) {
+        val pc = peerConnections[browserId] ?: return
+        val route = peerRoutes[browserId] ?: return
+        try {
+            pc.getStats { report ->
+                selectedCandidateTypes(report.statsMap.mapValues { (_, item) -> StatsEntry(item.type, item.members) })?.let { (local, remote) ->
+                    PeerRoute.of(local, remote)?.let {
+                        route.known(it)
+                        Log.i(TAG, "[ROUTE] $browserId uses $it ($local, $remote)")
+                    }
+                }
+            }
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "The connection closed before its route was known")
+        }
+    }
 
     // Fix 5: Class-level scope for signaling operations (replaces runBlocking)
     private val signalingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -210,6 +257,7 @@ class WebRTCPeer(
             val peerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             peerScopes[browserId] = peerScope
             iceRestartAttempted[browserId] = false
+            peerRoutes[browserId] = PeerRoute(context.routeTraffic())
 
             // Create a new PeerConnection for this browser
             val rtcConfig = PeerConnection.RTCConfiguration(currentIceServers).apply {
@@ -295,9 +343,14 @@ class WebRTCPeer(
                         PeerConnection.IceConnectionState.COMPLETED -> {
                             // Reset ICE restart flag on successful connection
                             iceRestartAttempted[browserId] = false
+                            refreshRoute(browserId)
                         }
                         else -> {}
                     }
+                }
+
+                override fun onSelectedCandidatePairChanged(event: CandidatePairChangeEvent) {
+                    refreshRoute(browserId)
                 }
 
                 override fun onSignalingChange(state: PeerConnection.SignalingState) {
@@ -560,6 +613,7 @@ class WebRTCPeer(
                     startOffset = offset,
                     totalSize = if (totalLength >= 0) totalLength + offset else -1L,
                     chunkSize = activeChunkSize,
+                    onSent = { count(browserId, it) },
                     onProgress = { currentOffset ->
                         TransferManager.updateProgress(transferId.toString(), currentOffset)
                     },
@@ -720,6 +774,7 @@ class WebRTCPeer(
                         )
                     }
                     
+                    count(browserId, payload.size.toLong())
                     uploadSessions[uploadId]?.handlePacket(type, seqNum, payload)
                 }
             }
@@ -775,13 +830,7 @@ class WebRTCPeer(
                     }
                 }
             }.execute { statement ->
-                val responseHeaders = mutableMapOf<String, String>()
-                statement.headers.forEach { name, values ->
-                    if (!name.equals("Transfer-Encoding", true) &&
-                        !name.equals("Connection", true)) {
-                        responseHeaders[name] = values.joinToString(", ")
-                    }
-                }
+                val responseHeaders = directReplyHeaders(statement.headers)
 
                 val contentLength = statement.headers["Content-Length"]?.toLongOrNull() ?: -1L
                 val isLargeResponse = contentLength > CHUNK_SIZE || contentLength == -1L
@@ -835,6 +884,7 @@ class WebRTCPeer(
                             startOffset = 0L,
                             totalSize = contentLength,
                             chunkSize = CHUNK_SIZE,
+                            onSent = { count(browserId, it) },
                             onProgress = { totalSent -> if (userTransfer) TransferManager.updateProgress(reqId, totalSent) },
                              onComplete = { actualBytes, actualSha256 ->
                                  downloadSessions.remove(requestId); downloadControls.remove(requestId)
@@ -865,6 +915,7 @@ class WebRTCPeer(
                                  packet.put(readBuffer, 0, bytesRead)
                                  packet.flip()
                                  sendBinary(filesDc, packet)
+                                 count(browserId, bytesRead.toLong())
                                  digest.update(readBuffer, 0, bytesRead)
                                 
                                 totalSent += bytesRead
@@ -894,6 +945,7 @@ class WebRTCPeer(
                         "body" to bodyB64
                     ))
                     sendText(dc, resMsg)
+                    count(browserId, resMsg.length.toLong())
                 }
             }
         } catch (cancelled: CancellationException) {
@@ -1039,6 +1091,7 @@ class WebRTCPeer(
                 downloadControls.remove(id)
             }
             iceRestartAttempted.remove(browserId)
+            peerRoutes.remove(browserId)?.closed()
             Log.i(TAG, "Cleaned up P2P connection for browser $browserId")
         } catch (e: Exception) {
             Log.e(TAG, "Error during WebRTCPeer cleanup for $browserId", e)
@@ -1071,6 +1124,8 @@ class WebRTCPeer(
             peerScopes.values.forEach { it.cancel() }
             peerScopes.clear()
             iceRestartAttempted.clear()
+            peerRoutes.values.forEach { it.closed() }
+            peerRoutes.clear()
             signalingScope.cancel()
             localClient.close()
             factory.dispose()
@@ -1104,6 +1159,7 @@ class StreamingDownloadSession(
     private val startOffset: Long,
     private val totalSize: Long,
     private val chunkSize: Int,
+    private val onSent: (Long) -> Unit = {},
     private val onProgress: (Long) -> Unit,
     private val onComplete: (actualBytes: Long, actualSha256: String) -> Unit,
     private val onFailure: (cancelled: Boolean) -> Unit = {}
@@ -1186,8 +1242,9 @@ class StreamingDownloadSession(
                             throw java.io.IOException("DataChannel send failed", e)
                         }
 
+                        onSent(bytesRead.toLong())
                         onProgress(currentOffset)
-                        
+
                     } else if (bytesRead == -1) {
                         break
                     }

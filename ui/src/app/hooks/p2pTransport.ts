@@ -5,6 +5,7 @@
 
 import { uuidToBytes, bytesToUuid } from '../lib/p2p/uuidUtils';
 import { encryptChunk, decryptChunk, getVaultKey, getVaultKeyId, encryptFilename } from '../lib/crypto';
+import { DirectStream, RouteLostError, type ByteSource } from '../lib/p2p/directStream';
 import { assertVersionedUploadPath } from '../lib/upload/uploadContract';
 import { sha256 as nobleSha256 } from '@noble/hashes/sha2.js';
 
@@ -237,6 +238,8 @@ export class P2PTransport {
   private filesDc: RTCDataChannel | null = null;
   private pending = new Map<string, PendingRequest>();
   private streamedReplies = new Map<string, StreamedReply>();
+  /** Files being read over the direct link. Each has its own id, so several run side by side. */
+  private directStreams = new Map<string, DirectStream>();
   private _ready = false;
   private activeReceiver: P2PFileReceiver | null = null;
   // Deferred completion: stores sha256 when download_complete arrives before all bytes
@@ -281,6 +284,7 @@ export class P2PTransport {
       this.pending.forEach((req) => req.reject(error));
       this.pending.clear();
       this.streamedReplies.clear();
+      this.loseDirectStreams();
     });
 
     controlChannel.addEventListener('message', (event: MessageEvent) => {
@@ -295,6 +299,7 @@ export class P2PTransport {
 
     filesChannel.addEventListener('close', () => {
       console.log('[P2P] Files channel closed');
+      this.loseDirectStreams();
       if (this.activeReceiver) {
         this.activeReceiver.abort(new Error('Files channel closed mid-transfer'));
         this.activeReceiver = null;
@@ -553,6 +558,40 @@ export class P2PTransport {
     });
   }
 
+  /**
+   * Reads a file over the direct link. Unlike [fetch], nothing is collected here: the reader gets the bytes as they come
+   * and the phone waits for a slow reader.
+   */
+  async openStream(path: string, headers: Record<string, string>, quietMs: number, signal?: AbortSignal): Promise<ByteSource> {
+    signal?.throwIfAborted();
+    const control = this.controlDc;
+    if (!this.ready || !control) throw new RouteLostError('There is no direct connection.');
+    const id = crypto.randomUUID();
+    const [pathname, query] = path.split('?');
+    const stream = new DirectStream(
+      message => { if (control.readyState === 'open') control.send(JSON.stringify({ ...message, transferId: id })); },
+      () => { this.directStreams.delete(id); },
+      quietMs,
+    );
+    this.directStreams.set(id, stream);
+    const stop = () => stream.cancel();
+    signal?.addEventListener('abort', stop, { once: true });
+    try {
+      control.send(JSON.stringify({ type: 'req', id, method: 'GET', path: pathname, query: query || '', headers, body: null }));
+      await stream.answered();
+      return stream;
+    } catch (error) {
+      this.directStreams.delete(id);
+      signal?.throwIfAborted();
+      throw error instanceof RouteLostError ? error : new RouteLostError(error instanceof Error ? error.message : String(error));
+    } finally { signal?.removeEventListener('abort', stop); }
+  }
+
+  private loseDirectStreams() {
+    for (const stream of [...this.directStreams.values()]) stream.fail(new RouteLostError('The direct connection closed.'), false);
+    this.directStreams.clear();
+  }
+
   private sessionHeaders(): Record<string, string> {
     const token = sessionStorage.getItem('node_session_token') || sessionStorage.getItem('cloud_storage_token') || '';
     return token ? { Authorization: `Bearer ${token}`, 'X-Session-Token': token } : {};
@@ -614,6 +653,14 @@ export class P2PTransport {
         return;
       }
 
+      const direct = this.directStreams.get(msg.id ?? msg.transferId);
+      if (direct) {
+        if (msg.type === 'res-start') direct.start(msg.status || 200, msg.headers || {}, msg.size);
+        else if (msg.type === 'res') direct.whole(msg.status || 200, msg.headers || {}, msg.body ? base64ToUint8Array(msg.body) : new Uint8Array(0));
+        else if (msg.type === 'download_complete') direct.complete(typeof msg.sha256 === 'string' ? msg.sha256 : '');
+        else if (msg.type === 'download_error') direct.fail(new RouteLostError(`The phone stopped sending (${msg.error || 'error'}).`), false);
+        return;
+      }
       if (msg.type === 'res-start' && typeof msg.id === 'string' && this.pending.has(msg.id)) {
         this.beginStreamedReply(msg);
         return;
@@ -771,6 +818,11 @@ export class P2PTransport {
     const transferId = bytesToUuid(idBytes);
     const msgType = bytes[16];
 
+    const direct = msgType === MSG_TYPE_DATA && data.byteLength >= 25 ? this.directStreams.get(transferId) : undefined;
+    if (direct) {
+      direct.data(Number(new DataView(data, 17, 8).getBigUint64(0, false)), bytes.subarray(25));
+      return;
+    }
     if (msgType === MSG_TYPE_DATA && this.streamedReplies.has(transferId)) {
       this.writeStreamedReply(transferId, data);
       return;
@@ -882,6 +934,7 @@ export class P2PTransport {
     this._ready = false;
     this.pendingCompletion = null;
     this.streamedReplies.clear();
+    this.loseDirectStreams();
     this.stopHealthMonitor();
     if (this.controlDc) {
       this.controlDc.close();

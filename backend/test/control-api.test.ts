@@ -63,12 +63,13 @@ describe('a phone that asks to be forgotten', () => {
       await env.CONTROL_DB.batch([
         env.CONTROL_DB.prepare("INSERT INTO push_log (node_id, kind, at, status) VALUES (?1, 'offline', 1, 'sent')").bind(n.nodeId),
         env.CONTROL_DB.prepare("INSERT INTO notification_deliveries (campaign_id, node_id, status) VALUES ('c', ?1, 'sent')").bind(n.nodeId),
+        env.CONTROL_DB.prepare('INSERT INTO node_traffic (day, node_id) VALUES (0, ?1)').bind(n.nodeId),
       ]);
     }
     // Every table that names a phone must be covered here, so a new one can't be left out by accident.
     const all = await env.CONTROL_DB.prepare("SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c ON c.name = 'node_id' WHERE m.type = 'table' ORDER BY m.name").all<{ name: string }>();
     const tables = all.results.map((r) => r.name);
-    expect(tables).toEqual(['node_events', 'nodes', 'notification_deliveries', 'push_log', 'push_tokens']);
+    expect(tables).toEqual(['node_events', 'node_traffic', 'nodes', 'notification_deliveries', 'push_log', 'push_tokens']);
     for (const t of tables) expect(await rows(t, node.nodeId), t).toBe(1);
 
     await env.CONTROL_DB.prepare("INSERT INTO config (key, value, updated_at) VALUES ('operator_alert_node', ?1, 1)").bind(JSON.stringify(node.nodeId)).run();

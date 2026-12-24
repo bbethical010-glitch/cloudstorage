@@ -1425,7 +1425,9 @@ private suspend fun io.ktor.server.application.ApplicationCall.respondStreamingR
             key.equals(HttpHeaders.ContentRange, ignoreCase = true) ||
             key.equals(HttpHeaders.AcceptRanges, ignoreCase = true) ||
             key.equals(HttpHeaders.ContentLength, ignoreCase = true) ||
-            key.equals(HttpHeaders.ContentDisposition, ignoreCase = true)
+            key.equals(HttpHeaders.ContentDisposition, ignoreCase = true) ||
+            // Lets a download that changes routes halfway tell that the rest is of the same file.
+            key.equals("X-File-Version", ignoreCase = true)
         }
         .forEach { (key, value) ->
             response.headers.append(key, value, safeOnly = false)

@@ -47,11 +47,19 @@ fun installAndroidNodeLog() {
     }
 }
 
+@Volatile private var traffic: RouteTraffic? = null
+
+/** One for the whole app: the tunnel, the direct connections and the check-in count in the same place. */
+fun Context.routeTraffic(): RouteTraffic = traffic ?: synchronized(RouteTraffic::class.java) {
+    traffic ?: RouteTraffic(applicationContext.keyValueStore("route_traffic")).also { traffic = it }
+}
+
 fun androidTunnelHost(context: Context, rootUri: Uri, onPing: (Long?) -> Unit) = RelayTunnelHost(
     authStore = context.nodeAuthStore(),
     signChallenge = NodeIdentity::signChallenge,
     cacheDir = context.cacheDir,
     elapsedMs = SystemClock::elapsedRealtime,
     openPeers = { sendSignal -> PeerManager(context, rootUri, sendSignal) },
-    onPing = onPing
+    onPing = onPing,
+    traffic = context.routeTraffic()
 )

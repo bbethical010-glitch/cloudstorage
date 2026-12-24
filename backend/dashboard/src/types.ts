@@ -43,6 +43,8 @@ export interface Overview {
   controlApi: { reachable: boolean; error: string | null; configured: boolean };
   /** From the relay's own `relay_turn_configured` at the newest probe; null before any probe with metrics. */
   turn: { configured: boolean | null; sampledAt: number | null };
+  /** Bytes per route in the last 30 days, as phones and computers reported them. */
+  traffic: { direct: number; turn: number; relay: number; devices: number };
   attention: { severity: 'critical' | 'warning' | 'info'; title: string; detail: string; href: string }[];
 }
 

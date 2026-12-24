@@ -2,6 +2,7 @@ package com.pratham.cloudstorage.desktop.host
 
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.pratham.cloudstorage.DataRoute
 import com.pratham.cloudstorage.NodeSecurity
 import com.pratham.cloudstorage.TunnelStatus
 import com.pratham.cloudstorage.desktop.LocalRelay
@@ -118,6 +119,15 @@ class ComputerNodeTest {
         far.upload("film.mp4", film, "Photos")
         assertContentEquals(film, File(pen, "Photos/film.mp4").readBytes())
         assertContentEquals(film, far.get("/api/download?path=Photos&file=film.mp4").body())
+        // What a download needs to go on after a break: the rest, and the version it belongs to.
+        val whole = far.get("/api/file-content?path=Photos/film.mp4"); val rest = far.send("GET", "/api/file-content?path=Photos/film.mp4", ByteArray(0), "Range" to "bytes=300000-")
+        assertEquals(206, rest.statusCode()); assertContentEquals(film.copyOfRange(300_000, film.size), rest.body())
+        assertEquals("bytes 300000-699999/700000", rest.headers().firstValue("Content-Range").get())
+        assertTrue(whole.headers().firstValue("X-File-Version").get().startsWith("700000-"))
+        assertEquals(whole.headers().firstValue("X-File-Version"), rest.headers().firstValue("X-File-Version"))
+        // One upload, two whole downloads and the rest of one. A computer has no direct connection yet.
+        val traffic = data.traffic.totals()
+        assertEquals(0L to 0L, traffic.direct to traffic.turn); assertTrue(traffic.relay in 2_500_000L..2_700_000L, "counted ${traffic.relay}")
         val share = far.json(far.send("POST", "/api/shares", """{"path":"Photos"}""".toByteArray(), "Content-Type" to "application/json"))["token"].asString
         val stranger = Browser(relay.url, id)
         fun shared() = stranger.get("/api/share/$share/files")
@@ -243,7 +253,9 @@ class ComputerNodeTest {
         val (data, node) = ready()
         val first = runBlocking { node.start(); data.signer.identity().nodeId }
         val port = node.state.value.localPort
+        data.traffic.add(DataRoute.RELAY, 5)
         runBlocking { node.forget() }
+        assertEquals(0L, data.traffic.totals().relay)
         assertEquals(NodeState(), node.state.value); assertNull(node.drive.value); assertNull(secret.stored)
         assertFalse(runCatching { Browser("http://127.0.0.1:$port").get("/") }.isSuccess)
         assertEquals("sun and sea", File(pen, "Photos/beach.txt").readText())

@@ -1584,3 +1584,19 @@ Nothing below has been tried yet. How it works: [OTHER_DEVICES](OTHER_DEVICES.md
 - [ ] Close the app fully and open it: the sign-in is still there. After 24 hours: "Sign in to … again", then the same folder.
 - [ ] This phone's cloud off, app in the background during a long save: note how long Android lets it run.
 - [ ] TalkBack on the device bar, the list and the sign-in page.
+
+## Direct first, branch `feat/direct-first` (2026-12-24): DEFERRED_TESTS
+
+No phone was attached. How it works: [DIRECT_FIRST](DIRECT_FIRST.md). Needs a phone with the new app, a relay with the new console, and the
+browser's console open for the `[ROUTE]` lines.
+
+- [ ] H1, same Wi-Fi: a 40 MB file arrives with a matching SHA-256; `[ROUTE]` says direct and 0 relay bytes.
+- [ ] H2, phone on mobile data: the same; note whether it was direct or TURN.
+- [ ] TURN on purpose (a network that blocks direct connections): the file arrives and the phone's log says `TURN`.
+- [ ] A 1 GB file in Chrome, Safari and Firefox: saved whole, memory stays low, the browser's private storage is empty some time later.
+- [ ] Five files at once. Cancel one: it stops on the phone too.
+- [ ] Turn the phone's Wi-Fi off halfway through a large file: no error, and the file is whole. Note the longest pause.
+- [ ] A folder: whole. Then again with the connection cut halfway.
+- [ ] A vault file and previews (photo, PDF, text).
+- [ ] An older app with the new console: files still arrive.
+- [ ] 20 downloads over at least four networks: how many were direct, TURN, relay. Compare with the dashboard after the next check-in.

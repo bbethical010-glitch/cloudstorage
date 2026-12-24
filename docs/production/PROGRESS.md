@@ -4,6 +4,12 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-24 — Direct first, steps 1 and 2, branch `feat/direct-first` (owner request).** Data is counted by route (direct, TURN, relay), and the web console's downloads go straight to the phone, with the relay taking over in the middle of a file when needed. How it works, limits, release order: [DIRECT_FIRST](DIRECT_FIRST.md).
+  - **Now:** built and tested on a Mac. Not committed, nothing deployed. **No real phone has sent a file this way yet**, so step 2 is not done.
+  - **Next:** H1 and H2 with a phone ([ledger](DEVICE_TEST_LEDGER.md)), then the release order, each step with approval; then uploads.
+  - **Evidence:** on the final code: 573 app, 53 node-core, 105 relay and 129 desktop JVM tests (one runs on Windows only), 140 backend tests, relay-auth 423/423, debug and release APK and bundle (unsigned), both lints, `check:artifacts`, `tokens:check`, the dashboard review, `check_secrets.py`.
+    `direct-downloads.spec.ts` uses a real WebRTC connection, but a stand-in for the phone. Not run: a phone, TURN, CI, Safari and Firefox, anything live.
+  - **Found on the way:** the console redrew the page for every 16 KB piece, so a 70 MB direct download took 19 s in Chrome on the Mac; now about 7 s.
 - **2026-12-24 — Other devices in the app, step 1, branch `feat/other-devices` (owner request, mock-up approved).** The phone app opens a computer's or another phone's files in its own Files tab instead of the browser. How it works, limits, next steps: [OTHER_DEVICES](OTHER_DEVICES.md).
   - **Now:** built and tested on a Mac; installed on a phone, where it opens and shows the new page. Opening another device from a phone is still to be tried. Nothing deployed. No change to the online service or to what other devices answer.
   - **Next:** a phone with a computer ([ledger](DEVICE_TEST_LEDGER.md)), then steps 2 to 4, each drawn first.

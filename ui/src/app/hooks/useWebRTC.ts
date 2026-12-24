@@ -41,6 +41,19 @@ interface UseWebRTCReturn {
 
 const FALLBACK_ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
 
+/** Says in the console whether the direct link really is direct or goes over TURN. The phone counts the bytes of each. */
+async function logRoute(pc: RTCPeerConnection): Promise<void> {
+  try {
+    const stats = new Map<string, any>();
+    (await pc.getStats()).forEach((entry: any) => stats.set(entry.id, entry));
+    const all = [...stats.values()];
+    const pair = stats.get(all.find(entry => entry.type === 'transport')?.selectedCandidatePairId)
+      ?? all.find(entry => entry.type === 'candidate-pair' && entry.nominated && entry.state === 'succeeded');
+    const ends = [stats.get(pair?.localCandidateId)?.candidateType, stats.get(pair?.remoteCandidateId)?.candidateType];
+    console.info(`[ROUTE] the direct link ${ends.includes('relay') ? 'uses TURN' : ends.every(Boolean) ? 'is direct' : 'has an unknown route'} (${ends.join(', ')})`);
+  } catch { /* only a note for tests */ }
+}
+
 export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOptions): UseWebRTCReturn {
   const connectionState = useWebRTCStore(state => state.connectionState);
   const isReady = useWebRTCStore(state => state.isReady);
@@ -435,6 +448,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
         if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
         console.log('[DC_DEBUG] BOTH DATA CHANNELS OPEN — P2P Live');
         transportRef.current?.attach(controlDc, dc);
+        void logRoute(pc);
         clearAllTimeouts();
         directFailuresRef.current = 0;
         setConnectionState('connected');
