@@ -13,8 +13,8 @@ const TINTS = ['#F8E9BD', '#D9E5F4', '#F6DEDB', '#D5EBDD', '#E6DDF1', '#FFFFFF']
 
 /**
  * How much detail this device can draw: 0 all of it, 1 a coarser picture, 2 also half the shapes, 3 a still picture.
- * It goes up when frames take longer than about 1/30 s, so a slow phone gets a simpler sky and never one that stutters
- * below 24 frames a second. Every sky of the visit shares it.
+ * It goes up when frames take longer than about 1/25 s on average, so a slow phone gets a simpler sky, not one that
+ * stutters below 24 frames a second. A phone that saves its battery runs at a steady 30, and that is fine. Every sky of the visit shares it.
  */
 let thrift = 0;
 /** A shape drawn once and stamped from then on. Its parts overlap in the stamp, so when it fades it fades as one. */
@@ -208,8 +208,8 @@ export function SkyCanvas({ scene, sky, onCatch, rest = [.8, .86] }: { scene: Sc
     let pace = 16.7; let frames = 0; let level = thrift;
     const tick = (now: number) => {
       const gap = now - (last || now); last = now;
-      if (++frames > 10 && gap > 0 && gap < 400) pace += (gap - pace) * .08;
-      if (pace > 31 && thrift < 3) thrift++;
+      if (++frames > 10 && gap > 0 && gap < 400) pace += (Math.min(gap, 100) - pace) * .08;
+      if (pace > 39 && thrift < 3) thrift++;
       // Another sky on the page may have been the one to notice.
       if (thrift !== level) { level = thrift; pace = 16.7; frames = 0; size(); if (level === 3) { draw(0); raf = 0; return; } }
       draw(Math.min(50, gap)); raf = seen ? requestAnimationFrame(tick) : 0;

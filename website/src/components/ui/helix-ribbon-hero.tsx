@@ -81,7 +81,7 @@ export default function HelixRibbonHero({ screens = 3.4, pinned = 3.4, line1, li
   const l2Ref = useRef<HTMLDivElement>(null); const slotRef = useRef<HTMLDivElement>(null); const countRef = useRef<HTMLDivElement>(null);
   const footRef = useRef<HTMLDivElement>(null);
   const tell = useRef(onScroll); tell.current = onScroll;
-  const [ready, setReady] = useState(false); const [reduced, setReduced] = useState(false);
+  const [ready, setReady] = useState(false); const [reduced, setReduced] = useState(false); const [pictures, setPictures] = useState(false);
   const ribbon = cards.slice(0, 12).reverse(); const unit = reduced ? CALM : screens; const stay = reduced ? CALM : pinned;
 
   // Lay out once the face is in (or after 2 s without it), so the headline is measured once and its entrance plays once.
@@ -92,6 +92,9 @@ export default function HelixRibbonHero({ screens = 3.4, pinned = 3.4, line1, li
     void Promise.resolve(after).then(() => { if (!live) return; timer = window.setTimeout(go, 2000); void document.fonts.load('400 100px Anton').catch(() => undefined).then(go); });
     return () => { live = false; window.clearTimeout(timer); };
   }, [after]);
+
+  // The ribbon's pictures go on once the headline is on its way, not in the same frame.
+  useEffect(() => { if (!ready) return; const t = window.setTimeout(() => setPictures(true), 350); return () => window.clearTimeout(t); }, [ready]);
 
   useEffect(() => {
     const root = rootRef.current; const stage = stageRef.current; const view = viewRef.current; const group = groupRef.current; const screw = screwRef.current;
@@ -127,7 +130,7 @@ export default function HelixRibbonHero({ screens = 3.4, pinned = 3.4, line1, li
       const o2 = mobile ? 0 : indent; const pw = CAP; const gap = 0.12; const lg = CAP * 0.2;
       const bw = mobile ? Math.max(w1, w2) : Math.max(w1 + gap + pw, o2 + w2); const bh = CAP * 2 + lg;
       // It starts on the same left edge as the words under it, and may run on to the right.
-      const edge = (footEl.firstElementChild as HTMLElement).offsetLeft; const f = Math.min((W - edge * (mobile ? 2 : 1.4)) / bw, ((mobile ? 0.34 : 0.5) * H) / bh);
+      const edge = (footEl.firstElementChild as HTMLElement).offsetLeft; const f = Math.min((W - edge * 2) / bw, ((mobile ? 0.34 : 0.5) * H) / bh);
       const capH = CAP * f; const left = edge - 0.02 * f - W / 2; const topY = mobile ? topInset + 26 - H / 2 : topInset / 2 - H * 0.1 - (bh * f) / 2;
       const place = (el: HTMLElement, x: number, y: number) => { el.dataset.x = String(x / s); el.dataset.y = String(y / s); };
       l1.style.fontSize = px(f / s); l2.style.fontSize = px(f / s);
@@ -205,7 +208,7 @@ export default function HelixRibbonHero({ screens = 3.4, pinned = 3.4, line1, li
           <div ref={slotRef} className="hrh-slot">{slot}</div>
           <div ref={l2Ref} className="hrh-line" aria-hidden="true">{letters(line2, 0.3)}</div>
           <div ref={groupRef} className="hrh-group" aria-hidden="true" style={{ visibility: 'hidden' }}><div ref={screwRef} className="hrh-screw">
-            {ribbon.flatMap((card, i) => Array.from({ length: HELIX.slices * 2 }, (_, j) => <div key={`${i}-${j}`} className="hrh-slice" style={{ backgroundImage: ready ? `url("${card}")` : undefined }} />))}
+            {ribbon.flatMap((card, i) => Array.from({ length: HELIX.slices * 2 }, (_, j) => <div key={`${i}-${j}`} className="hrh-slice" style={{ backgroundImage: pictures ? `url("${card}")` : undefined }} />))}
           </div></div>
         </div></div>
         <div ref={countRef} className="hrh-count"><div className="hrh-fade">{count}</div></div>

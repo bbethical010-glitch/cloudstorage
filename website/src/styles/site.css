@@ -86,9 +86,13 @@ mark { margin-inline: -.2em; padding: .06em .2em; border-radius: 4px; background
 .en-seg button:focus-visible { outline-offset: -5px; } .en-seg button[aria-pressed=true]:focus-visible { outline-color: #222629; }
 
 /* ---------- Navigation ---------- */
+/* The menu floats over every colour, so its shadow is a shade of whatever is under it. */
+:root { --en-over: rgb(0 0 0 / .62); } :root[data-theme=dark] { --en-over: rgb(255 255 255 / .26); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --en-over: rgb(255 255 255 / .26); } }
 .en-nav { position: fixed; inset: 0 0 auto; z-index: 50; padding-top: 12px; pointer-events: none; }
 .en-nav > * { pointer-events: auto; }
-.en-nav-bar { display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 8px 0 10px; border: 2px solid var(--gs-outline); border-radius: 10px; background: var(--gs-surface); color: var(--gs-text); box-shadow: 4px 4px 0 var(--gs-hard-shadow); }
+.en-nav-bar { display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 8px 0 10px; border: 2px solid var(--gs-outline); border-radius: 10px; background: var(--gs-surface); color: var(--gs-text); box-shadow: 4px 4px 0 var(--en-over); }
+.en-nav .en-card-lift { box-shadow: 6px 6px 0 var(--en-over); }
 .en-nav-link { position: relative; display: flex; align-items: center; min-height: 40px; padding: 0 13px; border-radius: 6px; font-family: var(--font-head); font-weight: 600; font-size: 15.5px; white-space: nowrap; transition: background-color .15s; }
 .en-nav-link:hover { background: var(--gs-surface-2); }
 .en-nav-link[aria-current=page] { background: #D7A928; color: #222629; }

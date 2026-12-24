@@ -33,7 +33,7 @@ function play(): Promise<void> {
   const red = get<HTMLElement>('red'); const words = get<HTMLElement>('words'); const night = get<HTMLElement>('night');
   return new Promise((lift) => {
     let share = 0; load((s) => { share = s; });
-    const start = performance.now(); let last = start; let p = 0; let fast = false; let ended = false; let raf = 0;
+    let start = performance.now(); let last = start; const arrived = start; let calm = 0; let p = 0; let fast = false; let ended = false; let raf = 0;
     const skip = () => { fast = true; };
     const events = ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const; events.forEach((e) => window.addEventListener(e, skip, { passive: true }));
 
@@ -58,6 +58,9 @@ function play(): Promise<void> {
     const guard = window.setTimeout(end, MAX + 800);
 
     const frame = (now: number) => {
+      // Nothing moves until the page's own start-up work is over (two quick frames in a row): it would stutter.
+      if (calm < 2 && now - arrived < 600) { calm = now > last && now - last < 34 ? calm + 1 : 0; start = last = now; raf = requestAnimationFrame(frame); return; }
+      if (!el.dataset.go) el.dataset.go = 'yes';
       const dt = Math.min(50, now - last); last = now; const spent = now - start;
       const goal = fast ? 1.02 : Math.min(1.02, (spent / MIN) * 1.02, spent > MAX ? 1.02 : 0.32 + share * 0.7);
       p = Math.min(1, p + (goal - p) * (1 - Math.exp(-dt / (fast ? 60 : 110))));
