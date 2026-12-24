@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const problems = [];
 const must = ['index.html', '404.html', '.nojekyll', 'favicon.svg', 'robots.txt', '.well-known/assetlinks.json',
-  'brand/icon-192.png', 'brand/share.png', 'download/index.html', 'about/index.html', 'founder/index.html', 'report/index.html', 'privacy/index.html', 'terms/index.html', 'conditions/index.html', 'deletion/index.html', 'support/index.html', 'join/index.html'];
+  'brand/icon-192.png', 'brand/preview.png', 'sitemap.xml', 'download/index.html', 'about/index.html', 'founder/index.html', 'report/index.html', 'privacy/index.html', 'terms/index.html', 'conditions/index.html', 'deletion/index.html', 'support/index.html', 'join/index.html'];
 for (const f of must) if (!existsSync(join(dist, f))) problems.push(`missing ${f}`);
 
 try {
@@ -22,7 +22,13 @@ for (const file of walk(dist)) {
   const rel = file.slice(dist.length + 1);
   if (file.endsWith('.html')) {
     if (text.includes('<!--app-->')) problems.push(`${rel}: not prerendered`);
-    for (const m of text.matchAll(/<(?:script|link|img|iframe)[^>]+(?:src|href)="(https?:)?\/\/([^"/]+)/g)) problems.push(`${rel}: loads from ${m[2]}`);
+    for (const tag of ['og:title', 'og:description', 'og:image', 'og:image:alt', 'twitter:card', 'twitter:image']) if (text.split(`"${tag}" content="`).length !== 2) problems.push(`${rel}: needs ${tag} exactly once`);
+    if (text.includes('content="noindex"') === text.includes('rel="canonical"')) problems.push(`${rel}: either a canonical address or noindex`);
+    for (const m of text.matchAll(/<(?:script|link(?! rel="canonical")|img|iframe)[^>]+(?:src|href)="(https?:)?\/\/([^"/]+)/g)) problems.push(`${rel}: loads from ${m[2]}`);
+  }
+  if (file.endsWith('.css')) {
+    if (/[\d.](?:d|l)?vh\b/.test(text)) problems.push(`${rel}: heights use svh, or the page jumps on a phone`);
+    if (/outline(?:-style|-width)?:\s*(?:none|0(?![.\d]))/.test(text.replace(/@layer[^{]*\{[^}]*--tw[^}]*\}/g, ''))) problems.push(`${rel}: something removes the focus ring`);
   }
   if (file.endsWith('.css')) for (const m of text.matchAll(/url\(\s*["']?https?:\/\/([^"')/]+)/g)) problems.push(`${rel}: CSS loads from ${m[1]}`);
 }

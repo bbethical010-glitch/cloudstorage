@@ -38,13 +38,13 @@ export function ReportPage() {
 
   return (<>
     <PageSky weather="nofolder" title="Tell us what went wrong" lede="A problem, a complaint, an idea, or a shared link that shouldn’t exist. It all lands on the same desk." hint="Let off some steam: press anywhere in the sky" />
-    <section className="en-frame en-section"><div className="en-container grid gap-12 lg:grid-cols-[1.5fr_1fr] lg:gap-20">
+    <section className="en-frame en-section"><div className="en-container en-cols">
       {state === 'sent' ? (
-        <div className="en-card en-card-lift self-start p-8 sm:p-10" style={{ background: 'var(--gs-tint-green)' }} role="status"><h2 className="en-poster en-poster-lg">We have it</h2><p className="en-lede mt-4">Thank you. If you write to us about it, use this reference: <strong className="font-mono">{reference}</strong></p><p className="mt-7"><button type="button" className="en-btn" onClick={() => { setState('idle'); setText(''); setShared(''); }}>Write another</button></p></div>
+        <div className="en-card en-card-lift en-tint en-wide self-start p-8 sm:p-10" style={{ '--tint': 'var(--gs-tint-green)' } as React.CSSProperties} role="status"><h2 className="en-poster en-poster-lg">We have it</h2><p className="en-lede mt-4">Thank you. If you write to us about it, use this reference: <strong className="font-mono">{reference}</strong></p><p className="mt-7"><button type="button" className="en-btn" onClick={() => { setState('idle'); setText(''); setShared(''); }}>Write another</button></p></div>
       ) : (
-        <form onSubmit={(e) => void submit(e)} className="grid gap-7">
+        <form onSubmit={(e) => void submit(e)} className="en-wide grid max-w-[46rem] gap-7">
           <fieldset><legend className="en-h3 mb-4">What is it about?</legend>
-            <div className="grid gap-3 sm:grid-cols-3">{(Object.keys(KINDS) as Kind[]).map((k) => <label key={k} className="en-card flex min-h-20 cursor-pointer items-center gap-3 p-4 font-head text-[17px] leading-tight font-bold has-checked:!bg-[#D7A928] has-checked:!text-[#222629] has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-gs-focus"><input type="radio" name="kind" className="size-5 flex-none accent-[#222629]" checked={kind === k} onChange={() => change(k)} />{KINDS[k].label}</label>)}</div>
+            <div className="grid gap-3">{(Object.keys(KINDS) as Kind[]).map((k) => <label key={k} className="en-card flex min-h-14 cursor-pointer items-center gap-3 px-4 py-3 font-head text-[17px] leading-tight font-bold has-checked:!bg-[#D7A928] has-checked:!text-[#222629] has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-gs-focus"><input type="radio" name="kind" className="size-5 flex-none accent-[#222629]" checked={kind === k} onChange={() => change(k)} />{KINDS[k].label}</label>)}</div>
           </fieldset>
           {kind === 'misuse' && <>
             <label className="grid gap-2 font-head font-bold">The shared link<input className="en-field font-sans font-normal" type="url" required maxLength={500} placeholder="https://…" value={shared} onChange={(e) => setShared(e.target.value)} /></label>
@@ -53,9 +53,9 @@ export function ReportPage() {
           <label className="grid gap-2 font-head font-bold">{KINDS[kind].ask}<textarea className="en-field min-h-40 font-sans font-normal" required={kind !== 'misuse'} maxLength={kind === 'misuse' ? 2000 : 1000} placeholder={KINDS[kind].example} value={text} onChange={(e) => setText(e.target.value)} /></label>
           {!byMail && <label className="grid gap-2 font-head font-bold">Your email, if you’d like an answer<input className="en-field font-sans font-normal" type="email" autoComplete="email" maxLength={200} value={contact} onChange={(e) => setContact(e.target.value)} /></label>}
           <div aria-live="polite" className="empty:hidden">
-            {state === 'failed' && <p className="rounded-md border-2 border-gs-error bg-gs-error-bg p-4">We couldn’t confirm that this arrived. Your text is still here: try again, or email it to <a className="underline" href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>.</p>}
-            {state === 'busy' && <p className="rounded-md border-2 border-gs-warning bg-gs-warning-bg p-4">A lot of messages came from your connection. Your text is still here. Please try again in an hour.</p>}
-            {state === 'mail' && <p className="rounded-md border-2 border-gs-info bg-gs-info-bg p-4">Your email app should be open with this text in it. It’s only sent when you press Send there. Nothing opened? Copy the text and email it to <strong>{CONTACT.email}</strong>.</p>}
+            {state === 'failed' && <p className="rounded-md border-2 border-gs-error bg-gs-error-bg p-4"><strong>Don’t close this page yet.</strong> We couldn’t confirm that this arrived. Your text is still here: try again, or email it to <a className="underline" href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>.</p>}
+            {state === 'busy' && <p className="rounded-md border-2 border-gs-warning bg-gs-warning-bg p-4"><strong>Not sent. Please try again in an hour.</strong> A lot of messages came from your connection. Your text is still here.</p>}
+            {state === 'mail' && <p className="rounded-md border-2 border-gs-info bg-gs-info-bg p-4"><strong>One more step: press Send in your email app.</strong> It should be open with this text in it, and nothing is sent before that. Nothing opened? Copy the text and email it to <strong>{CONTACT.email}</strong>.</p>}
           </div>
           <div><button type="submit" className="en-btn en-btn-red" disabled={state === 'sending'}>{state === 'sending' ? 'Sending' : byMail ? 'Write it as an email' : 'Send it'}</button></div>
         </form>

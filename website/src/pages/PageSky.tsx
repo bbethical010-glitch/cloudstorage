@@ -17,7 +17,7 @@ export function PageSky({ weather, scene = weather, sky = SKIES[weather], title,
           {children}
           {hint && <p className="en-hint mt-7">{hint}</p>}
         </div>
-        {symbol && <div className={short ? 'mx-auto w-[min(200px,46%)] md:w-[min(320px,100%)]' : 'mx-auto w-[min(300px,62%)] md:w-full'}><WeatherSymbol state={weather} className={calm ? 'en-symbol-calm' : ''} /></div>}
+        {symbol && <div className={short ? 'w-[min(200px,46%)] min-[900px]:w-[min(320px,100%)]' : 'w-[min(300px,62%)] min-[900px]:w-full'}><WeatherSymbol state={weather} className={calm ? 'en-symbol-calm' : ''} /></div>}
       </div>
     </header>
   );

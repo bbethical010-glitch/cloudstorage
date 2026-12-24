@@ -14,7 +14,7 @@ const AppIcon = () => <img src={link('/favicon.svg')} alt="" width={44} height={
 
 export const MacNotOpened = () => (
   <Drawing label="Drawing of the message “Enablit” Not Opened. The button to press is Done, not Move to Trash.">
-    <div className="en-shot-mac"><AppIcon /><strong>“Enablit” Not Opened</strong>
+    <div className="en-shot-mac"><AppIcon /><strong className="en-hang">“Enablit” Not Opened</strong>
       <p>Apple could not verify “Enablit” is free of malware that may harm your Mac or compromise your privacy.</p>
       <div className="en-shot-row"><span className="en-shot-btn">Move to Trash</span><Here><span className="en-shot-btn">Done</span></Here></div></div>
   </Drawing>
@@ -22,7 +22,7 @@ export const MacNotOpened = () => (
 export const MacSettings = () => (
   <Drawing label="Drawing of Privacy & Security in System Settings. Under Security it says “Enablit” was blocked to protect your Mac. The button to press is Open Anyway.">
     <div className="en-shot-mac en-shot-left"><strong>Security</strong>
-      <div className="en-shot-line"><p>“Enablit” was blocked to protect your Mac.</p><Here><span className="en-shot-btn">Open Anyway</span></Here></div></div>
+      <div className="en-shot-line"><p className="en-hang">“Enablit” was blocked to protect your Mac.</p><Here><span className="en-shot-btn">Open Anyway</span></Here></div></div>
   </Drawing>
 );
 export const MacOpen = () => (

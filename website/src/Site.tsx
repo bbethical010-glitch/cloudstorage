@@ -19,5 +19,5 @@ export type Page = keyof typeof PAGES;
 /** The whole site; `page` comes from <html data-page>, so every route is a real HTML file. */
 export function Site({ page }: { page: Page }) {
   const Body = PAGES[page];
-  return <div className="flex min-h-dvh flex-col"><Nav page={page} /><main id="main" className="flex-1"><Body /></main><Footer /></div>;
+  return <div className="flex min-h-svh flex-col"><Nav page={page} /><main id="main" className="flex-1"><Body /></main><Footer /></div>;
 }

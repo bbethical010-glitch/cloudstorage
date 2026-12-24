@@ -19,6 +19,11 @@ npm run preview   # serve dist/ at http://localhost:4181, the way GitHub Pages w
 - **Home** (`src/home/`): `Hero` is the owner's ribbon template (`src/components/ui/helix-ribbon-hero.tsx`), which ends in
   `AppShow`: the real app on a laptop and a phone, with buttons that work and a sky that follows its screen; `PlugIn` is the
   plug-a-drive-in toy; `WeatherBoard` explains the nine symbols and is also the help page's first answer.
+- **Rules the build checks** (`scripts/check-dist.mjs`): heights in `svh`, no removed focus ring, one full set of sharing tags per page. The tags come from
+  each page's title, description and `og:url` (`vite.config.ts`); the preview picture is `public/brand/preview.png` (`scripts/brand.mjs`).
+- **Layout:** everything that sits beside something else uses the three columns of `.en-cols`, so a page has few left edges. Shadows on colour come from
+  `--en-shadow`, a shade of what they fall on (`shadowOn` in `src/sky/skies.ts`).
+- **Motion:** a sky that can't keep up draws less detail, and stands still before it would drop below 24 frames a second (`thrift` in `src/sky/SkyCanvas.tsx`).
 - **Loading screen** (`src/lib/boot.ts`, drawn in `index.html`): home page only, on arriving and on reload. It follows the fonts and
   ribbon pictures as they load, lifts after 3.5 s or so whatever happens, and any tap, key or scroll skips it. No storage is used.
 - **Smoothness:** the ribbon follows the scroll on a spring, skies blend into each other, blocks ease in once (`src/lib/reveal.ts`) and pages
