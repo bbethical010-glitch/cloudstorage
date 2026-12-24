@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.BuildConfig
 import com.pratham.cloudstorage.JoinLinkContract
+import com.pratham.cloudstorage.NodeUrlBuilder
 import com.pratham.cloudstorage.RemoteClientSnapshot
 import com.pratham.cloudstorage.RemoteConnectionStatus
 import com.pratham.cloudstorage.nodeIdFromUserInput
@@ -37,6 +38,7 @@ import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
 import com.pratham.cloudstorage.ui_v2.components.graphite.GCard
 import com.pratham.cloudstorage.ui_v2.components.graphite.GEmptyState
+import com.pratham.cloudstorage.ui_v2.components.graphite.GDialog
 import com.pratham.cloudstorage.ui_v2.components.graphite.GErrorCard
 import com.pratham.cloudstorage.ui_v2.components.graphite.GErrorLevel
 import com.pratham.cloudstorage.ui_v2.components.graphite.GFileRow
@@ -73,6 +75,7 @@ fun RemoteScreenV2(
     modifier: Modifier = Modifier,
     /** Back to More (this screen has no tab of its own since G3c). */
     onBack: (() -> Unit)? = null,
+    onOpenInBrowser: (String) -> Unit = {},
 ) {
     val c = GraphiteTheme.colors
     val connected = remoteSnapshot.status == RemoteConnectionStatus.CONNECTED
@@ -81,6 +84,8 @@ fun RemoteScreenV2(
     var usernameInput by remember { mutableStateOf("") }
     var passwordInput by remember { mutableStateOf("") }
     var showMyCode by remember { mutableStateOf(false) }
+    // A pasted web address opens in the browser, the only way into a computer's cloud.
+    val webLink = JoinLinkContract.parseWebLink(codeInput, remoteRelayAddress(relayBaseUrl))?.let { NodeUrlBuilder.buildWebConsoleUrl(remoteRelayAddress(relayBaseUrl), it.nodeId) }
 
     if (onBack != null) BackHandler { onBack() }
 
@@ -97,7 +102,7 @@ fun RemoteScreenV2(
         if (!connected) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "Open a friend's Enablit from this phone. You need their phone's code (or the link they sent) and a username and password they gave you.",
+                    "Open another Enablit from this phone. Scan the code it shows, or paste its link. You also need a username and password for it.",
                     style = EnablitTypographyV2.bodyMedium,
                     color = c.text2
                 )
@@ -107,10 +112,14 @@ fun RemoteScreenV2(
                         GTextField(
                             value = codeInput,
                             onValueChange = { codeInput = it },
-                            label = "Their phone's code or link",
+                            label = "Their code or link",
                             helper = "The long code under their QR code, or the link they sent you.",
                             trailing = { GIconButton(Lucide.ScanQrCode, "Scan their code", onScanQr) }
                         )
+                        if (webLink != null) {
+                            GButton("Open in the browser", { onOpenInBrowser(webLink) }, style = GButtonStyle.Primary, icon = Lucide.ExternalLink, fullWidth = true)
+                            Text("A computer's cloud always opens in the browser. For a phone, you can also sign in here:", style = EnablitTypographyV2.bodySmall, color = c.text2)
+                        }
                         GTextField(value = usernameInput, onValueChange = { usernameInput = it }, label = "Username")
                         GTextField(
                             value = passwordInput,
@@ -122,7 +131,7 @@ fun RemoteScreenV2(
                             GErrorCard(
                                 level = GErrorLevel.Nudge,
                                 title = "Couldn't connect",
-                                why = "Check the code, username and password, and that their phone's cloud is on.",
+                                why = "Check the code, username and password, and that their cloud is on. For a computer, scan its code or paste its link.",
                                 problem = AppProblem("Couldn't connect", "REMOTE_CONNECTION"),
                                 supportDetails = message
                             )
@@ -137,7 +146,7 @@ fun RemoteScreenV2(
                                     passwordInput
                                 )
                             },
-                            style = GButtonStyle.Primary,
+                            style = if (webLink != null) GButtonStyle.Secondary else GButtonStyle.Primary,
                             loading = connecting,
                             enabled = codeInput.isNotBlank() && !connecting,
                             fullWidth = true
@@ -185,4 +194,11 @@ fun RemoteScreenV2(
             onDismiss = { showMyCode = false }
         )
     }
+}
+
+/** After scanning a web address, such as the code a computer shows. */
+@Composable
+internal fun OpenCloudDialogV2(onOpen: () -> Unit, onDismiss: () -> Unit) {
+    GDialog("Open this cloud?", "It opens in your browser. Sign in there with the name and password for that cloud.",
+        "Open", onOpen, onDismiss, icon = Lucide.ExternalLink)
 }

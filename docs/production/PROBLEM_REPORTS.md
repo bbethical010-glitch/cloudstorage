@@ -61,7 +61,7 @@ privacy page and Google Play's Data safety form have to say that people can send
 Passed on the vivo I2221 on 2026-12-24 against the real API run on a Mac (details in [DEVICE_TEST_LEDGER.md](DEVICE_TEST_LEDGER.md)): Files, viewer, missing drive, rename, by hand, service unreachable with the app
 closed, crash. Still to do:
 
-- The same against the live backend, each found on the dashboard by its reference.
+- Against the live backend: one written by hand arrived on 2026-12-24 and is on the dashboard (`c835f32b`). An error's own report arrived the same day. Still to do: a crash.
 - Errors on Sharing, Activity, People and in setup. Real flight mode.
 - Pull a USB drive out while a folder is open, and report it: the log says what the drive answered.
 - With TalkBack: the sheet, the tick box and the result are read out.

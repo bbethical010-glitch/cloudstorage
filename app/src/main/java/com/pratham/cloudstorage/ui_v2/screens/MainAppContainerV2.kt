@@ -85,6 +85,9 @@ fun MainAppContainerV2(
      */
     pendingJoinNodeId: String? = null,
     onJoinHandled: () -> Unit = {},
+    /** The waiting code came from a web address, such as a computer's code: it opens in the browser. */
+    pendingJoinInBrowser: Boolean = false,
+    onOpenInBrowser: (String) -> Unit = {},
     onUploadFile: () -> Unit,
     onNavigateFiles: (CanonicalStoragePath) -> Unit,
     onRefreshFiles: () -> Unit,
@@ -126,6 +129,8 @@ fun MainAppContainerV2(
     var showUsers by rememberSaveable { mutableStateOf(false) }
     var showLogs by rememberSaveable { mutableStateOf(false) }
     var pendingRemoteNodeId by rememberSaveable { mutableStateOf<String?>(null) }
+    /** The cloud whose address was scanned, until the person opens it or not. */
+    var cloudToOpen by rememberSaveable { mutableStateOf<String?>(null) }
     val joinContext = androidx.compose.ui.platform.LocalContext.current
 
     // Use a scanned or linked phone code once setup is done: this phone's own code gets a plain note instead.
@@ -134,6 +139,8 @@ fun MainAppContainerV2(
         if (setupActive) return@LaunchedEffect
         if (code.equals(shareCode, ignoreCase = true)) {
             android.widget.Toast.makeText(joinContext, "That's this phone's own code. Scan the code shown on the other phone.", android.widget.Toast.LENGTH_LONG).show()
+        } else if (pendingJoinInBrowser) {
+            cloudToOpen = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, code)
         } else {
             pendingRemoteNodeId = code
             showQrScannerModal = false
@@ -299,6 +306,7 @@ fun MainAppContainerV2(
                                     onConnectRemote = onConnectRemote,
                                     onDisconnectRemote = onDisconnectRemote,
                                     onRefreshFiles = onRefreshRemoteFiles,
+                                    onOpenInBrowser = onOpenInBrowser,
                                     onBack = { currentTab = AppTabV2.Settings }
                                 )
 
@@ -366,6 +374,8 @@ fun MainAppContainerV2(
                 onOpenNotificationSettings = onOpenNotificationSettings,
             )
         }
+
+        cloudToOpen?.let { link -> OpenCloudDialogV2(onOpen = { cloudToOpen = null; onOpenInBrowser(link) }, onDismiss = { cloudToOpen = null }) }
 
         // Over setup too, which can also have something to say.
         com.pratham.cloudstorage.ui_v2.components.NoticesV2(

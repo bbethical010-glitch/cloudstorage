@@ -1560,5 +1560,11 @@ Needs the published download, a person who hasn't seen Enablit before and, for h
   - PASS, log, with the final APK `4277b1f0…` (hash checked): 51 heartbeats on one line, longest wait 5.07 s, 45 lines in all after 5 minutes with the cloud on.
   - PASS: a check-in with the live service, no error. Test folder and its Bin items erased, main count 3 303, signed out, cloud on.
 - **Cleanup:** test folder and its Bin items erased, main count 3 303 before and after, test sessions signed out, no report waiting, the phone-model setting and tile view as before, ports closed, local database deleted.
-- **DEFERRED_TESTS:** the same reports against the live backend and on the dashboard; real flight mode; TalkBack; errors on People, Sharing, Activity and in setup; turning the phone with a file open; a real USB or SD drive
+- **PASS, live backend** (03:12, after migrations 0006-0008 and the new control API went live, both PRs merged): one report by hand, marked as a test, sent in 6.4 s, reference `c835f32b`, none left waiting. An empty
+  note keeps "Send report" off. The phone was back online by itself after the relay restarted. The owner found it on the live dashboard.
+- **PASS, an error's own report on the live backend:** the owner sent one from "That's not an Enablit code" at 22:03 UTC, with the log (184 lines after 71 minutes; before, heartbeats alone would have filled it).
+- **DEFECT 3, from that report: the app refused a computer's code. FIXED in code (APK `b9c73c97…`), not yet tried on a phone.** A computer shows its web address (`ComputerNode.link`) so any camera can open it; the app's scanner only
+  took the format phones show. "Another phone" could not have reached it either: a computer has no direct connection (DESKTOP_PLAN). Now a code or pasted link with an address on this app's own online service opens that
+  cloud in the browser, after a question; the address is rebuilt from the cloud's code, so a code can't lead elsewhere. A refused code logs its kind (`QR_REFUSED`), never its content.
+- **DEFERRED_TESTS:** scanning a computer's code with the app and signing in; a crash report against the live backend; real flight mode; TalkBack; errors on People, Sharing, Activity and in setup; turning the phone with a file open; a real USB or SD drive
   (pull it out with a folder open); phone alerts; Google Play updates; several downloads at once on weak mobile data.

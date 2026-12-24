@@ -17,7 +17,11 @@ object JoinLinkContract {
     private const val JOIN_PATH = "/join"
     private val NODE_ID = Regex("[A-Fa-f0-9]{64}")
 
-    enum class Source { CUSTOM_SCHEME, APP_LINK, QR_CODE }
+    enum class Source {
+        CUSTOM_SCHEME, APP_LINK, QR_CODE,
+        /** A cloud's web address: what a computer's code holds. A computer has no direct connection, so it opens in the browser. */
+        WEB_LINK
+    }
 
     data class Target(val nodeId: String, val source: Source)
 
@@ -43,6 +47,16 @@ object JoinLinkContract {
      */
     fun qrPayload(nodeId: String): String? =
         nodeId.trim().takeIf { NODE_ID.matches(it) }?.let { "$CUSTOM_SCHEME://$CUSTOM_HOST?code=${it.uppercase()}&v=$CONTRACT_VERSION" }
+
+    /**
+     * The cloud a scanned or pasted web address (`…/node/<id>`) leads to, when it is on [relayBaseUrl]. Open the address
+     * built from the result, never [raw].
+     */
+    fun parseWebLink(raw: String, relayBaseUrl: String): Target? {
+        val nodeId = Regex("/node/([A-Fa-f0-9]{64})/?$", RegexOption.IGNORE_CASE).find(raw.trim())?.groupValues?.get(1) ?: return null
+        val ours = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, nodeId) ?: return null
+        return Target(nodeId.uppercase(), Source.WEB_LINK).takeIf { raw.trim().removeSuffix("/").equals(ours, ignoreCase = true) }
+    }
 
     fun parseQr(raw: String, expectedHttpsHost: String): Target? {
         val value = raw.trim()

@@ -189,10 +189,13 @@ class MainActivity : ComponentActivity() {
 
     private val scanQrLauncher = registerForActivityResult(ScanContract()) { result ->
         val contents = result.contents ?: return@registerForActivityResult
-        val target = JoinLinkContract.parseQr(contents, appLinkHost())
+        val target = JoinLinkContract.parseWebLink(contents, relayBaseUrlState.value) ?: JoinLinkContract.parseQr(contents, appLinkHost())
         if (target == null) {
+            // Another cloud's address, on a service this phone doesn't use.
+            val elsewhere = nodeIdFromUserInput(contents) != null
+            DebugEventLogger.log("QR_REFUSED kind=" + if (elsewhere) "other_service" else if (contents.trim().startsWith("http", ignoreCase = true)) "web_address" else "other")
             reportOperationFailure(AndroidOperationV2.QR_SCAN, "This QR code is invalid or unsupported.",
-                why = "Scan the code that Enablit shows on the other phone.")
+                why = if (elsewhere) "That cloud uses a different online address than this phone." else "Scan the code that Enablit shows on the other phone or computer.")
         } else {
             showJoinTarget(target)
         }
@@ -353,6 +356,8 @@ class MainActivity : ComponentActivity() {
                         onShareInvite = { role, hours -> shareInviteForRole(role, hours) },
                         onScanQr = { scanQRCode() },
                         pendingJoinNodeId = pendingJoinNodeState.value,
+                        pendingJoinInBrowser = pendingJoinSourceState.value == JoinLinkContract.Source.WEB_LINK,
+                        onOpenInBrowser = { openInBrowser(it) },
                         onJoinHandled = {
                             pendingJoinNodeState.value = null
                             pendingJoinSourceState.value = null
@@ -600,8 +605,17 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showJoinTarget(target: JoinLinkContract.Target) {
-        pendingJoinNodeState.value = target.nodeId
         pendingJoinSourceState.value = target.source
+        pendingJoinNodeState.value = target.nodeId
+    }
+
+    private fun openInBrowser(link: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addCategory(Intent.CATEGORY_BROWSABLE))
+        } catch (error: Exception) {
+            reportOperationFailure(AndroidOperationV2.REMOTE_CONNECTION, "No browser could open the link.",
+                why = "This phone has no browser that can open the link.", error = error)
+        }
     }
 
     private fun consumeIncomingIntent(intent: Intent?) {
@@ -824,7 +838,7 @@ class MainActivity : ComponentActivity() {
     private fun launchQrScanner() {
         val options = ScanOptions()
         options.setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-        options.setPrompt("Point the camera at the code on the other phone")
+        options.setPrompt("Point the camera at the code on the other phone or computer")
         options.setCameraId(0)
         options.setBeepEnabled(false)
         options.setBarcodeImageEnabled(true)
