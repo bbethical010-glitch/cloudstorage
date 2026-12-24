@@ -4225,7 +4225,7 @@ b/two.txt = already here
 ### owner: GET /audit
 200
 Content-Type: application/json
-Content-Length: 8704
+Content-Length: 8884
 X-Vault-Role: OWNER
 [
   {
@@ -4233,6 +4233,14 @@ X-Vault-Role: OWNER
     "timestamp": <time>,
     "actor": "mia",
     "action": "LOGIN_SUCCESS",
+    "path": "",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "BIN_EMPTY",
     "path": "",
     "status": "SUCCESS"
   },
@@ -4606,7 +4614,7 @@ Content-Length: 28
 ### owner: GET /api/audit
 200
 Content-Type: application/json
-Content-Length: 8704
+Content-Length: 8884
 X-Vault-Role: OWNER
 [
   {
@@ -4614,6 +4622,14 @@ X-Vault-Role: OWNER
     "timestamp": <time>,
     "actor": "mia",
     "action": "LOGIN_SUCCESS",
+    "path": "",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "<uuid>",
+    "timestamp": <time>,
+    "actor": "owner",
+    "action": "BIN_EMPTY",
     "path": "",
     "status": "SUCCESS"
   },
@@ -4987,7 +5003,7 @@ Content-Length: 28
 ### owner: GET /api/audit/export
 200
 Content-Type: text/csv; charset=UTF-8
-Content-Length: 4214
+Content-Length: 4294
 Content-Disposition: attachment; filename=audit-log-<date>.csv
 X-Vault-Role: OWNER
 id,timestamp,actor,action,path,sizeBytes,durationMs,status
@@ -5033,6 +5049,7 @@ id,timestamp,actor,action,path,sizeBytes,durationMs,status
 <uuid>,<time>,Someone with a link,FILE_DOWNLOAD,"Docs",,,SUCCESS
 <uuid>,<time>,owner,SHARE_REVOKED,"",,,SUCCESS
 <uuid>,<time>,owner,FILE_RESTORE,"Photos/beach.jpg",,,SUCCESS
+<uuid>,<time>,owner,BIN_EMPTY,"",,,SUCCESS
 <uuid>,<time>,mia,LOGIN_SUCCESS,"",,,SUCCESS
 
 ### mia: GET /api/audit/export
@@ -5065,7 +5082,7 @@ X-Vault-Role: OWNER
   "storageUsed": 4294967296,
   "storageFree": 4294967296,
   "activeSessions": 5,
-  "eventsLast24h": 43,
+  "eventsLast24h": 44,
   "hourlyUploads": [
     0,
     0,

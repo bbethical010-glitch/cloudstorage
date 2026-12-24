@@ -18,8 +18,12 @@ import com.pratham.cloudstorage.PhoneLibrary
 import com.pratham.cloudstorage.PhoneLibraryState
 import com.pratham.cloudstorage.SafListing
 import com.pratham.cloudstorage.SafNativeDocuments
+import com.pratham.cloudstorage.SearchIndexManager
 import com.pratham.cloudstorage.nodeAuthStore
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
@@ -65,6 +69,7 @@ class PhoneLibraryTest {
     }
     private fun heard(title: String) { val end = System.currentTimeMillis() + 10_000; while (title !in told) { check(System.currentTimeMillis() < end) { "$title: $told ${files.state.value.notice}" }; Thread.sleep(5) } }
     private fun settled(title: String) { val end = System.currentTimeMillis() + 10_000; while (files.state.value.run { working || loading || notice?.title != title }) { check(System.currentTimeMillis() < end) { "$title: ${files.state.value}" }; Thread.sleep(5) } }
+    private fun listIsKept() { val end = System.currentTimeMillis() + 10_000; while (!File(context.noBackupFilesDir, "drive-index-v1.gz").exists()) { check(System.currentTimeMillis() < end) { "the list wasn't kept" }; Thread.sleep(5) } }
     private fun PhoneLibraryState.names() = recent.orEmpty().map { it.path.relative }.sorted()
     private fun found(path: String): NativeFileEntry = until(path) { state -> state.recent.orEmpty().any { it.path.relative == path } }.recent!!.first { it.path.relative == path }
 
@@ -141,7 +146,36 @@ class PhoneLibraryTest {
         until("two") { it.bin?.size == 2 }
         onMain { library.emptyBin() }; heard("The Bin is empty")
         until("empty") { it.bin?.isEmpty() == true && it.leavingBin.isEmpty() }
+        AuditLogger.history.value.first().run { assertEquals(AuditAction.BIN_EMPTY, action); assertEquals("Sam", actor); assertEquals("", path) }
         assertEquals(listOf("Holiday/Day 1/sunset.jpg", "Holiday/Trip plan.pdf", "SecureVault/secret.bin"), drive.walk().filter { it.isFile }.map { it.relativeTo(drive).path }.sorted().toList())
+    }
+
+    /** Phone test 2026-12-24: after a start, Home had no newest files for 35 to 50 s, until 8,900 files were read. */
+    @Test fun afterAStartTheLastListIsThereWhileTheDriveIsRead() = runBlocking {
+        val before = found("Holiday/Trip plan.pdf")
+        SearchIndexManager(context, tree).buildIndex(); listIsKept()
+        File(drive, "trip.txt").delete()
+        val next = SearchIndexManager(context, tree)
+        val seen = CopyOnWriteArrayList<List<String>>()
+        val watching = CoroutineScope(Dispatchers.Unconfined).launch { next.version.collect { if (next.ready) seen += next.recentEntries(10) { true }.map { it.path.relative }.sorted() } }
+        next.refreshIfOlderThan(60_000, 10_000)
+        watching.cancel()
+        assertEquals("the last list, then what is there now", listOf(true, false), seen.map { "trip.txt" in it })
+        assertEquals(before.document.id, next.at(listOf("Holiday/Trip plan.pdf")).values.single().document.id)
+        assertEquals(listOf("Holiday/Trip plan.pdf"), next.named("plan") { true }.map { it.path.relative })
+    }
+
+    @Test fun theLastListIsNeverShownForADriveThatIsAwayOrAnotherFolder() = runBlocking {
+        found("trip.txt")
+        val other = SearchIndexManager(context, DocumentsContract.buildTreeDocumentUri(FakeDriveProvider.AUTHORITY, "primary:Work"))
+        other.buildIndex(); assertEquals(listOf("cv.pdf"), other.recentEntries(10) { true }.map { it.path.relative })
+        listIsKept(); val kept = File(context.noBackupFilesDir, "drive-index-v1.gz").lastModified()
+        val back = SearchIndexManager(context, tree); back.buildIndex(); assertEquals(4, back.recentEntries(10) { true }.size)
+        val end = System.currentTimeMillis() + 10_000
+        while (File(context.noBackupFilesDir, "drive-index-v1.gz").lastModified() == kept) { check(System.currentTimeMillis() < end); Thread.sleep(5) }
+        FakeDriveProvider.failing = "primary:"
+        val away = SearchIndexManager(context, tree); away.buildIndex()
+        assertFalse(away.ready)
     }
 
     @Test fun aDriveThatCannotBeReadIsSaidAndNotShownAsEmpty() {

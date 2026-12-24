@@ -23,8 +23,8 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
   - **Fixed on the way:** a picture test still called the old Home screen and didn't compile, so "Canonical build and verification" failed on `main`. Its stored picture shows the old layout.
   - **Not run here:** the relay's Docker image and the Mac and Windows installers with the new Gradle: on the pull request's CI. Nothing on Android 16.
 - **2026-12-24 — New layout of the phone app, features 1 to 6 (owner request, mock-up approved).** One job per tab; Recent, whole-drive search, Favorites, Bin and history instead of sections that only filled space. What goes where, how it works, limits: [PHONE_LAYOUT](PHONE_LAYOUT.md).
-  - **Now:** built and tested on a Mac. Not on a phone yet. Branch `feat/phone-layout`, on top of `fix/file-picture-crash`. The console and the online service are unchanged.
-  - **Next:** the phone checks in the [ledger](DEVICE_TEST_LEDGER.md), then features 7 to 10, one at a time.
+  - **Now:** merged (PR #63, #64). Tested on a phone (V2238, Android 14, 2026-12-24): changing files from Recent and search, Favorites, Bin, Back and the history after a full stop work. What the test found is fixed on `fix/phone-test-findings`, see the [ledger](DEVICE_TEST_LEDGER.md). The console and the online service are unchanged.
+  - **Next:** the fixes on a phone, the checks still open in the ledger (a pen drive, a browser, a scan, large text), then features 7 to 10, one at a time.
   - **Fixed on the way:** five icons were drawn wrongly (Compose misreads joined arc flags; `scripts/lucide-icons.mjs` writes them apart); a scan's temporary picture stayed on the phone after a failed save;
     asking for a person's name after a file was sent ended the request (it also sets a header), so zip downloads could not be recorded.
   - **Evidence:** 866 JVM tests on the final code, none failed, one skipped (app 583, node-core 51, relay 105, desktop 127); 124 screen tests with an accessibility audit of 27 screens; relay-auth 410/410; release APK and bundle, both lints, `check:artifacts`; `check_secrets.py`.

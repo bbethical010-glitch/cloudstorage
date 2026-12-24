@@ -22,6 +22,10 @@ Owner request: a clear order on every screen, and useful features where sections
   Changes made in the app itself are in it too, and so in the owner's `/api/audit` answer, which grew by moves, restores and downloads.
 - Files saved from or sent to another device join the history from the transfer list, not from `AuditLogger`.
 
+- **After a start** the lists show what was on the drive when it was last read (`SavedIndex`, a private file), while it is read again. The list
+  is only used for the same folder, and only once the drive has answered. Anyone who wants to be current still waits for the new reading.
+- **"Didn't finish"** shows three entries and "Show all", so the history stays in sight.
+
 ## Limits
 - Recent, Favorites, Bin and search over the whole drive are for this phone's drive, not for another device.
 - The history keeps the newest 1,000 events. A folder of 3,000 files is 3,000 events, so it pushes out what is older and reads "1000 files".

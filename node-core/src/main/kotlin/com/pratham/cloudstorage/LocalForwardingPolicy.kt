@@ -4,6 +4,8 @@ import java.net.URI
 
 /** Relay/P2P forwarding may reach only declared local API routes, never arbitrary URLs. */
 object LocalForwardingPolicy {
+    /** Set by this device itself on what it asks its own server for the direct link: the id the transfer is listed under. Never taken from outside. */
+    const val DIRECT_REQUEST = "X-Enablit-Direct"
     private val legacyUploadPath = Regex("^/api/(upload_chunk|upload_complete|folder_manifest|folder_complete|upload/archive(?:/chunk)?)(?:$|/)")
 
     /** Legacy upload streams must fail before buffering; only the versioned v1 caller may send bytes. */
@@ -45,7 +47,7 @@ object LocalForwardingPolicy {
             require(key.matches(Regex("[A-Za-z0-9!#$%&'*+.^_`|~-]+")) && value.none { it == '\r' || it == '\n' || it == '\u0000' })
             val normalized = key.lowercase(java.util.Locale.ROOT)
             require(seen.add(normalized)) { "Ambiguous forwarding header" }
-            if (normalized !in setOf("host", "content-length", "connection", "transfer-encoding", "upgrade", "keep-alive", "proxy-authorization", "proxy-authenticate", "te", "trailer", "x-node-id", "x-peer-id", "x-actor-name")) result[key] = value
+            if (normalized !in setOf("host", "content-length", "connection", "transfer-encoding", "upgrade", "keep-alive", "proxy-authorization", "proxy-authenticate", "te", "trailer", "x-node-id", "x-peer-id", "x-actor-name", DIRECT_REQUEST.lowercase(java.util.Locale.ROOT))) result[key] = value
         }
         return result
     }

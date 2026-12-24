@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.ui.text.TextRange
 import com.pratham.cloudstorage.PhoneFilesActions
 import com.pratham.cloudstorage.PhoneLibraryState
 import com.pratham.cloudstorage.ui_v2.components.graphite.GBottomSheet
@@ -544,7 +545,7 @@ fun FilesScreenV2(
             onDismiss = { showCreateFolder = false },
             icon = Lucide.FolderPlus,
         ) {
-            GTextField(value = name, onValueChange = { name = it }, label = "Folder name", placeholder = "For example, Invoices")
+            GTextField(value = name, onValueChange = { name = it }, label = "Folder name", placeholder = "For example, Invoices", typeAtOnce = TextRange.Zero)
         }
     }
 

@@ -3,7 +3,25 @@ package com.pratham.cloudstorage.ui_v2.shots
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import com.pratham.cloudstorage.AuditAction
+import com.pratham.cloudstorage.AuditEvent
+import com.pratham.cloudstorage.AuditStatus
+import com.pratham.cloudstorage.NativeDocument
+import com.pratham.cloudstorage.ui_v2.files.RenameDialog
+import org.junit.Assert.assertEquals
 import com.pratham.cloudstorage.TransferItem
 import com.pratham.cloudstorage.TransferSnapshot
 import com.pratham.cloudstorage.TransferStatus
@@ -41,6 +59,29 @@ class ActivityTabRenderTest {
         rule.waitForIdle()
         snapshot = TransferSnapshot()
         rule.waitForIdle()
+    }
+
+    /** Phone test 2026-12-24: 24 old entries pushed the history two screens down. */
+    @Test
+    fun aLongUnfinishedListIsFoldedSoTheHistoryStaysInSight() {
+        val events = listOf(AuditEvent(actor = "Sam", action = AuditAction.BIN_EMPTY, path = "", sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
+        rule.setContent { EnablitThemeV2(themeMode = ThemeMode.LIGHT) { TransfersScreenV2(TransferSnapshot((1..24).map { item("u$it", TransferStatus.INTERRUPTED) }), {}, {}, events = events, owner = "Sam") } }
+        rule.onNodeWithText("You emptied the Bin").assertIsDisplayed()
+        rule.onNodeWithText("u3.jpg").assertExists(); rule.onNodeWithText("u4.jpg").assertDoesNotExist()
+        rule.onNodeWithText("Show all 24").performClick()
+        rule.onNodeWithText("u4.jpg").assertExists()
+        rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Show fewer")); rule.onNodeWithText("Show fewer").performClick()
+        rule.onNodeWithText("u4.jpg").assertDoesNotExist()
+    }
+
+    @Test
+    fun renamingStartsWithTheNameSelectedAndNotItsEnding() {
+        var renamed = ""
+        rule.setContent { EnablitThemeV2(themeMode = ThemeMode.LIGHT) { RenameDialog(NativeDocument("1", "Trip plan.pdf", false, 1, null, "application/pdf"), { renamed = it }, {}) } }
+        rule.waitUntil(5_000) { rule.onAllNodes(isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(hasSetTextAction()).performTextInput("Budget")
+        rule.onAllNodesWithText("Rename").filterToOne(hasClickAction()).performClick()
+        assertEquals("Budget.pdf", renamed)
     }
 
     @Test

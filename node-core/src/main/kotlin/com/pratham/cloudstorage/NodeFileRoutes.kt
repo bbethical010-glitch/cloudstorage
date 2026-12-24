@@ -21,7 +21,10 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.utils.io.writeFully
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
@@ -204,13 +207,23 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
             val rangeHeader = call.request.headers[HttpHeaders.Range]
             val isDownload = call.request.queryParameters["download"] == "true"
             val disposition = if (isDownload) "attachment" else "inline"
-            targetFile.version()?.let { call.response.header(FILE_VERSION_HEADER, it) }
+            val version = targetFile.version()
+            version?.let { call.response.header(FILE_VERSION_HEADER, it) }
 
-            val reader = call.storagePrincipal().session.displayName
+            val session = call.storagePrincipal().session
+            val reader = session.displayName
+            // "bytes=N-": the way a download goes on after its route changed. A player asks like this too, but no download of the same file is under way then.
+            val from = if (rangeHeader == null) 0L else Regex("bytes=(\\d+)-").matchEntire(rangeHeader)?.groupValues?.get(1)?.toLongOrNull()
+            val part = if (version == null || from == null || from >= fileSize) null else FilePart("${session.tokenHash}\n$contentPath\n$version", from, fileSize)
+            val goesOn = part != null && TransferManager.continues(part)
+            val direct = call.request.headers[LocalForwardingPolicy.DIRECT_REQUEST]
+            if (part != null && direct != null) TransferManager.announce(direct, part)
             if (rangeHeader != null) {
-                serveRangeRequest(call, targetFile, mimeType, fileSize, rangeHeader, disposition, contentPath, call.allowedStorage()) {
+                serveRangeRequest(call, targetFile, mimeType, fileSize, rangeHeader, disposition, contentPath, call.allowedStorage(), part.takeIf { goesOn && direct == null }) {
                     AuditLogger.played(contentPath, reader, fileSize)
                 }
+                // The first request of a download that changed its route ended early, so it isn't in the history yet. A player never uses the direct link.
+                if (goesOn || (part != null && direct != null)) AuditLogger.played(contentPath, reader, fileSize)
             } else {
                 // respondBytesWriter sends the type and the length; setting them here too sent them twice, and a
                 // browser reading "14, 14" as the length refused the file.
@@ -715,6 +728,8 @@ private suspend fun serveRangeRequest(
     disposition: String,
     path: String,
     allowed: (String) -> Boolean,
+    /** Set when this is the rest of a download that began over the direct link. */
+    rest: FilePart?,
     /** Called when the file is asked for from its beginning, before anything is sent: a player seldom takes all of it. */
     onBeginning: () -> Unit
 ) {
@@ -740,16 +755,39 @@ private suspend fun serveRangeRequest(
         status = HttpStatusCode.PartialContent,
         contentLength = contentLength
     ) {
-        file.input()?.use { input ->
-            var skipped = 0L
-            while (skipped < start) {
-                if (!allowed(path)) throw StorageDeniedException()
-                val delta = input.skip(start - skipped)
-                if (delta <= 0L) break
-                skipped += delta
-            }
+        suspend fun send(output: java.io.OutputStream) {
+            file.input()?.use { input ->
+                var skipped = 0L
+                while (skipped < start) {
+                    if (!allowed(path)) throw StorageDeniedException()
+                    val delta = input.skip(start - skipped)
+                    if (delta <= 0L) break
+                    skipped += delta
+                }
 
-            AuthorizedStorageIo.copy(input, this, path, allowed, contentLength)
+                AuthorizedStorageIo.copy(input, output, path, allowed, contentLength)
+            }
         }
+        if (rest == null) send(this) else sendRest(rest, file.name ?: "file", this) { send(it) }
+    }
+}
+
+/** Counts what the relay sends of a download that began over the direct link, so the two stay one entry in Activity. */
+private suspend fun sendRest(rest: FilePart, name: String, to: java.io.OutputStream, send: suspend (java.io.OutputStream) -> Unit) {
+    val id = "rest:${java.util.UUID.randomUUID()}"
+    val job = currentCoroutineContext()[Job]
+    TransferManager.startPart(id, rest, name, TransferSource.HOST_API) { job?.cancel(CancellationException("Local cancellation requested")) }
+    var count = 0L
+    try {
+        send(object : java.io.FilterOutputStream(to) {
+            override fun write(bytes: ByteArray, offset: Int, length: Int) { out.write(bytes, offset, length); count += length; TransferManager.updateProgress(id, count) }
+            override fun write(value: Int) = write(byteArrayOf(value.toByte()), 0, 1)
+        })
+        to.flush()
+        if (count == rest.total - rest.from) TransferManager.completeTransferVerified(id, HttpStatusCode.PartialContent.value, count, null)
+        else TransferManager.finish(id, TransferStatus.INTERRUPTED)
+    } catch (failure: Throwable) {
+        TransferManager.finish(id, TransferStatus.INTERRUPTED)
+        throw failure
     }
 }

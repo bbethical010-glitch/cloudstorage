@@ -16,6 +16,7 @@ class DirectReplyTrackingTest {
     /** Without these, a download could not go on after a break, and every phone would look like one with an old app. */
     @Test fun whatADownloadNeedsToGoOnGetsThrough() {
         assertEquals("bytes=5-", LocalForwardingPolicy.headers(mapOf("range" to "bytes=5-"))["range"]) // Browsers send lower case.
+        assertTrue("only this phone says what came over the direct link", LocalForwardingPolicy.headers(mapOf("x-enablit-direct" to "a")).isEmpty())
         assertEquals("synthetic", LocalForwardingPolicy.sessionToken(mapOf("authorization" to "Bearer synthetic")))
         assertEquals(mapOf("X-File-Version" to "11-17", "Content-Range" to "bytes 5-10/11"), directReplyHeaders(headersOf(
             "X-File-Version" to listOf("11-17"), "Content-Range" to listOf("bytes 5-10/11"), "Connection" to listOf("close"), "Transfer-Encoding" to listOf("chunked"))))
