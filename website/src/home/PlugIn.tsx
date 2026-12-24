@@ -68,20 +68,20 @@ export function PlugIn() {
               <p className="font-head text-[17px] leading-tight font-bold text-balance">{online ? 'Your cloud is on' : weather === 'starting' ? 'Waking up' : 'Your cloud is resting'}</p>
             </div>
             {host === 'computer' && <div className="en-foot-laptop" />}
-            <div className="en-dock" aria-hidden>{plugged ? <DriveArt kind={plugged.kind} /> : <span className="en-blank text-[#F0F0ED]">Your drive goes here</span>}</div>
+            <div className="en-dock" aria-hidden>{plugged ? <DriveArt kind={plugged.kind} /> : <span className="en-blank" style={{ color: 'var(--sky-fg)' }}>{over ? 'Let go to plug it in' : 'Your drive goes here'}</span>}</div>
           </div>
         </div>
         <div ref={browserRef} className="en-browser" aria-live="polite">
           <div className="flex items-center gap-2 border-b-2 border-gs-outline p-2.5"><span aria-hidden className="flex gap-1.5 pl-1">{['#C9362B', '#D7A928', '#16834A'].map((c) => <i key={c} className="size-3 rounded-full" style={{ background: c }} />)}</span><span className="en-url flex items-center gap-1.5"><Lock aria-hidden className="size-3.5 flex-none" />Your own link</span></div>
           {plugged && online ? (
             <div key={plugged.kind} className="flex flex-1 flex-col p-5 sm:p-7">
-              <p className="en-h3">{plugged.name}</p><p className="text-[15px] text-gs-text-2">Open in any browser, as far away as you like</p>
+              <p className="en-h3">{plugged.name}</p><p className="text-[15px] font-medium text-gs-text-2">Open in any browser, as far away as you like</p>
               <div className="mt-4 grid grid-cols-3 gap-3">{plugged.folders.map((f, i) => <div key={f} className="en-folder" style={{ background: TINTS[i], animation: `en-in .5s ${i * .08}s both var(--en-ease)` }}><p className="font-head text-[14.5px] leading-tight font-bold sm:text-[16px]">{f}</p></div>)}</div>
               <div className="mt-5 flex items-center gap-3 rounded-lg border-2 border-gs-outline p-3" style={{ animation: 'en-in .5s .28s both var(--en-ease)' }}>
                 {(() => { const Icon = plugged.file[2]; return <span className="grid size-10 place-items-center rounded-md border-2 border-gs-outline bg-gs-tint-violet"><Icon aria-hidden className="size-5" /></span>; })()}
-                <span className="min-w-0 flex-1"><span className="block truncate font-head font-bold">{plugged.file[0]}</span><span className="text-[14px] text-gs-text-2">{plugged.file[1]}</span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate font-head font-bold">{plugged.file[0]}</span><span className="text-[14px] font-medium text-gs-text-2">{plugged.file[1]}</span></span>
               </div>
-              <p className="mt-auto pt-5 text-[15px] text-gs-text-2">The files are still on the {plugged.name.toLowerCase().replace('ssd', 'SSD').replace('sd card', 'SD card')}. The browser just shows them.</p>
+              <p className="mt-auto pt-5 text-[15px] font-medium text-gs-text-2">The files are still on the {plugged.name.toLowerCase().replace('ssd', 'SSD').replace('sd card', 'SD card')}. The browser just shows them.</p>
             </div>
           ) : (
             <div className="grid flex-1 place-content-center justify-items-center gap-2 p-8 text-center">

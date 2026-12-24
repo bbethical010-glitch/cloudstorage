@@ -21,6 +21,7 @@ export function WeatherBoard({ first = 'on' }: { first?: Weather }) {
         <SkyCanvas scene={state} sky={SKIES[state]} />
         <div className="w-[min(230px,56%)]"><WeatherSymbol key={state} state={state} /></div>
         <div aria-live="polite" className="min-h-[13.5rem]">
+          <p className="en-soon">{w.soon}</p>
           <p className="en-poster en-poster-lg !text-[clamp(2.1rem,3.6vw,3.6rem)]">{w.says}</p>
           <p className="en-lede mt-3 max-w-[34em]">{w.means}</p>
           {w.todo && <ul className="mt-4 grid max-w-[36em] list-disc gap-1.5 pl-5 text-[16.5px] leading-normal">{w.todo.map((t) => <li key={t}>{t}</li>)}</ul>}

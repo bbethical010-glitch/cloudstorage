@@ -21,7 +21,7 @@ function Checksum({ system, command }: { system: 'macos' | 'windows'; command: (
     <div className="mt-3">
       <p className="text-[13px] font-medium">{label}</p>
       <div className="mt-1 flex items-start gap-2 rounded-md border-2 border-gs-outline bg-gs-surface-2 p-2.5">
-        <span className="flex-1 font-mono text-[12px] leading-relaxed break-all">{text}</span>
+        <span className="flex-1 font-mono text-[13px] leading-relaxed break-all">{text}</span>
         <button type="button" onClick={() => void copy(text)} aria-label={`Copy: ${label}`} className="grid size-8 shrink-0 cursor-pointer place-items-center rounded border-2 border-gs-outline">{copied === text ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}</button>
       </div>
     </div>
@@ -73,7 +73,7 @@ export function DownloadPage() {
             </div><WindowsBlocked /></div>
           </section>}
           <Steps title="Why your computer warns you">
-            <p>Apple and Microsoft vouch for apps whose makers pay them for a certificate. This test version has none yet, so your computer asks if you trust it. It asks this for any such app, and has not found anything wrong. Only go on with a file from this page.</p>
+            <p>Apple and Microsoft vouch for apps whose makers pay them for a certificate. This test version has none yet, so your computer asks if you trust it. It asks this for any such app, and has not found anything wrong. <mark>Only go on with a file from this page.</mark></p>
           </Steps>
           <Steps title="Getting a newer version">
             <ol>
@@ -86,7 +86,7 @@ export function DownloadPage() {
           <Steps title="Removing Enablit">
             <p>In Enablit, open More, then Advanced, then <strong>Remove Enablit’s data</strong>. Then quit it and {macos && windows ? 'move it to the Trash (Mac), or uninstall it in Settings, Apps (Windows)' : macos ? 'move it to the Trash' : 'uninstall it in Settings, Apps'}. Your files stay on the drive.</p>
           </Steps>
-          <section aria-labelledby="check" className="mt-14 border-t-2 border-gs-outline pt-10">
+          <section aria-labelledby="check" className="mt-16">
             <h2 id="check" className="text-[22px] font-bold tracking-[-0.02em]">Check your download (if you like)</h2>
             <p className="mt-2 text-[15.5px] leading-relaxed text-gs-text-2">Every file has a fingerprint, called SHA-256. If yours is the same as here, you have exactly the file we made. If not, delete it and download it again.</p>
             <Checksum system="macos" command={(file) => `shasum -a 256 ~/Downloads/${file}`} />

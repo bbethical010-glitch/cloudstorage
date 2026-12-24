@@ -68,7 +68,7 @@ export function JoinPage() {
     </PageSky>
     <section className="en-frame en-section"><div className="en-container max-w-3xl">
       <h2 className="en-h3">The code</h2><p className="mt-2 text-[17px] text-gs-text-2">You can also paste it in the app: More, then Connect another phone.</p>
-      <p className="en-card mt-4 p-4 font-mono text-[14px] break-all">{code || 'This link has no code in it. Ask for a new one.'}</p>
+      <p className="en-card mt-4 p-4 font-mono text-[15px] break-all">{code || 'This link has no code in it. Ask for a new one.'}</p>
       <p className="mt-8 text-[17px]">Don’t have the app? <a className="underline underline-offset-4" href={link('/download/')}>Get Enablit</a>. Not working? <a className="underline underline-offset-4" href={link('/support/')}>We’ll help</a>.</p>
     </div></section>
   </>);

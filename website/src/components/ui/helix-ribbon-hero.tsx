@@ -126,8 +126,9 @@ export default function HelixRibbonHero({ screens = 3.4, pinned = 3.4, line1, li
       const w1 = l1.offsetWidth / 100; const w2 = l2.offsetWidth / 100;
       const o2 = mobile ? 0 : indent; const pw = CAP; const gap = 0.12; const lg = CAP * 0.2;
       const bw = mobile ? Math.max(w1, w2) : Math.max(w1 + gap + pw, o2 + w2); const bh = CAP * 2 + lg;
-      const f = Math.min(((mobile ? 0.91 : 0.86) * W) / bw, ((mobile ? 0.34 : 0.5) * H) / bh);
-      const capH = CAP * f; const left = -(bw * f) / 2; const topY = mobile ? topInset + 26 - H / 2 : topInset / 2 - H * 0.1 - (bh * f) / 2;
+      // It starts on the same left edge as the words under it, and may run on to the right.
+      const edge = (footEl.firstElementChild as HTMLElement).offsetLeft; const f = Math.min((W - edge * (mobile ? 2 : 1.4)) / bw, ((mobile ? 0.34 : 0.5) * H) / bh);
+      const capH = CAP * f; const left = edge - 0.02 * f - W / 2; const topY = mobile ? topInset + 26 - H / 2 : topInset / 2 - H * 0.1 - (bh * f) / 2;
       const place = (el: HTMLElement, x: number, y: number) => { el.dataset.x = String(x / s); el.dataset.y = String(y / s); };
       l1.style.fontSize = px(f / s); l2.style.fontSize = px(f / s);
       place(l1, left, topY - BASE * f + capH); place(l2, left + o2 * f, topY + capH + lg * f - BASE * f + capH);
@@ -166,7 +167,7 @@ export default function HelixRibbonHero({ screens = 3.4, pinned = 3.4, line1, li
         for (let k = 0; k < slices.length; k++) {
           const a = Math.floor(k / (2 * S)) * L.dTheta + ((Math.floor(k / 2) % S) + 0.5) * (L.dTheta / S) + phi; const c = k % 2 ? -Math.cos(a) : Math.cos(a);
           if (c < -0.05) continue;
-          const b = 0.7 + 0.3 * Math.max(0, c); if (force || Math.abs(b - shade[k]) > 0.02) { shade[k] = b; slices[k].style.filter = `brightness(${b.toFixed(3)})`; }
+          const b = 0.7 + 0.3 * Math.max(0, c); if (force || Math.abs(b - shade[k]) > 0.04) { shade[k] = b; slices[k].style.filter = `brightness(${b.toFixed(3)})`; }
         }
       }
     };

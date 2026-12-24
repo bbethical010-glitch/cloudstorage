@@ -30,9 +30,9 @@ export function SupportPage() {
       <WeatherBoard first="nofolder" />
     </div></section>
     <section className="en-frame pb-28"><div className="en-container grid gap-14">
-      {HELP.map((group) => <div key={group.title} className="grid gap-5 lg:grid-cols-[1fr_2.2fr] lg:gap-14"><h2 className="en-poster text-[clamp(1.9rem,3vw,2.9rem)]">{group.title}</h2>
-        <div className="en-card divide-y-2 divide-gs-outline overflow-hidden">{group.items.map(([id, q, a]) => <details key={id} id={id} className="en-faq scroll-mt-28"><summary>{q}<Plus aria-hidden className="size-6" /></summary><div className="en-prose px-5 pb-5">{a}</div></details>)}</div></div>)}
-      <div id="contact" className="en-card en-card-lift scroll-mt-28 bg-gs-tint-mustard p-7 sm:p-10" style={{ background: 'var(--gs-tint-mustard)' }}>
+      {HELP.map((group) => <div key={group.title} className="en-cols !gap-y-5"><h2 className="en-poster text-[clamp(1.9rem,3vw,2.9rem)]">{group.title}</h2>
+        <div className="en-card en-wide divide-y-2 divide-gs-outline overflow-hidden">{group.items.map(([id, q, a]) => <details key={id} id={id} className="en-faq scroll-mt-28"><summary>{q}<Plus aria-hidden className="size-6" /></summary><div className="en-prose px-5 pb-5">{a}</div></details>)}</div></div>)}
+      <div id="contact" className="en-card en-card-lift scroll-mt-28 en-tint p-7 sm:p-10" style={{ '--tint': 'var(--gs-tint-mustard)' } as React.CSSProperties}>
         <h2 className="en-poster text-[clamp(1.9rem,3vw,2.9rem)]">Still stuck?</h2>
         <p className="en-lede mt-3 max-w-[36em]">Tell us what you tried and what you saw. In the app, <strong>Report this problem</strong> is right under every error. Or write to <a className="underline underline-offset-4" href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>. Please never send your password.</p>
         <p className="mt-6"><a href={link('/report/')} className="en-btn en-btn-red">Write to us</a></p>

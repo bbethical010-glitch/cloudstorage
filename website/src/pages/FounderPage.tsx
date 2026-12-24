@@ -41,9 +41,9 @@ export function FounderPage() {
   const hasSocials = SOCIALS.some((s) => s.href);
   return (<>
     <Sunrise />
-    <section className="en-frame en-section"><div className="en-container grid items-start gap-12 md:grid-cols-[minmax(240px,400px)_1fr] md:gap-20">
-      <FounderPicture />
-      <div>
+    <section className="en-frame en-section"><div className="en-container en-cols">
+      <div className="max-w-[340px]"><FounderPicture /></div>
+      <div className="en-wide">
         <h2 className="en-poster en-poster-lg">Why I’m building Enablit</h2>
         <div className="mt-6 grid max-w-[36em] gap-5 text-[clamp(1.1rem,1rem+.5vw,1.35rem)] leading-relaxed">{FOUNDER.story.map((p) => <p key={p}>{p}</p>)}</div>
         {import.meta.env.DEV && !FOUNDER.storyApproved && <p className="en-blank mt-5">Suggested text: approve it or use your own words (src/config.ts)</p>}

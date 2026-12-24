@@ -17,4 +17,7 @@ for (const [page, file] of Object.entries(pages)) {
   writeFileSync(path, html.replace('<!--app-->', render(page)));
   console.log(`prerendered ${file}`);
 }
+// The sitemap lists the pages that search engines may show: those with a canonical address.
+const listed = Object.values(pages).map((file) => /rel="canonical" href="([^"]+)"/.exec(readFileSync(join(root, 'dist', file), 'utf8'))?.[1]).filter(Boolean);
+writeFileSync(join(root, 'dist/sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${listed.map((url) => `  <url><loc>${url}</loc></url>`).join('\n')}\n</urlset>\n`);
 rmSync(join(root, '.ssr'), { recursive: true, force: true });

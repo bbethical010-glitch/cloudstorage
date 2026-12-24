@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
@@ -15,10 +15,28 @@ const input = Object.fromEntries(PAGES.map((page) => [
   resolve(__dirname, page === 'index' || page === '404' ? `${page}.html` : `${page}/index.html`),
 ]));
 
+/**
+ * What search engines and link previews read, made from each page's own title, description and og:url, so no page can
+ * say two different things. A page marked noindex gets no canonical address.
+ */
+const shareTags = (): Plugin => ({
+  name: 'enablit-share-tags',
+  transformIndexHtml(html) {
+    const read = (re: RegExp) => re.exec(html)?.[1] ?? ''; const title = read(/<title>([^<]*)<\/title>/); const description = read(/name="description" content="([^"]*)"/); const url = read(/property="og:url" content="([^"]*)"/);
+    if (!title || !description || !url) throw new Error('a page has no title, description or og:url');
+    const image = `${new URL(url).origin}/brand/preview.png`; const alt = 'Your drive, everywhere. Enablit on a laptop, with a drive plugged in.';
+    const meta: [string, string, string][] = [['property', 'og:locale', 'en_US'], ['property', 'og:image', image], ['property', 'og:image:type', 'image/png'], ['property', 'og:image:width', '1200'], ['property', 'og:image:height', '630'], ['property', 'og:image:alt', alt],
+      ['name', 'twitter:card', 'summary_large_image'], ['name', 'twitter:title', title], ['name', 'twitter:description', description], ['name', 'twitter:image', image], ['name', 'twitter:image:alt', alt]];
+    const tags = meta.map(([kind, key, content]) => `<meta ${kind}="${key}" content="${content}" />`);
+    if (!html.includes('content="noindex"')) tags.unshift(`<link rel="canonical" href="${url}" />`);
+    return html.replace('</head>', `  ${tags.join('\n    ')}\n  </head>`);
+  },
+});
+
 export default defineConfig({
   // '/' for a domain's root; a GitHub Pages project site sets SITE_BASE=/repo-name/ (see README).
   base: process.env.SITE_BASE || '/',
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), shareTags()],
   // shadcn-style imports: "@/components/ui/..." is src/components/ui/...
   resolve: { alias: { '@': resolve(__dirname, 'src') } },
   build: { rollupOptions: { input } },
