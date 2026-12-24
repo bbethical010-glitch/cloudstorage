@@ -1566,5 +1566,20 @@ Needs the published download, a person who hasn't seen Enablit before and, for h
 - **DEFECT 3, from that report: the app refused a computer's code. FIXED in code (APK `b9c73c97…`), not yet tried on a phone.** A computer shows its web address (`ComputerNode.link`) so any camera can open it; the app's scanner only
   took the format phones show. "Another phone" could not have reached it either: a computer has no direct connection (DESKTOP_PLAN). Now a code or pasted link with an address on this app's own online service opens that
   cloud in the browser, after a question; the address is rebuilt from the cloud's code, so a code can't lead elsewhere. A refused code logs its kind (`QR_REFUSED`), never its content.
-- **DEFERRED_TESTS:** scanning a computer's code with the app and signing in; a crash report against the live backend; real flight mode; TalkBack; errors on People, Sharing, Activity and in setup; turning the phone with a file open; a real USB or SD drive
+  - **PASS, tried by the owner on 2026-12-24** (the PR #57 app): scanning the laptop's code opened its cloud in the browser.
+- **DEFERRED_TESTS:** a crash report against the live backend; real flight mode; TalkBack; errors on People, Sharing, Activity and in setup; turning the phone with a file open; a real USB or SD drive
   (pull it out with a folder open); phone alerts; Google Play updates; several downloads at once on weak mobile data.
+
+## Other devices in the app, branch `feat/other-devices` (2026-12-24): DEFERRED_TESTS
+
+**PASS on the V2238 (Android 14), 2026-12-24, APK `10847acf…` (hash checked on the phone):** installed over the 22 December app, opens without a crash; More, Your other devices shows its page as drawn, in the dark theme.
+Nothing below has been tried yet. How it works: [OTHER_DEVICES](OTHER_DEVICES.md). Needs a phone and a computer (and once a second phone), both with Enablit, over the live online service.
+
+- [ ] Scan the computer's code: the sign-in page opens in the app, a wrong password is refused, the right one opens its files. The same with a pasted link, and with another phone's code.
+- [ ] Look at a photo, a PDF, a text, a song and a video through the online service, and jump forward in the video.
+- [ ] Save a file larger than 100 MB: it is in Downloads, whole (compare SHA-256). Stop one halfway: nothing is left. On Android 8 or 9 the place is asked for.
+- [ ] Add several files at once and turn the phone while they go. New folder, rename, move, move to the Bin; the computer shows each.
+- [ ] Turn the computer's cloud off with a folder open, and on again: the files come back by themselves. Pull its drive out.
+- [ ] Close the app fully and open it: the sign-in is still there. After 24 hours: "Sign in to … again", then the same folder.
+- [ ] This phone's cloud off, app in the background during a long save: note how long Android lets it run.
+- [ ] TalkBack on the device bar, the list and the sign-in page.

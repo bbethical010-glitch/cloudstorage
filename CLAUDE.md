@@ -55,7 +55,8 @@ library versions as `:app`. Both use the package `com.pratham.cloudstorage`.
 | `desktop/.../host/CheckIns.kt` | The computer's check-ins with the control service, and its pause and block ([DT5](docs/production/DESKTOP_DT5_NETWORK.md)). Nothing may wait for them |
 | `desktop/.../host/Updates.kt`, `backend/src/downloads/` | New versions and the installers' download service ([DT6](docs/production/DESKTOP_DT6_DOWNLOADS.md)). The version is only in `desktop/gradle.properties`; the download address is fixed in the app |
 | `desktop/.../app/` | The app itself: `AppModel` (what clicks do), `View` (what screens show), `CloudView` (what is said about the state). From source it only practises: `:desktop:practiceRelay`, then `:desktop:run` |
-| `app/.../WebRTCPeer.kt`, `P2PClientService.kt` | Optional direct transport |
+| `node-core/.../OtherCloud.kt`, `app/.../OtherDevices*.kt`, `FilesPlace.kt`, `DeviceTransfers.kt` | Another device's files in the phone app, over the relay ([OTHER_DEVICES](docs/production/OTHER_DEVICES.md)) |
+| `app/.../WebRTCPeer.kt`, `P2PClientService.kt` | Optional direct transport. The app no longer opens `P2PClientService` |
 | `app/.../SyncManager.kt` | WorkManager sync |
 | `app/.../ui_v2/`, `Native*Screen.kt` | Native Compose UI |
 | `relay/.../RelayServer.kt` | Registration, signaling, TURN creds, proxying, static console |

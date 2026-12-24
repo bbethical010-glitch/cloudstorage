@@ -73,9 +73,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.pratham.cloudstorage.FileThumbnails
+import com.pratham.cloudstorage.FilesPlace
+import com.pratham.cloudstorage.OtherCloudProblem
+import com.pratham.cloudstorage.TooLargeToShow
+import com.pratham.cloudstorage.about
 import com.pratham.cloudstorage.NativeDocument
 import com.pratham.cloudstorage.NativeFileEntry
 import com.pratham.cloudstorage.transferBytes
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
 import com.pratham.cloudstorage.ui_v2.components.graphite.GEmptyState
 import com.pratham.cloudstorage.ui_v2.components.graphite.GIconButton
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
@@ -110,17 +116,19 @@ internal fun previewKind(document: NativeDocument): PreviewKind? = when (fileTyp
 
 /**
  * Looks at files without leaving Enablit: photos, videos, songs, PDFs and text, one per page. Swipe or use the arrows for
- * the next one. Everything is read straight from the drive.
+ * the next one. This phone's files are read straight from the drive, another device's as [FilesPlace] fetches them.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun FileViewerV2(
     files: List<NativeFileEntry>,
     first: Int,
-    folder: Uri?,
+    place: FilesPlace?,
     onShowing: (NativeFileEntry) -> Unit,
     onOpenElsewhere: (NativeFileEntry) -> Unit,
     onClose: () -> Unit,
+    /** Keeps a copy on this phone; only for another device's files. */
+    onSave: ((NativeFileEntry) -> Unit)? = null,
 ) {
     if (files.isEmpty()) return
     val c = GraphiteTheme.colors
@@ -141,7 +149,7 @@ internal fun FileViewerV2(
             Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                 Text(entry.document.name, style = EnablitTypographyV2.titleMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.semantics { heading() })
-                Text("${transferBytes(entry.document.size ?: 0)} · ${friendlyDay(entry.document.modified)}", style = EnablitTypographyV2.bodySmall, color = c.text2, maxLines = 1)
+                Text((place?.device?.let { "On $it · " } ?: "") + "${transferBytes(entry.document.size ?: 0)} · ${friendlyDay(entry.document.modified)}", style = EnablitTypographyV2.bodySmall, color = c.text2, maxLines = 1)
             }
             GIconButton(Lucide.ExternalLink, "Open in another app", { onOpenElsewhere(entry) })
         }
@@ -150,16 +158,21 @@ internal fun FileViewerV2(
             val shown = files[index]
             val active = pager.settledPage == index
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                val uri = remember(folder, shown.document.id) { fileUri(folder, shown.document) }
                 val kind = previewKind(shown.document)
-                if (uri == null || kind == null) CantShow(kind) { onOpenElsewhere(shown) }
+                // What another app could do with a file on this phone, a copy on this phone can do for one elsewhere.
+                val otherwise = Otherwise(place?.device) { if (place?.device != null && onSave != null) onSave(shown) else onOpenElsewhere(shown) }
+                if (place == null || kind == null) CantShow(kind, null, otherwise)
                 else when (kind) {
-                    PreviewKind.IMAGE -> ImagePage(uri, shown.document, active, onZoomed = { if (active) zoomed = it }) { onOpenElsewhere(shown) }
-                    PreviewKind.VIDEO, PreviewKind.AUDIO -> MediaPage(uri, shown.document, folder, kind == PreviewKind.AUDIO, active) { onOpenElsewhere(shown) }
-                    PreviewKind.PDF -> PdfPage(uri, shown.document) { onOpenElsewhere(shown) }
-                    PreviewKind.TEXT -> TextPage(uri, shown.document) { onOpenElsewhere(shown) }
+                    PreviewKind.IMAGE -> ImagePage(place, shown.document, active, onZoomed = { if (active) zoomed = it }, otherwise)
+                    PreviewKind.VIDEO, PreviewKind.AUDIO -> MediaPage(place, shown.document, kind == PreviewKind.AUDIO, active, otherwise)
+                    PreviewKind.PDF -> PdfPage(place, shown.document, otherwise)
+                    PreviewKind.TEXT -> TextPage(place, shown.document, otherwise)
                 }
             }
+        }
+        if (onSave != null) {
+            Box(Modifier.fillMaxWidth().background(c.outline).padding(top = GraphiteStroke.Emphasis))
+            GButton("Save to this phone", { onSave(entry) }, style = GButtonStyle.Primary, icon = Lucide.Download, fullWidth = true, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
         }
         if (files.size > 1) {
             Box(Modifier.fillMaxWidth().background(c.outline).padding(top = GraphiteStroke.Emphasis))
@@ -175,19 +188,22 @@ internal fun FileViewerV2(
 /** What reading a file gave; null while it is being read. */
 private sealed interface Loaded<out T> {
     data class Ready<T>(val value: T) : Loaded<T>
-    data object Failed : Loaded<Nothing>
+    data class Failed(val error: Throwable) : Loaded<Nothing>
 }
 
+/** What to offer when a file can't be shown: another app here, or saving it first when it is on [device]. */
+private class Otherwise(val device: String?, val act: () -> Unit)
+
 @Composable
-private fun <T : Any> rememberLoaded(uri: Uri, document: NativeDocument, read: suspend (Context) -> T?): Loaded<T>? {
+private fun <T : Any> rememberLoaded(place: FilesPlace, document: NativeDocument, read: suspend (Context) -> T?): Loaded<T>? {
     val context = LocalContext.current.applicationContext
-    return produceState<Loaded<T>?>(null, uri, document.modified, document.size) {
+    return produceState<Loaded<T>?>(null, place.key, document.id, document.modified, document.size) {
         value = withContext(Dispatchers.IO) {
-            try { read(context)?.let { Loaded.Ready(it) } ?: Loaded.Failed }
+            try { read(context)?.let { Loaded.Ready(it) } ?: Loaded.Failed(java.io.IOException("Nothing to show")) }
             catch (cancelled: CancellationException) { throw cancelled }
             // A drive pulled out, a damaged file, a picture too large for this phone: all end in the same plain message.
-            catch (error: Exception) { DebugEventLogger.failure("VIEWER_READ", error); Loaded.Failed }
-            catch (error: OutOfMemoryError) { DebugEventLogger.failure("VIEWER_READ", error); Loaded.Failed }
+            catch (error: Exception) { DebugEventLogger.failure("VIEWER_READ", error); Loaded.Failed(error) }
+            catch (error: OutOfMemoryError) { DebugEventLogger.failure("VIEWER_READ", error); Loaded.Failed(error) }
         }
     }.value
 }
@@ -196,22 +212,28 @@ private fun <T : Any> rememberLoaded(uri: Uri, document: NativeDocument, read: s
 private fun Working() = CircularProgressIndicator(Modifier.size(32.dp).semantics { contentDescription = "Opening" }, color = GraphiteTheme.colors.text)
 
 @Composable
-private fun CantShow(kind: PreviewKind?, onOpenElsewhere: () -> Unit) = Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private fun CantShow(kind: PreviewKind?, error: Throwable?, otherwise: Otherwise) = Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    val far = otherwise.device?.let { (error as? OtherCloudProblem)?.about(it) }
+    val large = error is TooLargeToShow
     GEmptyState(
         icon = Lucide.File,
-        title = "Can't show this one here",
-        message = "The file may be damaged, or your drive isn't answering. Another app may still open it.",
-        actionLabel = "Open in another app",
-        onAction = onOpenElsewhere
+        title = far?.title ?: if (large) "Too large to show from here" else "Can't show this one here",
+        message = far?.why ?: when {
+            large -> "Save it to this phone, then open it."
+            otherwise.device != null -> "The file may be damaged, or of a kind this phone can't show. Save it to this phone to try another app."
+            else -> "The file may be damaged, or your drive isn't answering. Another app may still open it."
+        },
+        actionLabel = if (otherwise.device != null) "Save to this phone" else "Open in another app",
+        onAction = otherwise.act
     )
-    ReportProblemLink(AppProblem("Can't show this file", "VIEWER ${kind ?: "NO_FILE"}"))
+    if (!large) ReportProblemLink(AppProblem("Can't show this file", "VIEWER ${kind ?: "NO_FILE"}${far?.let { " ${it.code}" } ?: ""}"))
 }
 
 @Composable
-private fun ImagePage(uri: Uri, document: NativeDocument, active: Boolean, onZoomed: (Boolean) -> Unit, onOpenElsewhere: () -> Unit) {
-    when (val loaded = rememberLoaded(uri, document) { FileThumbnails.image(it, uri, MAX_IMAGE_PIXELS)?.asImageBitmap() }) {
+private fun ImagePage(place: FilesPlace, document: NativeDocument, active: Boolean, onZoomed: (Boolean) -> Unit, otherwise: Otherwise) {
+    when (val loaded = rememberLoaded(place, document) { FileThumbnails.image(it, place.file(it, document), MAX_IMAGE_PIXELS)?.asImageBitmap() }) {
         null -> Working()
-        Loaded.Failed -> CantShow(PreviewKind.IMAGE, onOpenElsewhere)
+        is Loaded.Failed -> CantShow(PreviewKind.IMAGE, loaded.error, otherwise)
         is Loaded.Ready -> BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
             val width = constraints.maxWidth.toFloat()
             val height = constraints.maxHeight.toFloat()
@@ -251,11 +273,12 @@ private fun ImagePage(uri: Uri, document: NativeDocument, active: Boolean, onZoo
 private fun clock(ms: Int): String { val s = ms / 1000; return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }
 
 @Composable
-private fun MediaPage(uri: Uri, document: NativeDocument, folder: Uri?, audio: Boolean, active: Boolean, onOpenElsewhere: () -> Unit) {
+private fun MediaPage(place: FilesPlace, document: NativeDocument, audio: Boolean, active: Boolean, otherwise: Otherwise) {
     val c = GraphiteTheme.colors
+    val (uri, headers) = remember(place.key, document.id) { place.media(document) }
     var failed by remember(uri) { mutableStateOf(false) }
-    if (failed) { CantShow(if (audio) PreviewKind.AUDIO else PreviewKind.VIDEO, onOpenElsewhere); return }
-    val cover = rememberFilePicture(folder, document, 640)
+    if (failed) { CantShow(if (audio) PreviewKind.AUDIO else PreviewKind.VIDEO, null, otherwise); return }
+    val cover = rememberFilePicture(place, document, 640)
     var view by remember(uri) { mutableStateOf<VideoView?>(null) }
     var length by remember(uri) { mutableIntStateOf(0) }
     var position by remember(uri) { mutableIntStateOf(0) }
@@ -273,7 +296,7 @@ private fun MediaPage(uri: Uri, document: NativeDocument, folder: Uri?, audio: B
                         setOnPreparedListener { length = duration.coerceAtLeast(0) }
                         setOnCompletionListener { playing = false; position = 0; seekTo(0) }
                         setOnErrorListener { _, what, extra -> DebugEventLogger.log("VIEWER_PLAY what=$what extra=$extra"); failed = true; true }
-                        setVideoURI(uri)
+                        setVideoURI(uri, headers)
                         view = this
                     }
                 },
@@ -316,13 +339,13 @@ private class PdfFile(context: Context, uri: Uri) {
 }
 
 @Composable
-private fun PdfPage(uri: Uri, document: NativeDocument, onOpenElsewhere: () -> Unit) {
+private fun PdfPage(place: FilesPlace, document: NativeDocument, otherwise: Otherwise) {
     val c = GraphiteTheme.colors
-    val loaded = rememberLoaded(uri, document) { PdfFile(it, uri) }
+    val loaded = rememberLoaded(place, document) { PdfFile(it, place.file(it, document)) }
     DisposableEffect(loaded) { onDispose { (loaded as? Loaded.Ready)?.value?.close() } }
     when (loaded) {
         null -> Working()
-        Loaded.Failed -> CantShow(PreviewKind.PDF, onOpenElsewhere)
+        is Loaded.Failed -> CantShow(PreviewKind.PDF, loaded.error, otherwise)
         is Loaded.Ready -> BoxWithConstraints(Modifier.fillMaxSize()) {
             val pdf = loaded.value
             val pixels = (constraints.maxWidth / minOf(pdf.shape, 1f)).toInt().coerceIn(200, MAX_IMAGE_PIXELS)
@@ -348,19 +371,12 @@ private fun PdfPage(uri: Uri, document: NativeDocument, onOpenElsewhere: () -> U
 }
 
 @Composable
-private fun TextPage(uri: Uri, document: NativeDocument, onOpenElsewhere: () -> Unit) {
+private fun TextPage(place: FilesPlace, document: NativeDocument, otherwise: Otherwise) {
     val c = GraphiteTheme.colors
-    val loaded = rememberLoaded(uri, document) { context ->
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            val bytes = ByteArray(MAX_TEXT_BYTES)
-            var count = 0
-            while (count < bytes.size) { val read = input.read(bytes, count, bytes.size - count); if (read < 0) break; count += read }
-            String(bytes, 0, count, Charsets.UTF_8).removePrefix("\uFEFF").lines()
-        }
-    }
+    val loaded = rememberLoaded(place, document) { String(place.beginning(it, document, MAX_TEXT_BYTES), Charsets.UTF_8).removePrefix("\uFEFF").lines() }
     when (loaded) {
         null -> Working()
-        Loaded.Failed -> CantShow(PreviewKind.TEXT, onOpenElsewhere)
+        is Loaded.Failed -> CantShow(PreviewKind.TEXT, loaded.error, otherwise)
         is Loaded.Ready -> SelectionContainer {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
                 items(loaded.value) { Text(it, style = EnablitTypographyV2.bodyMedium.copy(fontFamily = FontFamily.Monospace), color = c.text) }

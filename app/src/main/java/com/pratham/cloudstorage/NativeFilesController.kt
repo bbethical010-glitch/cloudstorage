@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
 
 data class NativeFilesState(
     val path: CanonicalStoragePath = CanonicalStoragePath.parse(""),
@@ -33,8 +34,10 @@ data class FilesNotice(val id: Long, val done: Boolean, val title: String, val d
 /** UI state is replaced only by the latest root/navigation request; mutation work is never replayed. */
 class NativeFilesController(
     private val scope: CoroutineScope,
-    private val repository: () -> NativeFileRepository,
-    private val io: CoroutineDispatcher = Dispatchers.IO
+    private val repository: () -> FilesRepository,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Numbers the notices. Shared by all controllers whose notices show in the same place, so that each number is used once and grows. */
+    private val notices: AtomicLong = AtomicLong()
 ) {
     private val _state = MutableStateFlow(NativeFilesState())
     val state = _state.asStateFlow()
@@ -43,8 +46,7 @@ class NativeFilesController(
     private var quietJob: Job? = null
     /** Something changed while a listing was being read, so read once more after it. */
     private var quietAgain = false
-    private var currentRepository: NativeFileRepository? = null
-    private var notices = 0L
+    private var currentRepository: FilesRepository? = null
     /** The folders looked at last, so going back to one shows it at once while it is read again. */
     private val visited = object : LinkedHashMap<String, NativeFolder>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, NativeFolder>) = size > 12
@@ -92,7 +94,7 @@ class NativeFilesController(
         running = null
         val message = if (wasWorking)
             "Storage or owner changed. A provider operation already sent may have taken effect in the previous folder." else null
-        _state.value = NativeFilesState(message = message, notice = message?.let { FilesNotice(++notices, false, "Check the previous folder", it, "FILES_ROOT_CHANGED") })
+        _state.value = NativeFilesState(message = message, notice = message?.let { FilesNotice(notices.incrementAndGet(), false, "Check the previous folder", it, "FILES_ROOT_CHANGED") })
         refresh()
     }
 
@@ -193,11 +195,11 @@ class NativeFilesController(
      * Only a folder its parent no longer lists counts as gone; any other failure, and a drive that cannot be read
      * at all, is reported as it is.
      */
-    private fun listOrNearest(repo: NativeFileRepository, path: CanonicalStoragePath): NativeFolder = try {
+    private fun listOrNearest(repo: FilesRepository, path: CanonicalStoragePath): NativeFolder = try {
         repo.list(path)
     } catch (cancelled: CancellationException) { throw cancelled }
     catch (failure: Exception) {
-        if (path.segments.isEmpty()) throw failure
+        if (path.segments.isEmpty() || (failure as? NativeFileProblem)?.kind?.cutOff == true) throw failure
         val above = listOrNearest(repo, CanonicalStoragePath.parse(path.segments.dropLast(1).joinToString("/")))
         if (above.entries.any { it.path == path }) throw failure
         above
@@ -240,7 +242,7 @@ class NativeFilesController(
 
     /** A short message about something that happened outside a file action (no app opens this kind of file, say). */
     fun tell(done: Boolean, title: String, detail: String? = null, code: String? = null) {
-        _state.value = state.value.copy(notice = FilesNotice(++notices, done, title, detail, code))
+        _state.value = state.value.copy(notice = FilesNotice(notices.incrementAndGet(), done, title, detail, code))
     }
 
     /**
@@ -248,7 +250,7 @@ class NativeFilesController(
      * [operation] gives back takes its place; the folder is then read again behind the list.
      */
     private data class Change(val code: String, val doing: String, val success: String, val detail: String, val failed: String, val about: List<NativeFileEntry>,
-                              val operation: (NativeFileRepository, List<NativeFileEntry>) -> NativeFileEntry?) {
+                              val operation: (FilesRepository, List<NativeFileEntry>) -> NativeFileEntry?) {
         val gone get() = about.mapTo(HashSet()) { it.path.relative }
         /** The same change, now that [old] became [new]: someone may delete an item while it is still being renamed. */
         fun following(old: NativeFileEntry, new: NativeFileEntry) = copy(about = about.map { if (it.path == old.path) new else it })
@@ -277,13 +279,13 @@ class NativeFilesController(
     /** True for an item already on its way to the Bin: asking again for it changes nothing. */
     private fun leaving(entry: NativeFileEntry) = (waiting + listOfNotNull(running)).any { it.doing == DELETING && entry.path.relative in it.gone }
 
-    /** Where [path] is after [change], or null when it went to the Bin. */
+    /** Where [path] is after [change], or null when it went to the Bin or elsewhere. */
     private fun after(change: Change, added: NativeFileEntry?, path: CanonicalStoragePath?): CanonicalStoragePath? {
         val old = change.gone.map(CanonicalStoragePath::parse).firstOrNull { path != null && path.isWithin(it) } ?: return path
         return added?.let { CanonicalStoragePath.parse((it.path.segments + path!!.segments.drop(old.segments.size)).joinToString("/")) }
     }
 
-    private fun run(change: Change, repo: NativeFileRepository) {
+    private fun run(change: Change, repo: FilesRepository) {
         val request = revision
         running = change
         // What is being read now is from before this change, and would bring back what it takes away.
@@ -308,8 +310,8 @@ class NativeFilesController(
                     val folder = if (problem == null) now.folder?.changed(change.gone, added)?.also(::remember) else now.folder
                     _state.value = now.copy(
                         working = false, doing = null, message = problem?.message ?: change.success, selected = now.selected - change.gone, folder = folder,
-                        notice = if (problem == null) FilesNotice(++notices, true, change.success, change.detail)
-                            else FilesNotice(++notices, false, change.failed, problem.message, problem.code)
+                        notice = if (problem == null) FilesNotice(notices.incrementAndGet(), true, change.success, change.detail)
+                            else FilesNotice(notices.incrementAndGet(), false, change.failed, problem.message, problem.code)
                     )
                     val next = waiting.removeFirstOrNull()
                     val path = wanted
@@ -346,9 +348,15 @@ class NativeFilesController(
         val entries = state.value.folder?.entries.orEmpty().filter { it.path.relative in state.value.selected && !leaving(it) }
         if (entries.isNotEmpty()) action(Change("DELETE", DELETING, "Moved to the Bin", "${entries.size} items, kept there for 30 days.", "Couldn't delete them all", entries) { repo, about -> repo.delete(about); null })
     }
+    fun move(document: NativeDocument, destination: CanonicalStoragePath) {
+        val entry = state.value.folder?.entries.orEmpty().firstOrNull { it.document.id == document.id } ?: run { notReady("MOVE", MOVE_FAILED); return }
+        val into = destination.segments.lastOrNull()?.let { "“$it”" } ?: "the first folder"
+        action(Change("MOVE", "Moving…", "Moved", "“${entry.document.name}” is now in $into.", MOVE_FAILED, listOf(entry)) { repo, about -> repo.move(about.single(), destination); null })
+    }
+    /** Only for this phone's folder: another device's file has to be fetched first ([OtherDeviceFiles]). */
     fun open(entry: NativeFileEntry, launch: (String, String) -> Unit) {
         if (VaultPathPolicy.isEncryptedItem(entry.path, entry.document.name)) { reportFailure(VaultPathPolicy.NATIVE_OPEN_MESSAGE); return }
-        val repo = currentRepository ?: return
+        val repo = currentRepository as? NativeFileRepository ?: return
         if (state.value.loading || entry !in state.value.folder?.entries.orEmpty()) return
         val request = revision
         scope.launch {
@@ -362,6 +370,7 @@ class NativeFilesController(
 
     private companion object {
         const val MAX_REMEMBERED = 15_000
+        const val MOVE_FAILED = "Couldn't move it"
         const val RENAME_FAILED = "Couldn't rename it"
         const val DELETING = "Moving to the Bin…"
     }

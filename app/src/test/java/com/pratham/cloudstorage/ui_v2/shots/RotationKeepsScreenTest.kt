@@ -41,14 +41,14 @@ class RotationKeepsScreenTest {
             EnablitThemeV2(themeMode = ThemeMode.LIGHT) {
                 MainAppContainerV2(
                     profileManager = profiles,
-                    uiState = AndroidUiStateV2(HostLifecycleUiState.RUNNING, StorageAccessUiState.READY, files, RemoteClientSnapshot(), TransferSnapshot()),
+                    uiState = AndroidUiStateV2(HostLifecycleUiState.RUNNING, StorageAccessUiState.READY, files, TransferSnapshot()),
                     isNodeRunning = true, isNodeStarting = false, tunnelStatus = TunnelStatus.Connected.name,
                     selectedUri = Uri.parse("content://test/tree/primary%3ADrive"), shareCode = "A".repeat(64), relayBaseUrl = "https://relay.example",
                     cpu = "", memory = "", speed = "", recentEvents = emptyList(), guestAccessEnabled = false, memoryMode = "Balanced",
-                    remoteSnapshot = RemoteClientSnapshot(), filesState = files, transferSnapshot = TransferSnapshot(), hasOwnerAccount = true, hasSeenTutorial = true,
+                    filesState = files, transferSnapshot = TransferSnapshot(), hasOwnerAccount = true, hasSeenTutorial = true,
                     onToggleNode = {}, onSelectFolder = {}, onCopyCode = {}, onShareInvite = { _, _ -> }, onScanQr = {}, onUploadFile = {}, onNavigateFiles = {},
                     onRefreshFiles = {}, onCreateFolder = {}, onRenameFile = { _, _ -> }, onDeleteFile = {}, onOpenFile = {}, onCancelTransfer = {},
-                    onClearTransferHistory = {}, onConnectRemote = { _, _, _, _ -> }, onDisconnectRemote = {}, onRefreshRemoteFiles = {}, onToggleGuestAccess = {},
+                    onClearTransferHistory = {}, onToggleGuestAccess = {},
                     onSetMemoryMode = {}, onUpdateRelayBaseUrl = {}, onResetPassword = {}, onOpenBatterySettings = {}, onOpenNotificationSettings = {},
                     onSetOwnerPassword = { _, _ -> },
                 )
@@ -82,14 +82,14 @@ class RotationKeepsScreenTest {
             EnablitThemeV2(themeMode = ThemeMode.LIGHT) {
                 MainAppContainerV2(
                     profileManager = profiles,
-                    uiState = AndroidUiStateV2(HostLifecycleUiState.RUNNING, StorageAccessUiState.READY, files, RemoteClientSnapshot(), TransferSnapshot()),
+                    uiState = AndroidUiStateV2(HostLifecycleUiState.RUNNING, StorageAccessUiState.READY, files, TransferSnapshot()),
                     isNodeRunning = true, isNodeStarting = false, tunnelStatus = TunnelStatus.Connected.name,
                     selectedUri = Uri.parse("content://test/tree/primary%3ADrive"), shareCode = "A".repeat(64), relayBaseUrl = "https://relay.example",
                     cpu = "", memory = "", speed = "", recentEvents = emptyList(), guestAccessEnabled = false, memoryMode = "Balanced",
-                    remoteSnapshot = RemoteClientSnapshot(), filesState = files, transferSnapshot = TransferSnapshot(), hasOwnerAccount = true, hasSeenTutorial = true,
+                    filesState = files, transferSnapshot = TransferSnapshot(), hasOwnerAccount = true, hasSeenTutorial = true,
                     onToggleNode = {}, onSelectFolder = {}, onCopyCode = {}, onShareInvite = { _, _ -> }, onScanQr = {}, onUploadFile = {}, onNavigateFiles = { went += it.relative },
                     onRefreshFiles = {}, onCreateFolder = {}, onRenameFile = { _, _ -> }, onDeleteFile = {}, onOpenFile = {}, onCancelTransfer = {},
-                    onClearTransferHistory = {}, onConnectRemote = { _, _, _, _ -> }, onDisconnectRemote = {}, onRefreshRemoteFiles = {}, onToggleGuestAccess = {},
+                    onClearTransferHistory = {}, onToggleGuestAccess = {},
                     onSetMemoryMode = {}, onUpdateRelayBaseUrl = {}, onResetPassword = {}, onOpenBatterySettings = {}, onOpenNotificationSettings = {},
                     onSetOwnerPassword = { _, _ -> },
                 )

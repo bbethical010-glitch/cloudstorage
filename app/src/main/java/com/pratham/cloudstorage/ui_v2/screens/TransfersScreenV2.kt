@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.TransferItem
 import com.pratham.cloudstorage.TransferSnapshot
+import com.pratham.cloudstorage.TransferSource
 import com.pratham.cloudstorage.TransferStatus
 import com.pratham.cloudstorage.transferBytes
 import com.pratham.cloudstorage.transferProgressCaption
@@ -75,6 +76,10 @@ internal fun TransferStatus.plainLabel(isDownload: Boolean): String = when (this
     TransferStatus.NEEDS_REVIEW -> "Not sure it finished. Check the file."
     TransferStatus.PAUSED -> "Paused. Send it again to finish."
 }
+
+/** The person on this phone is saving it here from another device; nobody has to send it. */
+private val TransferItem.savingHere get() = isDownload && source == TransferSource.OTHER_DEVICE
+internal val TransferItem.plainLabel: String get() = if (savingHere && status == TransferStatus.INTERRUPTED) "Interrupted. Save it again." else status.plainLabel(isDownload)
 
 /**
  * Activity (G3f): files moving now, then what finished. Same parameters and callbacks as before; stopping a
@@ -173,8 +178,8 @@ fun TransfersScreenV2(
     cancelTargetId?.let { id ->
         val target = snapshot.active.firstOrNull { it.id == id }
         GDialog(
-            title = "Stop sending “${target?.filename ?: "this file"}”?",
-            message = "The part that already arrived is thrown away. You can send it again later.",
+            title = "Stop ${if (target?.savingHere == true) "saving" else "sending"} “${target?.filename ?: "this file"}”?",
+            message = "The part that already arrived is thrown away. You can ${if (target?.savingHere == true) "save" else "send"} it again later.",
             confirmLabel = "Stop",
             dismissLabel = "Keep going",
             onConfirm = {
@@ -217,7 +222,7 @@ private fun ActiveRow(item: TransferItem, now: Long, reduceMotion: Boolean, onSt
                     color = c.text2
                 )
             }
-            GIconButton(Lucide.X, "Stop sending ${item.filename}", onStop, outlined = true)
+            GIconButton(Lucide.X, "Stop ${if (item.savingHere) "saving" else "sending"} ${item.filename}", onStop, outlined = true)
         }
         GProgressBar(progress, status.progressTone(), Modifier.padding(top = 10.dp, bottom = 8.dp), reduceMotion = reduceMotion, height = 18.dp)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -229,7 +234,7 @@ private fun ActiveRow(item: TransferItem, now: Long, reduceMotion: Boolean, onSt
                 color = c.text,
                 modifier = Modifier.weight(1f).semantics { contentDescription = caption }
             )
-            GStatusBadge(status, label = item.status.plainLabel(item.isDownload), solid = status == GStatus.Uploading)
+            GStatusBadge(status, label = item.plainLabel, solid = status == GStatus.Uploading)
         }
     }
 }
@@ -240,7 +245,7 @@ private val TransferStatus.isProblem get() = this == TransferStatus.FAILED || th
 @Composable
 private fun FinishedRow(item: TransferItem) {
     val c = GraphiteTheme.colors
-    val label = item.status.plainLabel(item.isDownload)
+    val label = item.plainLabel
     // Short words sit at the end of the row. A sentence, or large text, goes under the file details at full width.
     val badgeAtEnd = label.length <= 14 && LocalDensity.current.fontScale <= 1.15f
     Row(

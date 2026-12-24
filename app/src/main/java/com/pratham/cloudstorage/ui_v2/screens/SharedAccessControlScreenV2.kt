@@ -156,7 +156,7 @@ fun SharedAccessControlScreenV2(
     if (showQr) {
         QrCodeModalV2(
             title = "Your phone's code",
-            subtitle = "Scan it from another phone's Enablit (More, then Connect another phone) or with its camera.",
+            subtitle = "Scan it from Enablit on another phone (More, then Your other devices) or with its camera.",
             qrContent = JoinLinkContract.qrPayload(shareCode),
             codeDisplay = shareCode,
             onDismiss = { showQr = false }

@@ -1,6 +1,12 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
 import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.DeviceRow
+import com.pratham.cloudstorage.FilesPlace
+import com.pratham.cloudstorage.OtherDevicesActions
+import com.pratham.cloudstorage.PhoneFolder
+import com.pratham.cloudstorage.ui_v2.devices.DeviceItemSheet
+import com.pratham.cloudstorage.ui_v2.devices.MoveSheet
 import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -175,8 +181,24 @@ internal fun filesProblem(kind: NativeFilesErrorKind?): FilesProblem = when (kin
     NativeFilesErrorKind.ACCESS_REVOKED -> AndroidErrorKind.STORAGE_ACCESS_LOST.problem().let { FilesProblem(it.title, it.why, "Choose folder again") }
     NativeFilesErrorKind.PROVIDER_UNAVAILABLE -> FilesProblem("Can't open your folder right now", "Your storage isn't answering. That doesn't mean the folder is empty. A USB drive may be busy or unplugged. Try again in a moment.", "Try again")
     NativeFilesErrorKind.STALE_CONTEXT -> FilesProblem("This folder changed", "Something moved while you were looking. Refresh to see the latest.", "Refresh")
+    NativeFilesErrorKind.DEVICE_OFFLINE, NativeFilesErrorKind.DEVICE_SIGN_IN, NativeFilesErrorKind.DEVICE_NO_INTERNET, NativeFilesErrorKind.DEVICE_SERVICE_DOWN,
+    NativeFilesErrorKind.DEVICE_DRIVE, NativeFilesErrorKind.DEVICE_REFUSED -> deviceFilesProblem(kind, "the other device", null)
     NativeFilesErrorKind.OPERATION_FAILED, null -> FilesProblem("That didn't work", "Try again. If it keeps happening, report it to us.", "Try again")
 }
+
+/** The same for the files of the device called [name]; [why] is what is known about it. */
+internal fun deviceFilesProblem(kind: NativeFilesErrorKind?, name: String, why: String?): FilesProblem = FilesProblem(
+    when (kind) {
+        NativeFilesErrorKind.DEVICE_OFFLINE -> "Can't reach $name"
+        NativeFilesErrorKind.DEVICE_SIGN_IN -> "Sign in to $name again"
+        NativeFilesErrorKind.DEVICE_NO_INTERNET -> "No internet connection"
+        NativeFilesErrorKind.DEVICE_SERVICE_DOWN -> "Enablit's online service isn't answering"
+        NativeFilesErrorKind.DEVICE_DRIVE -> "The drive in $name isn't answering"
+        else -> "Can't open this folder"
+    },
+    why ?: "Try again in a moment.",
+    if (kind == NativeFilesErrorKind.DEVICE_SIGN_IN) "Sign in" else "Try again"
+)
 
 /**
  * Files (G3f, approved mockup T4). Same parameters and callbacks as before: a file tap opens the file, a folder
@@ -202,6 +224,14 @@ fun FilesScreenV2(
     onView: ((List<NativeFileEntry>, Int) -> Unit)? = null,
     /** Something lies over this screen: the back button belongs to that. */
     covered: Boolean = false,
+    /** Where the files are looked into. */
+    place: FilesPlace? = remember(folderUri) { folderUri?.let(::PhoneFolder) },
+    /** Shown over the files: whose they are. */
+    deviceBar: (@Composable () -> Unit)? = null,
+    /** Set when these are another device's files; then [actions] and what the sign-in there may do say what is offered. */
+    device: DeviceRow? = null,
+    actions: OtherDevicesActions = OtherDevicesActions.NONE,
+    onThisPhone: () -> Unit = {},
 ) {
     val c = GraphiteTheme.colors
     val context = LocalContext.current
@@ -213,6 +243,9 @@ fun FilesScreenV2(
     var renameTarget by remember { mutableStateOf<NativeDocument?>(null) }
     var deleteTarget by remember { mutableStateOf<NativeDocument?>(null) }
     var menuFor by remember { mutableStateOf<String?>(null) }
+    var moveTarget by remember { mutableStateOf<Pair<NativeDocument, CanonicalStoragePath>?>(null) }
+    val mayCreate = device == null || device.may("CREATE_FOLDER")
+    val mayAdd = device == null || device.may("UPLOAD")
     val reduceMotion = rememberReduceMotion()
     val atRoot = state.path.relative.isBlank()
     val parent = CanonicalStoragePath.parse(state.path.relative.substringBeforeLast('/', ""))
@@ -244,10 +277,13 @@ fun FilesScreenV2(
                     modifier = Modifier.semantics { heading() }
                 )
             }
-            GIconButton(Lucide.FolderPlus, "New folder", { showCreateFolder = true }, outlined = true)
-            GIconButton(Lucide.Camera, "Scan a page into this folder", onUploadFile, outlined = true)
+            if (mayCreate) GIconButton(Lucide.FolderPlus, "New folder", { showCreateFolder = true }, outlined = true)
+            if (device == null) GIconButton(Lucide.Camera, "Scan a page into this folder", onUploadFile, outlined = true)
+            else if (mayAdd) GIconButton(Lucide.Upload, "Add files from this phone", actions::addFiles, outlined = true)
             GIconButton(Lucide.RefreshCw, "Refresh", onRefresh, outlined = true)
         }
+
+        deviceBar?.invoke()
 
         if (!atRoot) FolderPath(state.path, onNavigate)
 
@@ -264,7 +300,7 @@ fun FilesScreenV2(
         // Opening a folder fades through to it (ScreenMotion), as moving between screens does. Each side of the
         // fade draws its own snapshot, so the folder being left never redraws with the next one's half-loaded state;
         // and a quick load shows no loading frame, so the old folder stays until the new one is ready.
-        val phase = when { folderUri == null -> 0; state.error != null -> 1; state.loading -> 2; else -> 3 }
+        val phase = when { folderUri == null && device == null -> 0; state.error != null -> 1; state.loading -> 2; else -> 3 }
         var slowLoad by remember { mutableStateOf(false) }
         LaunchedEffect(state.loading, state.path) {
             slowLoad = false
@@ -292,6 +328,15 @@ fun FilesScreenV2(
                         actionLabel = "Choose a folder",
                         onAction = onSelectStorageFolder
                     )
+                    shown == 1 && device != null -> {
+                        val problem = deviceFilesProblem(view.errorKind, device.name, view.error)
+                        GErrorCard(
+                            level = GErrorLevel.Nudge, title = problem.title, why = problem.why,
+                            problem = AppProblem(problem.title, "OTHER_DEVICE_FILES ${view.errorKind ?: "OTHER"}"),
+                            fixLabel = problem.fix, onFix = if (view.errorKind == NativeFilesErrorKind.DEVICE_SIGN_IN) actions::signInAgain else onRefresh,
+                            secondaryLabel = "See this phone's files", onSecondary = onThisPhone
+                        )
+                    }
                     shown == 1 -> {
                         val vault = view.error == VaultPathPolicy.NATIVE_WRITE_MESSAGE
                         val problem = filesProblem(view.errorKind)
@@ -327,10 +372,14 @@ fun FilesScreenV2(
                             GEmptyState(
                                 icon = if (filtering) Lucide.Search else Lucide.FolderOpen,
                                 title = if (filtering) "Nothing matches" else "This folder is empty",
-                                message = if (filtering) "Try another word or show all files." else
-                                    "Drag files into Enablit on your laptop and they land here.",
-                                actionLabel = if (filtering) "Show all files" else "New folder",
-                                onAction = if (filtering) ({ searchQuery = ""; filter = FilesFilter.All }) else ({ showCreateFolder = true })
+                                message = when {
+                                    filtering -> "Try another word or show all files."
+                                    device == null -> "Drag files into Enablit on your laptop and they land here."
+                                    mayAdd -> "Add files from this phone and they land here."
+                                    else -> "Nothing to show here yet."
+                                },
+                                actionLabel = when { filtering -> "Show all files"; device != null && mayAdd -> "Add files"; mayCreate -> "New folder"; else -> null },
+                                onAction = when { filtering -> ({ searchQuery = ""; filter = FilesFilter.All }); device != null && mayAdd -> actions::addFiles; else -> ({ showCreateFolder = true }) }
                             )
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -358,7 +407,7 @@ fun FilesScreenV2(
                             val columns = if (LocalDensity.current.fontScale > 1.3f) 1 else 2
                             // The menu both a folder card and a file row open from their "More" button.
                             val menu: @Composable BoxScope.(NativeDocument) -> Unit = { doc ->
-                                Box(Modifier.align(Alignment.TopEnd)) {
+                                if (device == null) Box(Modifier.align(Alignment.TopEnd)) {
                                     GMenu(
                                         expanded = menuFor == doc.id,
                                         onDismiss = { menuFor = null },
@@ -368,6 +417,12 @@ fun FilesScreenV2(
                                         )
                                     )
                                 }
+                            }
+                            if (device != null) entries.firstOrNull { it.document.id == menuFor }?.let { entry ->
+                                DeviceItemSheet(entry.document, device, { menuFor = null },
+                                    onOpen = { if (entry.document.directory) onNavigate(entry.path) else openFile(entry) },
+                                    onSave = { actions.save(entry.document) }, onRename = { renameTarget = entry.document },
+                                    onMove = { moveTarget = entry.document to state.path }, onDelete = { deleteTarget = entry.document })
                             }
                             // Files can arrive while the list is open. The list holds on to its first visible row, which
                             // would leave a new first file hidden above the top; someone further down is not moved.
@@ -397,7 +452,7 @@ fun FilesScreenV2(
                                     }
                                     if (look.tiles) itemsIndexed(files, key = { _, entry -> entry.document.id }, span = { _, _ -> GridItemSpan(CELLS / (columns + 1)) }, contentType = { _, _ -> "tile" }) { _, entry ->
                                         Box(Modifier.padding(4.dp)) {
-                                            FileTile(entry.document, folderUri, onClick = { openFile(entry) }, onMore = { menuFor = entry.document.id })
+                                            FileTile(entry.document, place, onClick = { openFile(entry) }, onMore = { menuFor = entry.document.id })
                                             menu(entry.document)
                                         }
                                     } else itemsIndexed(files, key = { _, entry -> entry.document.id }, span = { _, _ -> GridItemSpan(CELLS) }, contentType = { _, _ -> "row" }) { index, entry ->
@@ -411,7 +466,7 @@ fun FilesScreenV2(
                                                 // S11: a file tap opens the file; a folder tap (above) opens the folder.
                                                 onClick = { openFile(entry) },
                                                 onMore = { menuFor = doc.id },
-                                                leading = { FilePictureTile(folderUri, doc) }
+                                                leading = { FilePictureTile(place, doc) }
                                             )
                                             menu(doc)
                                         }
@@ -467,11 +522,14 @@ fun FilesScreenV2(
         }
     }
 
+    moveTarget?.let { (target, from) -> if (device != null) MoveSheet(target, from, device, actions::folders, { actions.move(target, it) }, { moveTarget = null }) }
+
     deleteTarget?.let { target ->
+        val bin = if (device == null) "the Bin" else "the Bin on ${device.name}"
         GDialog(
             title = "Move “${target.name}” to the Bin?",
-            message = if (target.directory) "The folder and everything in it go to the Bin. You can put them back from a browser for 30 days."
-                else "It goes to the Bin. You can put it back from a browser for 30 days.",
+            message = if (target.directory) "The folder and everything in it go to $bin. You can put them back from a browser for 30 days."
+                else "It goes to $bin. You can put it back from a browser for 30 days.",
             confirmLabel = "Move to Bin",
             onConfirm = {
                 onDelete(target)
@@ -518,10 +576,10 @@ private fun FolderPath(path: CanonicalStoragePath, onNavigate: (CanonicalStorage
 /** A file as a picture. Holding it opens the same menu as the row's "More" button. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FileTile(document: NativeDocument, folder: Uri?, onClick: () -> Unit, onMore: () -> Unit) {
+private fun FileTile(document: NativeDocument, place: FilesPlace?, onClick: () -> Unit, onMore: () -> Unit) {
     val c = GraphiteTheme.colors
     val type = fileTypeClassOf(false, document.mimeType, document.name)
-    val picture = rememberFilePicture(folder, document, 320)
+    val picture = rememberFilePicture(place, document, 320)
     val shape = RoundedCornerShape(GraphiteRadius.Card)
     Column(
         Modifier.fillMaxWidth().clip(shape).background(c.surface).border(GraphiteStroke.Emphasis, c.outline, shape)

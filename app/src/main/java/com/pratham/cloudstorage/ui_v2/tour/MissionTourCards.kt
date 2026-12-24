@@ -239,7 +239,7 @@ private fun AllDoneCard(actions: TourHomeActions, onClose: () -> Unit) {
         Text("That's everything you need day to day.", style = EnablitTypographyV2.bodySmall, color = c.text2)
         Text("When you're ready, try these", style = EnablitTypographyV2.labelMedium, color = c.text2, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
         TryRow(Lucide.Users, "Invite someone", "Let family look at or add files", actions.onInvite)
-        TryRow(Lucide.Smartphone, "Connect another phone", "Open a friend's Enablit from here", actions.onConnectPhone)
+        TryRow(Lucide.Laptop, "Add another device", "Open the files on your laptop or another phone", actions.onConnectPhone)
         TryRow(Lucide.Moon, "Keep it on overnight", "Plug in and leave it running", null)
         Text("Replay the tour any time: More, then Show me around.", style = EnablitTypographyV2.bodySmall, color = c.text2, modifier = Modifier.padding(top = 8.dp))
         GButton("Done", onClose, style = GButtonStyle.Secondary, fullWidth = true, modifier = Modifier.padding(top = 8.dp))

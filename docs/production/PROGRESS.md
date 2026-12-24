@@ -4,6 +4,11 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-24 — Other devices in the app, step 1, branch `feat/other-devices` (owner request, mock-up approved).** The phone app opens a computer's or another phone's files in its own Files tab instead of the browser. How it works, limits, next steps: [OTHER_DEVICES](OTHER_DEVICES.md).
+  - **Now:** built and tested on a Mac; installed on a phone, where it opens and shows the new page. Opening another device from a phone is still to be tried. Nothing deployed. No change to the online service or to what other devices answer.
+  - **Next:** a phone with a computer ([ledger](DEVICE_TEST_LEDGER.md)), then steps 2 to 4, each drawn first.
+  - **Evidence:** 846 JVM tests, none failed, one skipped (app 569, node-core 45, relay 105, desktop 127), among them the new client against the real computer cloud through the real relay; 94 screen tests; `:app:lintDebug`, `tokens:check`, `check_secrets.py`.
+    Test APK `10847acf…`. Also a release APK and bundle with their lint, the browser suite 410/410 and `check:artifacts`; the web console is unchanged.
 - **2026-12-24 — Desktop DT6: installers, downloads and new versions, branch `feature/desktop-dt6` (owner request).** The only active desktop step. How it works, release order, limits: [DT6 notes](DESKTOP_DT6_DOWNLOADS.md).
   - **Now:** `:desktop:release` makes the installer with its checksum; a download service for R2 and a script that uploads and checks; the app says when there is a newer version, and asks for it below a minimum while the cloud stays on; About with the licences. The website's part is on the local branch `feature/website-download`, not pushed. Nothing is deployed.
   - **Live since 2026-12-24 (owner-approved):** backup, migrations `0006` to `0008`, control API and dashboard; `smoke:live` 9/9 and no service errors. No computer has checked in with the live service yet.
