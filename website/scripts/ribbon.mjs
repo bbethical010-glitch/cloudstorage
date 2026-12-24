@@ -28,7 +28,7 @@ const windowOf = (bg, name, x = 60, y = 70, s = 1.1) => [bg, `<g transform="tran
 Object.assign(scenes, {
   'app-home': windowOf(M, 'home-light', 60, 52, .89), 'app-files': windowOf(B, 'files-light', 60, 52, .89), 'app-sharing': windowOf(G, 'sharing-light', 60, 52, .89),
   'app-moving': windowOf(T.violet, 'home-moving-light', 60, 52, .89), 'app-bin': windowOf(R, 'bin-light', 60, 52, .89),
-  'app-phone': [T.mus, `<rect x="334" y="54" width="440" height="860" rx="52" fill="${K}"/><rect x="320" y="40" width="440" height="860" rx="52" fill="${K}" ${st()}/><svg x="338" y="60" width="404" height="820"><rect width="404" height="820" rx="36" fill="${P}"/><image href="${shot('phone')}" width="404" height="1226"/></svg>${sun(150, 200, 60)}${cloud(780, 380, 1.4)}`],
+  'app-phone': [T.mus, `<rect x="334" y="54" width="440" height="860" rx="52" fill="${K}"/><rect x="320" y="40" width="440" height="860" rx="52" fill="${K}" ${st()}/><svg x="338" y="60" width="404" height="820"><rect width="404" height="820" rx="36" fill="${P}"/><image href="${shot('phone-files')}" width="404" height="883"/></svg>${sun(150, 200, 60)}${cloud(780, 380, 1.4)}`],
 });
 const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL ?? 'chrome' });
 await Promise.all(Object.entries(scenes).map(async ([name, [bg, art]]) => {

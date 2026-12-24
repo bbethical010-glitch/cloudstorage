@@ -2,19 +2,19 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 /**
  * HelixRibbonHero, from the template the owner supplied (Kedhareswer, kedhar-components "helix-ribbon-hero"). Two
- * lines of a poster headline slide apart while a ribbon of pictures, bent around a helix, rises and spins past; then
- * six of them drop into a captioned grid.
+ * lines of a poster headline slide apart while a ribbon of pictures, bent around a helix, rises and spins past. The
+ * template then dropped six of the pictures into a grid; here whatever is passed as `finale` takes the stage.
  *
  * Changed for Enablit: pictures and fonts come from this site; the portrait is a slot for the live weather; the site's
  * own navigation is used (`topInset`); colours come from --sky and --sky-fg, so the field can change with the weather;
- * `onProgress` reports the scroll; the grid's cards can be links; the stylesheet is injected raw, so prerendered
+ * `onScroll` reports the scroll; the stylesheet is injected raw, so prerendered
  * pages hydrate; it reads without JavaScript; and reduced motion gets a short, still version.
  */
-export interface HelixCard { src: string; title: string; href?: string }
-
 export interface HelixRibbonHeroProps {
-  /** Screen heights of scroll the story takes. */
+  /** Screen heights of scroll the ribbon's story is timed for. */
   screens?: number;
+  /** Screen heights the stage stays, ribbon and finale together. */
+  pinned?: number;
   line1: string;
   line2: string;
   /** How far line two starts to the right of line one, in font sizes. */
@@ -23,27 +23,31 @@ export interface HelixRibbonHeroProps {
   slot: ReactNode;
   count: ReactNode;
   foot: ReactNode;
-  /** Up to twelve ride the ribbon; the first six fill the closing grid. */
-  cards: HelixCard[];
+  /** Up to twelve pictures ride the ribbon, the first one last. */
+  cards: string[];
+  /** Fills the stage above the ribbon, and shows itself by what `onScroll` says. */
+  finale: ReactNode;
   /** Height of whatever floats above the stage, in px. */
   topInset?: number;
   /** The entrance waits for this, e.g. a loading screen. */
   after?: Promise<unknown>;
   /** Drawn behind everything, over the field colour. */
   backdrop?: ReactNode;
-  onProgress?: (p: number) => void;
+  /** How far the page is into the hero, in screen heights, smoothed. */
+  onScroll?: (screens: number) => void;
 }
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 /** 0 before a, 1 after b, linear between. */
 const seg = (p: number, a: number, b: number) => clamp01((p - a) / (b - a));
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeSine = (t: number) => 0.5 - 0.5 * Math.cos(Math.PI * t);
 
-/** Scroll windows of the story, 0 to 1 over the pin. */
-export const PHASE = { foot: [0, 0.08], split: [0.08, 0.38], helix: [0.03, 0.7], grid: [0.48, 0.61], gridStagger: 0.028, gridScroll: [0.86, 1], calmOut: [0.1, 0.4], calmIn: [0.45, 0.75] } as const;
+/** Scroll windows of the ribbon's story, as parts of `screens`. */
+const PHASE = { foot: [0, 0.08], split: [0.08, 0.38], helix: [0.03, 0.7], calmOut: [0.1, 0.4] } as const;
 const HELIX = { perTurn: 7, slices: 4, pitch: 1.34, tiltZ: -17, tiltX: -9 };
+/** Under reduced motion the stage stays this many screens, and the headline and finale just change places. */
+const CALM = 0.9;
 /** Anton's cap height and its baseline in a line-height: 1 box, as fractions of the font size. */
 const CAP = 0.86; const BASE = 0.925;
 
@@ -52,7 +56,7 @@ const CSS = `
 .hrh-stage{position:sticky;top:0;height:100svh;overflow:hidden;color:var(--sky-fg);background:var(--sky);transition:background-color .7s ease,color .5s ease;--hrh-g:clamp(16px,2.6vw,40px)}
 .hrh-view{position:absolute;inset:0;perspective-origin:50% 50%}
 .hrh-scene{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d}
-.hrh-group,.hrh-screw,.hrh-line,.hrh-card{will-change:transform}
+.hrh-group,.hrh-screw,.hrh-line{will-change:transform}
 .hrh-screw,.hrh-group{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d}
 .hrh-slice{position:absolute;left:0;top:0;transform-origin:0 0;background-repeat:no-repeat;backface-visibility:hidden}
 .hrh-line{position:absolute;left:0;top:0;margin:0;white-space:nowrap;font-family:Anton,Impact,"Arial Narrow",sans-serif;font-weight:400;line-height:1;letter-spacing:-0.005em;text-transform:uppercase}
@@ -60,12 +64,6 @@ const CSS = `
 .hrh-slot{position:absolute;left:0;top:0}
 .hrh-count{position:absolute;left:0;top:0;z-index:3;white-space:nowrap}
 .hrh-foot{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:var(--hrh-g)}
-.hrh-grid{position:absolute;inset:0;z-index:5;pointer-events:none}
-.hrh-card{position:absolute;left:0;top:0;opacity:0;color:inherit;text-decoration:none;visibility:hidden}
-.hrh-card-img{position:relative;overflow:hidden;border:2px solid #222629;border-radius:8px;background:#fff}
-.hrh-card-img img{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;object-fit:cover;transition:transform .5s cubic-bezier(.22,1,.36,1)}
-.hrh-card:hover .hrh-card-img img{transform:scale(1.06) rotate(-1deg)}
-.hrh-cap{display:flex;justify-content:space-between;gap:10px;padding-top:9px;font-weight:700;font-size:clamp(12px,1.15vw,16px);line-height:1.1}
 .hrh-root[data-ready=false] .hrh-view,.hrh-root[data-ready=false] .hrh-count,.hrh-root[data-ready=false] .hrh-foot{visibility:hidden}
 .hrh-root[data-ready=true] .hrh-ch{animation:hrh-rise .7s cubic-bezier(.2,.75,.2,1) both}
 .hrh-root[data-ready=true] .hrh-slot>*{animation:hrh-pop .8s cubic-bezier(.2,1.3,.4,1) .4s both}
@@ -77,15 +75,14 @@ const CSS = `
 `;
 const px = (v: number) => `${v.toFixed(2)}px`;
 
-export default function HelixRibbonHero({ screens = 3.4, line1, line2, indent = 0.5, slot, count, foot, cards, topInset = 76, after, backdrop, onProgress }: HelixRibbonHeroProps) {
+export default function HelixRibbonHero({ screens = 3.4, pinned = 3.4, line1, line2, indent = 0.5, slot, count, foot, cards, finale, topInset = 76, after, backdrop, onScroll }: HelixRibbonHeroProps) {
   const rootRef = useRef<HTMLElement>(null); const stageRef = useRef<HTMLDivElement>(null); const viewRef = useRef<HTMLDivElement>(null);
   const groupRef = useRef<HTMLDivElement>(null); const screwRef = useRef<HTMLDivElement>(null); const l1Ref = useRef<HTMLHeadingElement>(null);
   const l2Ref = useRef<HTMLDivElement>(null); const slotRef = useRef<HTMLDivElement>(null); const countRef = useRef<HTMLDivElement>(null);
-  const footRef = useRef<HTMLDivElement>(null); const gridRef = useRef<HTMLDivElement>(null);
-  const progress = useRef(onProgress); progress.current = onProgress;
-  // The ribbon's lower end leaves the screen last, while the grid lands, so the grid's six sit at its upper end.
-  const ribbon = cards.slice(0, 12).reverse(); const tiles = cards.slice(0, 6);
+  const footRef = useRef<HTMLDivElement>(null);
+  const tell = useRef(onScroll); tell.current = onScroll;
   const [ready, setReady] = useState(false); const [reduced, setReduced] = useState(false);
+  const ribbon = cards.slice(0, 12).reverse(); const unit = reduced ? CALM : screens; const stay = reduced ? CALM : pinned;
 
   // Lay out once the face is in (or after 2 s without it), so the headline is measured once and its entrance plays once.
   useEffect(() => {
@@ -98,16 +95,16 @@ export default function HelixRibbonHero({ screens = 3.4, line1, line2, indent = 
 
   useEffect(() => {
     const root = rootRef.current; const stage = stageRef.current; const view = viewRef.current; const group = groupRef.current; const screw = screwRef.current;
-    const l1 = l1Ref.current; const l2 = l2Ref.current; const port = slotRef.current; const countEl = countRef.current; const footEl = footRef.current; const grid = gridRef.current;
-    if (!ready || !root || !stage || !view || !group || !screw || !l1 || !l2 || !port || !countEl || !footEl || !grid) return;
-    const slices = Array.from(screw.children) as HTMLElement[]; const tileEls = Array.from(grid.children) as HTMLElement[];
+    const l1 = l1Ref.current; const l2 = l2Ref.current; const port = slotRef.current; const countEl = countRef.current; const footEl = footRef.current;
+    if (!ready || !root || !stage || !view || !group || !screw || !l1 || !l2 || !port || !countEl || !footEl) return;
+    const slices = Array.from(screw.children) as HTMLElement[];
     const n = ribbon.length; const S = HELIX.slices;
-    const L = { W: 0, H: 0, R: 0, ch: 0, pitch: 0, dTheta: 0, persp: 0, zHead: 0, cols: 3, slot: [] as { x: number; y: number }[], tw: 0, th: 0, gridH: 0, top: 0, g: 0 };
+    const L = { W: 0, H: 0, R: 0, ch: 0, pitch: 0, dTheta: 0, persp: 0, zHead: 0 };
 
     const layout = () => {
       const W = stage.clientWidth; const H = stage.clientHeight; if (!W || !H) return;
-      const mobile = W < 720; const g = parseFloat(getComputedStyle(footEl).paddingLeft) || 24;
-      L.W = W; L.H = H; L.g = g;
+      const mobile = W < 720;
+      L.W = W; L.H = H;
       const U = Math.max(Math.min(W, H * 1.6), H * 0.62); const cw = U * 0.4;
       L.ch = cw / 1.5; L.dTheta = (Math.PI * 2) / HELIX.perTurn; L.R = cw / L.dTheta; L.pitch = L.ch * HELIX.pitch; L.persp = U * 1.05;
       view.style.perspective = px(L.persp);
@@ -140,15 +137,6 @@ export default function HelixRibbonHero({ screens = 3.4, line1, line2, indent = 
       port.style.width = px(card / s); port.style.height = px(card / s); place(port, mobile ? left : left + (w1 + gap) * f, mobile ? under + 24 : topY);
       countEl.style.left = px(W / 2 + left + (mobile ? card + 22 : o2 * f)); countEl.style.top = px(H / 2 + under + (mobile ? 24 + card / 2 - countEl.offsetHeight / 2 : 22));
       countEl.style.maxWidth = mobile ? px(W - (W / 2 + left + card + 22) - 14) : ''; countEl.style.whiteSpace = mobile ? 'normal' : '';
-
-      const cols = mobile ? 2 : 3; const gx = mobile ? 12 : Math.round(g * 0.8); const gy = mobile ? 14 : Math.round(g * 0.55); const capRow = mobile ? 40 : 34;
-      L.cols = cols; const rows = Math.ceil(tiles.length / cols); L.top = topInset + (mobile ? 10 : g * 0.5);
-      // As wide as fits, but never so tall that the last row leaves the screen.
-      const wide = (W - 2 * g - (cols - 1) * gx) / cols; const tall = ((H - L.top - g - (rows - 1) * gy) / rows - capRow) * 1.5;
-      L.tw = Math.min(wide, Math.max(tall, 150)); L.th = L.tw / 1.5; L.gridH = rows * (L.th + capRow) + (rows - 1) * gy;
-      const x0 = (W - cols * L.tw - (cols - 1) * gx) / 2;
-      L.slot = tiles.map((_, i) => ({ x: x0 + (i % cols) * (L.tw + gx), y: Math.floor(i / cols) * (L.th + capRow + gy) }));
-      tileEls.forEach((c) => { const img = c.firstElementChild as HTMLElement; img.style.width = px(L.tw); img.style.height = px(L.th); c.style.width = px(L.tw); c.style.transformOrigin = '0 0'; });
       draw(true);
     };
 
@@ -181,24 +169,10 @@ export default function HelixRibbonHero({ screens = 3.4, line1, line2, indent = 
           const b = 0.7 + 0.3 * Math.max(0, c); if (force || Math.abs(b - shade[k]) > 0.02) { shade[k] = b; slices[k].style.filter = `brightness(${b.toFixed(3)})`; }
         }
       }
-
-      const avail = H - L.top - L.g; const landY = Math.min(H * 0.4, L.top + Math.max(0, avail - L.gridH)); const endY = L.gridH <= avail ? L.top + (avail - L.gridH) / 2 : H - L.g - L.gridH;
-      const baseY = landY + (endY - landY) * easeInOut(seg(p, PHASE.gridScroll[0], PHASE.gridScroll[1]));
-      tileEls.forEach((el, i) => {
-        const at = L.slot[i]; const a = PHASE.grid[0] + i * PHASE.gridStagger;
-        const t = calm ? seg(p, PHASE.calmIn[0], PHASE.calmIn[1]) : easeOut(seg(p, a, a + (PHASE.grid[1] - PHASE.grid[0])));
-        el.style.visibility = t > 0 ? 'visible' : 'hidden'; el.style.pointerEvents = t > 0.95 ? 'auto' : 'none'; if (t <= 0) return;
-        const cap = el.lastElementChild as HTMLElement; const k = calm ? 0 : 1 - t; const grow = 1 + 0.4 * k; const w = L.tw * grow; const h = L.th * grow;
-        // Each card arrives from its own side, so none crosses a landed one.
-        const row = Math.floor(i / L.cols); const col = i % L.cols; const sx = at.x - (w - L.tw) / 2; const sy = baseY + at.y;
-        const fromX = row > 0 ? sx : col === 0 ? -w * 1.05 : col === L.cols - 1 ? W + w * 0.05 : sx; const fromY = row > 0 ? H + h * 0.1 : col > 0 && col < L.cols - 1 ? -h * 1.05 : sy;
-        el.style.opacity = String(calm ? t : Math.min(1, t * 3));
-        el.style.transform = `translate(${px(sx + (fromX - sx) * k)},${px(sy + (fromY - sy) * k)}) perspective(${px(L.persp)}) rotateX(${(k * 16).toFixed(2)}deg) scale(${grow.toFixed(4)})`;
-        cap.style.opacity = String(calm ? 1 : seg(t, 0.8, 1));
-      });
     };
 
-    const target = () => { const r = root.getBoundingClientRect(); const run = r.height - stage.offsetHeight; return run > 0 ? clamp01(-r.top / run) : 0; };
+    // In units of the ribbon's story, so it passes 1 while the finale plays.
+    const target = () => { const h = stage.offsetHeight; return h ? Math.min(stay, Math.max(0, -root.getBoundingClientRect().top / h)) / unit : 0; };
     let raf = 0; let last = performance.now(); let visible = true; let speed = 0; let told = -1;
     const tick = (now: number) => {
       const dt = Math.min(64, now - last); last = now; goal = target();
@@ -208,20 +182,20 @@ export default function HelixRibbonHero({ screens = 3.4, line1, line2, indent = 
         cur = goal + (x + c * d) * k; speed = (speed - w * c * d) * k;
         if (Math.abs(goal - cur) < 0.00003 && Math.abs(speed) < 0.0002) { cur = goal; speed = 0; }
       }
-      if (cur !== told) { told = cur; draw(); progress.current?.(cur); }
+      if (cur !== told) { told = cur; draw(); tell.current?.(cur * unit); }
       raf = visible ? requestAnimationFrame(tick) : 0;
     };
     // The loop sleeps while the scene is off screen.
     const io = new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; if (visible && !raf) { last = performance.now(); raf = requestAnimationFrame(tick); } });
     io.observe(root); const ro = new ResizeObserver(layout); ro.observe(stage);
-    layout(); cur = target(); draw(true); progress.current?.(cur); raf = requestAnimationFrame(tick);
+    layout(); cur = target(); draw(true); tell.current?.(cur * unit); raf = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); };
-  }, [ready, reduced, line1, line2, indent, topInset, ribbon.length, tiles.length]);
+  }, [ready, reduced, line1, line2, indent, topInset, ribbon.length, unit, stay]);
 
   const letters = (text: string, from: number) => Array.from(text).map((c, i) => <span key={i} className="hrh-ch" style={{ animationDelay: `${from + i * 0.04}s` }}>{c === ' ' ? <span style={{ display: 'inline-block', width: '0.2em' }} /> : c}</span>);
 
   return (
-    <section ref={rootRef} className="hrh-root" data-ready={ready} data-sky="" style={{ height: `calc(100svh * ${(reduced ? 0.9 : screens) + 1})` }}>
+    <section ref={rootRef} className="hrh-root" data-ready={ready} data-sky="" style={{ height: `calc(100svh * ${stay + 1})` }}>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <div ref={stageRef} className="hrh-stage">
         {backdrop}
@@ -230,16 +204,11 @@ export default function HelixRibbonHero({ screens = 3.4, line1, line2, indent = 
           <div ref={slotRef} className="hrh-slot">{slot}</div>
           <div ref={l2Ref} className="hrh-line" aria-hidden="true">{letters(line2, 0.3)}</div>
           <div ref={groupRef} className="hrh-group" aria-hidden="true" style={{ visibility: 'hidden' }}><div ref={screwRef} className="hrh-screw">
-            {ribbon.flatMap((card, i) => Array.from({ length: HELIX.slices * 2 }, (_, j) => <div key={`${i}-${j}`} className="hrh-slice" style={{ backgroundImage: ready ? `url("${card.src}")` : undefined }} />))}
+            {ribbon.flatMap((card, i) => Array.from({ length: HELIX.slices * 2 }, (_, j) => <div key={`${i}-${j}`} className="hrh-slice" style={{ backgroundImage: ready ? `url("${card}")` : undefined }} />))}
           </div></div>
         </div></div>
         <div ref={countRef} className="hrh-count"><div className="hrh-fade">{count}</div></div>
-        <div ref={gridRef} className="hrh-grid">
-          {tiles.map((card, i) => {
-            const inside = <><div className="hrh-card-img"><img src={card.src} alt="" width={1080} height={720} loading="lazy" draggable={false} /></div><div className="hrh-cap"><span>{card.title}</span><span aria-hidden>{i + 1}/{tiles.length}</span></div></>;
-            return card.href ? <a key={card.title} href={card.href} className="hrh-card">{inside}</a> : <div key={card.title} className="hrh-card">{inside}</div>;
-          })}
-        </div>
+        {finale}
         <div ref={footRef} className="hrh-foot"><div className="hrh-fade en-container">{foot}</div></div>
       </div>
     </section>

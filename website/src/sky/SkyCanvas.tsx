@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type { Sky, Weather } from './skies';
 
-/** Extra scenes on top of the nine states: files that rain, and rain that an umbrella keeps off. */
-export type Scene = Weather | 'files' | 'umbrella';
+/** Extra scenes on top of the nine states: files that rain into a drive or just fall, and rain that an umbrella keeps off. */
+export type Scene = Weather | 'files' | 'papers' | 'umbrella';
 
 /** Sent by a weather symbol when it is poked, so the sky answers: lightning, a shooting star, a gust, a clear patch. */
 export const poke = (el: Element | null) => el?.closest('[data-sky]')?.dispatchEvent(new CustomEvent('sky-poke'));
@@ -37,12 +37,12 @@ export function SkyCanvas({ scene, sky, onCatch, rest = [.8, .86] }: { scene: Sc
     const make = (anywhere: boolean): P => {
       const p: P = { x: rand(0, W), y: anywhere ? rand(0, H) : rand(-80, -10), vx: 0, vy: 0, s: rand(.6, 1.4), r: rand(-.5, .5), vr: rand(-.02, .02), k: Math.floor(rand(0, 6)) };
       if (scene === 'needs') { p.vy = rand(.4, 1.3); p.vx = rand(-.2, .2); }
-      else if (scene === 'files') { p.vy = rand(1.6, 3.2); p.s = rand(.8, 1.35); }
+      else if (scene === 'files' || scene === 'papers') { p.vy = rand(1.6, 3.2); p.s = rand(.8, 1.35); }
       else if (scene === 'waiting') { p.vx = rand(1.5, 4); p.y = rand(0, H); p.x = anywhere ? rand(0, W) : -60; }
       else if (scene === 'busy' || scene === 'umbrella' || scene === 'nofolder') p.vy = rand(9, 15);
       return p;
     };
-    const count = () => Math.round({ busy: area() * 1.1, umbrella: area() * 1.6, nofolder: area() * .5, files: Math.min(26, 8 + area() * .16), needs: area() * .8, off: area() * .9, waiting: Math.min(22, 6 + area() * .12) }[scene as string] ?? 0);
+    const count = () => Math.round({ busy: area() * 1.1, umbrella: area() * 1.6, nofolder: area() * .5, files: Math.min(26, 8 + area() * .16), papers: Math.min(22, 7 + area() * .12), needs: area() * .8, off: area() * .9, waiting: Math.min(22, 6 + area() * .12) }[scene as string] ?? 0);
 
     const layFog = (alpha: number) => {
       for (let i = 0; i < 7; i++) {
@@ -122,6 +122,9 @@ export function SkyCanvas({ scene, sky, onCatch, rest = [.8, .86] }: { scene: Sc
           for (const [c, w] of [[sky.line, 15], [sky.sun, 9]] as const) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); bolt.pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); }
           g.globalAlpha = 1; if (a <= 0) bolt = null;
         }
+      } else if (scene === 'papers') {
+        // The pointer blows them aside.
+        for (const p of ps) { p.y += p.vy * f; p.r += p.vr * f; p.x += Math.sin(t + p.k) * .5 * f; const dx = p.x - mx; const dy = p.y - my; const far = Math.hypot(dx, dy); if (mouse.on && far < 150) { p.x += (dx / (far + 1)) * 5 * f; p.r += .04 * f; } if (p.y > H + 60) Object.assign(p, make(false)); paper(p, 38, 48); }
       } else if (scene === 'files') {
         const bx = mouse.on ? Math.max(70, Math.min(W - 70, mx)) : W * .5 + Math.sin(t * .7) * W * .22; const by = H - 58;
         for (const p of ps) {
