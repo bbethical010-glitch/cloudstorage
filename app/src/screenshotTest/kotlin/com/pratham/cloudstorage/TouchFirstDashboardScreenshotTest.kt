@@ -21,18 +21,11 @@ fun touchFirstDashboardIdleScreenshot() {
             tunnelStatus = "Offline",
             shareCode = "842910",
             folderUri = null,
-            cpu = "2%",
-            memory = "142 MB",
-            speed = "0 KB/s",
-            recentEvents = emptyList(),
             onToggleNode = {},
             onSelectFolder = {},
             onCopyCode = {},
             onShareInvite = { _, _ -> },
-            onNavigateToFiles = {},
-            onNavigateToTransfers = {},
-            onNavigateToShared = {},
-            onNavigateToVault = {}
+            onOpenFiles = {}
         )
     }
 }

@@ -1,5 +1,19 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.ui.text.style.TextAlign
+import com.pratham.cloudstorage.AuditEvent
+import com.pratham.cloudstorage.ui_v2.components.graphite.GIconTile
+import com.pratham.cloudstorage.ui_v2.components.graphite.GListRow
+import com.pratham.cloudstorage.ui_v2.components.graphite.GSectionHeader
+import com.pratham.cloudstorage.ui_v2.components.graphite.listCardSegment
+import com.pratham.cloudstorage.ui_v2.copy.deviceRows
+import com.pratham.cloudstorage.ui_v2.copy.historyRows
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.platform.LocalContext
+import java.util.Date
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.ui_v2.components.ReportProblemLink
 import androidx.compose.foundation.background
@@ -81,18 +95,35 @@ internal fun TransferStatus.plainLabel(isDownload: Boolean): String = when (this
 private val TransferItem.savingHere get() = isDownload && source == TransferSource.OTHER_DEVICE
 internal val TransferItem.plainLabel: String get() = if (savingHere && status == TransferStatus.INTERRUPTED) "Interrupted. Save it again." else status.plainLabel(isDownload)
 
+/** "About 3 minutes left", once the speed says something. */
+internal fun timeLeft(bytesLeft: Long, speed: Long): String? {
+    if (speed <= 0 || bytesLeft <= 0) return null
+    val minutes = (bytesLeft / speed + 59) / 60
+    return when {
+        bytesLeft / speed < 45 -> "Less than a minute left"
+        minutes <= 1 -> "About a minute left"
+        minutes < 90 -> "About $minutes minutes left"
+        else -> "About ${(minutes + 30) / 60} hours left"
+    }
+}
+
 /**
- * Activity (G3f): files moving now, then what finished. Same parameters and callbacks as before; stopping a
- * transfer still asks first.
+ * Activity: what is moving now, what didn't get through, and then who did what with the files, day by day. Stopping a
+ * transfer asks first.
  */
 @Composable
 fun TransfersScreenV2(
     snapshot: TransferSnapshot,
     onCancelTransfer: (String) -> Unit,
     onClearHistory: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** What happened on this phone's drive, newest first. */
+    events: List<AuditEvent> = emptyList(),
+    /** What the owner is called in [events]. */
+    owner: String? = null,
 ) {
     val c = GraphiteTheme.colors
+    val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var cancelTargetId by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
@@ -103,6 +134,13 @@ fun TransfersScreenV2(
             now = System.currentTimeMillis()
         }
     }
+    // What arrived is in the history; here is only what did not.
+    val unfinished = remember(snapshot) { snapshot.history.filter { it.status != TransferStatus.COMPLETED } }
+    val today = friendlyDay(now, now)
+    val days = remember(snapshot.history, events, owner, today) {
+        (historyRows(events, owner) + deviceRows(snapshot.history)).sortedByDescending { it.at }.groupBy { friendlyDay(it.at) }.toList()
+    }
+    val clock = remember { android.text.format.DateFormat.getTimeFormat(context) }
 
     Column(
         modifier = modifier
@@ -112,65 +150,45 @@ fun TransfersScreenV2(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Activity", style = EnablitTypographyV2.headlineLarge, color = c.text, modifier = Modifier.semantics { heading() })
-                Text(
-                    when (snapshot.active.size) {
-                        0 -> "Nothing moving right now"
-                        1 -> "1 file moving"
-                        else -> "${snapshot.active.size} files moving"
-                    },
-                    style = EnablitTypographyV2.bodySmall,
-                    color = c.text2
-                )
-            }
-        }
+        Text("Activity", style = EnablitTypographyV2.headlineLarge, color = c.text, modifier = Modifier.semantics { heading() })
 
         // An if/else, not an early `return@Column`: this Compose compiler mis-tracks an early return from an inline
         // layout lambda, and the empty list crashed the whole app (and the node with it) on opening this tab.
-        if (snapshot.items.isEmpty()) {
+        if (snapshot.active.isEmpty() && unfinished.isEmpty() && days.isEmpty()) {
             GEmptyState(
                 icon = Lucide.ArrowDownUp,
                 title = "Nothing yet",
-                message = "Files moving to or from your drive show up here while they move."
+                message = "Files show up here while they move. After that you see who added, opened or changed what."
             )
-        } else LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        } else LazyColumn(Modifier.fillMaxSize()) {
             if (snapshot.active.isNotEmpty()) {
-                item { Text("Moving now", style = EnablitTypographyV2.titleMedium, color = c.text, modifier = Modifier.semantics { heading() }) }
-                items(snapshot.active, key = { it.id }) { item ->
-                    ActiveRow(item, now, reduceMotion, onStop = { cancelTargetId = item.id })
+                item(key = "moving") { GSectionHeader("Moving now", Modifier.padding(bottom = 6.dp)) }
+                items(snapshot.active, key = { "active:" + it.id }) { item ->
+                    ActiveRow(item, now, reduceMotion, Modifier.padding(bottom = 12.dp, end = 4.dp), onStop = { cancelTargetId = item.id })
                 }
             }
-            if (snapshot.history.isNotEmpty()) {
-                // Completed, failed, stopped and unconfirmed items alike (S12: no blanket "completed").
-                item {
-                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Finished", style = EnablitTypographyV2.titleMedium, color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
-                        GTextLink("Clear list", { confirmClear = true })
+            if (unfinished.isNotEmpty()) {
+                item(key = "unfinished") { GSectionHeader("Didn't finish", Modifier.padding(bottom = 6.dp), trailing = { GTextLink("Clear list", { confirmClear = true }) }) }
+                val newest = unfinished.firstOrNull { it.status.isProblem }
+                itemsIndexed(unfinished, key = { _, item -> "unfinished:" + item.id }) { i, item ->
+                    GListRow(item.filename, item.plainLabel, Modifier.listCardSegment(c, i == 0, i == unfinished.lastIndex && newest == null),
+                        leading = { GIconTile(if (item.status.isProblem) Lucide.TriangleAlert else Lucide.CirclePause, if (item.status.isProblem) c.tintRed else c.tintMustard) })
+                }
+                if (newest != null) item(key = "report") {
+                    // The newest one; the log has them all.
+                    Box(Modifier.fillMaxWidth().listCardSegment(c, first = false, last = true), contentAlignment = Alignment.Center) {
+                        ReportProblemLink(AppProblem("Files didn't finish",
+                            "TRANSFER ${newest.status} ${if (newest.isDownload) "DOWNLOAD" else "UPLOAD"} ${newest.source} http=${newest.responseStatus ?: "none"}"))
                     }
                 }
-                snapshot.history.firstOrNull { it.status.isProblem }?.let { latest ->
-                    item {
-                        Column {
-                            Text("Something didn't finish. If it keeps happening, tell us about it.", style = EnablitTypographyV2.bodySmall, color = c.text2)
-                            // The newest one; the log has them all.
-                            ReportProblemLink(AppProblem("Files didn't finish",
-                                "TRANSFER ${latest.status} ${if (latest.isDownload) "DOWNLOAD" else "UPLOAD"} ${latest.source} http=${latest.responseStatus ?: "none"}"))
-                        }
-                    }
+                item(key = "unfinished-end") { Spacer(Modifier.height(12.dp)) }
+            }
+            days.forEach { (day, rows) ->
+                item(key = "day:$day") { GSectionHeader(day, Modifier.padding(bottom = 6.dp)) }
+                itemsIndexed(rows, key = { _, row -> row.key }) { i, row ->
+                    GListRow(row.title, listOfNotNull(row.place, clock.format(Date(row.at))).joinToString(" · "), Modifier.listCardSegment(c, i == 0, i == rows.lastIndex), icon = row.icon)
                 }
-                item {
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(GraphiteRadius.Card)).background(c.surface)
-                            .border(GraphiteStroke.Emphasis, c.outline, RoundedCornerShape(GraphiteRadius.Card))
-                    ) {
-                        snapshot.history.forEachIndexed { i, item ->
-                            if (i > 0) GDivider()
-                            FinishedRow(item)
-                        }
-                    }
-                }
+                item(key = "end:$day") { Spacer(Modifier.height(12.dp)) }
             }
         }
     }
@@ -193,7 +211,7 @@ fun TransfersScreenV2(
     }
     if (confirmClear) {
         GDialog(
-            title = "Clear the finished list?",
+            title = "Clear this list?",
             message = "This only clears the list. Your files stay where they are.",
             confirmLabel = "Clear list",
             onConfirm = {
@@ -206,59 +224,38 @@ fun TransfersScreenV2(
 }
 
 @Composable
-private fun ActiveRow(item: TransferItem, now: Long, reduceMotion: Boolean, onStop: () -> Unit) {
+private fun ActiveRow(item: TransferItem, now: Long, reduceMotion: Boolean, modifier: Modifier, onStop: () -> Unit) {
     val c = GraphiteTheme.colors
     val status = item.status.toGStatus(item.isDownload)
     val progress = if (item.totalBytes > 0L) (item.bytesTransferred.toFloat() / item.totalBytes).coerceIn(0f, 1f) else null
     val speed = item.recentSpeed(now)
-    GCard(lift = GLift.Card) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    GCard(modifier, contentPadding = 12.dp, lift = GLift.Card) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GIconTile(if (item.isDownload) Lucide.Download else Lucide.Upload, if (item.isDownload) c.tintBlue else c.tintRed)
             Column(Modifier.weight(1f)) {
                 Text(item.filename, style = EnablitTypographyV2.titleMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${transferBytes(item.bytesTransferred)} of ${if (item.totalBytes > 0) transferBytes(item.totalBytes) else "unknown size"}" +
-                        if (speed > 0) " · ${transferBytes(speed)}/s" else "",
-                    style = GraphiteType.technical,
+                    "${item.plainLabel} · ${transferBytes(item.bytesTransferred)} of ${if (item.totalBytes > 0) transferBytes(item.totalBytes) else "unknown size"}",
+                    style = EnablitTypographyV2.bodySmall,
                     color = c.text2
                 )
             }
-            GIconButton(Lucide.X, "Stop ${if (item.savingHere) "saving" else "sending"} ${item.filename}", onStop, outlined = true)
+            GIconButton(Lucide.X, "Stop ${if (item.savingHere) "saving" else "sending"} ${item.filename}", onStop)
         }
-        GProgressBar(progress, status.progressTone(), Modifier.padding(top = 10.dp, bottom = 8.dp), reduceMotion = reduceMotion, height = 18.dp)
+        GProgressBar(progress, status.progressTone(), Modifier.padding(top = 10.dp, bottom = 8.dp), reduceMotion = reduceMotion)
         Row(verticalAlignment = Alignment.CenterVertically) {
             val caption = transferProgressCaption(item.bytesTransferred, item.totalBytes)
-            // "42% done" is drawn as a big "42%"; TalkBack still hears the whole phrase.
+            // "42% done" is drawn as "42%"; TalkBack still hears the whole phrase.
             Text(
                 caption.removeSuffix(" done"),
-                style = if (item.totalBytes > 0) GraphiteType.figure else EnablitTypographyV2.labelMedium,
+                style = EnablitTypographyV2.titleSmall,
                 color = c.text,
-                modifier = Modifier.weight(1f).semantics { contentDescription = caption }
+                modifier = Modifier.padding(end = 12.dp).semantics { contentDescription = caption }
             )
-            GStatusBadge(status, label = item.plainLabel, solid = status == GStatus.Uploading)
+            if (speed > 0) Text(listOfNotNull("${transferBytes(speed)}/s", timeLeft(item.totalBytes - item.bytesTransferred, speed)).joinToString(" · "), style = EnablitTypographyV2.bodySmall, color = c.text2, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
         }
     }
 }
 
 /** Ended by itself without arriving. Stopping one by hand is not a problem, and a paused one goes on later. */
 private val TransferStatus.isProblem get() = this == TransferStatus.FAILED || this == TransferStatus.INTERRUPTED || this == TransferStatus.NEEDS_REVIEW
-
-@Composable
-private fun FinishedRow(item: TransferItem) {
-    val c = GraphiteTheme.colors
-    val label = item.plainLabel
-    // Short words sit at the end of the row. A sentence, or large text, goes under the file details at full width.
-    val badgeAtEnd = label.length <= 14 && LocalDensity.current.fontScale <= 1.15f
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(if (item.isDownload) Lucide.ArrowDown else Lucide.ArrowUp, contentDescription = if (item.isDownload) "Download" else "Upload", tint = c.text)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(item.filename, style = EnablitTypographyV2.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(transferBytes(item.totalBytes), style = GraphiteType.technical, color = c.text2)
-            if (!badgeAtEnd) GStatusBadge(item.status.toGStatus(item.isDownload), label = label)
-        }
-        if (badgeAtEnd) GStatusBadge(item.status.toGStatus(item.isDownload), label = label)
-    }
-}

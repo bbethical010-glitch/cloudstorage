@@ -206,8 +206,11 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
             val disposition = if (isDownload) "attachment" else "inline"
             targetFile.version()?.let { call.response.header(FILE_VERSION_HEADER, it) }
 
+            val reader = call.storagePrincipal().session.displayName
             if (rangeHeader != null) {
-                serveRangeRequest(call, targetFile, mimeType, fileSize, rangeHeader, disposition, contentPath, call.allowedStorage())
+                serveRangeRequest(call, targetFile, mimeType, fileSize, rangeHeader, disposition, contentPath, call.allowedStorage()) {
+                    AuditLogger.played(contentPath, reader, fileSize)
+                }
             } else {
                 // respondBytesWriter sends the type and the length; setting them here too sent them twice, and a
                 // browser reading "14, 14" as the length refused the file.
@@ -234,6 +237,7 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
                         }
                     }
                 }
+                AuditLogger.done(AuditAction.FILE_DOWNLOAD, contentPath, reader, fileSize)
             }
         } catch (e: Exception) {
             if (e is StorageNotAnsweringException) throw e
@@ -278,7 +282,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
         if (newDir != null) {
             activity.emit("create_folder", name, actor, authorizationPaths = listOf(CanonicalStoragePath.parse(path).child(name).relative))
             call.respond(HttpStatusCode.OK, mapOf("success" to true, "path" to CanonicalStoragePath.parse(path).child(name).relative))
-            AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.FOLDER_CREATE, path = name, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
+            AuditLogger.done(AuditAction.FOLDER_CREATE, CanonicalStoragePath.parse(path).child(name).relative, actor)
         } else call.respond(HttpStatusCode.InternalServerError, "Failed")
     }
 
@@ -300,7 +304,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
         if (newDir != null) {
             activity.emit("create_folder", name, actor, authorizationPaths = listOf(CanonicalStoragePath.parse(path).child(name).relative))
             call.respond(HttpStatusCode.OK, mapOf("success" to true, "path" to CanonicalStoragePath.parse(path).child(name).relative))
-            AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.FOLDER_CREATE, path = name, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
+            AuditLogger.done(AuditAction.FOLDER_CREATE, CanonicalStoragePath.parse(path).child(name).relative, actor)
         } else call.respond(HttpStatusCode.InternalServerError, "Failed")
     }
 
@@ -337,7 +341,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
             if (targetFile.renameTo(newName)) {
                 activity.emit("rename", oldName, actor, "Renamed to $newName", listOf(CanonicalStoragePath.parse(path).child(oldName).relative, CanonicalStoragePath.parse(path).child(newName).relative))
                 call.respond(HttpStatusCode.OK)
-                AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.FILE_RENAME, path = newName, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
+                AuditLogger.done(AuditAction.FILE_RENAME, destination.relative, actor)
             } else call.respond(HttpStatusCode.InternalServerError)
         }
     }
@@ -443,7 +447,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
             }
             deletePath(call, fullPath) {
                 activity.emit("delete", fullPath.substringAfterLast("/"), actor, authorizationPaths = listOf(fullPath))
-                AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.FILE_DELETE, path = fullPath, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
+                AuditLogger.done(AuditAction.FILE_DELETE, fullPath, actor)
             }
         } catch (e: Exception) {
             if (e is StorageNotAnsweringException) throw e
@@ -479,6 +483,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
             }
             deletePath(call, path) {
                 activity.emit("delete", path.substringAfterLast("/"), actor, authorizationPaths = listOf(path))
+                AuditLogger.done(AuditAction.FILE_DELETE, path, actor)
             }
         } catch (e: Exception) {
             if (e is StorageNotAnsweringException) throw e
@@ -535,6 +540,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
                 return@post call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "BIN_UNAVAILABLE"))
             }
             activity.emit("delete", name, folderDeleteActor, "Folder moved to the Bin", listOf(folderPath.relative))
+            AuditLogger.done(AuditAction.FOLDER_DELETE, folderPath.relative, folderDeleteActor)
             call.respond(
                 HttpStatusCode.OK,
                 mapOf("deleted" to 1, "folder" to name, "inBin" to true)
@@ -556,7 +562,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
      */
     suspend fun moveItems(
         items: List<JsonBody>, destination: CanonicalStoragePath,
-        requireCompleteTree: (HostNode, String) -> Unit, mayReach: (String) -> Boolean, live: (String) -> Boolean,
+        requireCompleteTree: (HostNode, String) -> Unit, mayReach: (String) -> Boolean, live: (String) -> Boolean, onMoved: (String) -> Unit,
     ): MoveOutcome {
         val root = storage.root() ?: throw BinItemNotFoundException()
         val folder = resolveFilePath(root, destination.relative)?.takeIf { it.isDirectory } ?: throw BinItemNotFoundException()
@@ -590,7 +596,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
                             NodeLog.w("NodeFiles", "Move refused (${e::class.simpleName})")
                             false
                         }
-                        if (done) moved++ else stays("MOVE_FAILED")
+                        if (done) { moved++; onMoved(target) } else stays("MOVE_FAILED")
                     }
                 }
             }
@@ -614,7 +620,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
                 val live = call.allowedStorage()
                 try {
                     val (job, outcome) = binWork.run("move", label, destination.relative, call.storagePrincipal(), result = { it: MoveOutcome -> it.json() }) {
-                        moveItems(items, destination, requireCompleteTree, mayReach, live).also { done ->
+                        moveItems(items, destination, requireCompleteTree, mayReach, live) { AuditLogger.done(AuditAction.FILE_MOVE, it, bulkActor) }.also { done ->
                             if (done.moved > 0) activity.emit("bulk_move", "${done.moved} items", bulkActor)
                         }
                     }
@@ -657,6 +663,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
                             bin.moveToBin(CanonicalStoragePath.parse(path).child(name).relative, bulkPrincipal.profileId, bulkPrincipal.session.displayName)
                         }
                     }
+                    AuditLogger.done(AuditAction.FILE_DELETE, CanonicalStoragePath.parse(path).child(name).relative, bulkActor)
                 } catch (_: BinUnavailableException) { binFailures++ } catch (_: BinItemNotFoundException) { binFailures++ }
             }
             activity.emit("bulk_$action", "${items.size} items", bulkActor)
@@ -707,7 +714,9 @@ private suspend fun serveRangeRequest(
     rangeHeader: String,
     disposition: String,
     path: String,
-    allowed: (String) -> Boolean
+    allowed: (String) -> Boolean,
+    /** Called when the file is asked for from its beginning, before anything is sent: a player seldom takes all of it. */
+    onBeginning: () -> Unit
 ) {
     val range = rangeHeader.removePrefix("bytes=").split("-", limit = 2)
     val start = range.getOrNull(0)?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
@@ -719,6 +728,7 @@ private suspend fun serveRangeRequest(
         return
     }
 
+    if (start == 0L) onBeginning()
     val contentLength = end - start + 1
 
     call.response.header(HttpHeaders.ContentDisposition, ContentDispositionHeader.value(file.name ?: "file", disposition))

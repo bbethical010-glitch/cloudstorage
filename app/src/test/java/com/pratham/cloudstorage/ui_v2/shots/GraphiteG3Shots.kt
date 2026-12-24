@@ -25,9 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
-import com.pratham.cloudstorage.AuditAction
-import com.pratham.cloudstorage.AuditEvent
-import com.pratham.cloudstorage.AuditStatus
 import com.pratham.cloudstorage.ui_v2.components.graphite.GNavBar
 import com.pratham.cloudstorage.ui_v2.components.graphite.GNavItem
 import com.pratham.cloudstorage.ui_v2.components.weather.WeatherState
@@ -66,12 +63,6 @@ class GraphiteG3Shots {
 
     @Test fun folderMissing() = shot("folder_missing") { StorageDisconnectedScreenV2(onSelectFolder = {}, onRetry = {}, lastKnownLocation = "Docs/Share") }
 
-    private val events = listOf(
-        AuditEvent(actor = "owner", action = AuditAction.LOGIN_SUCCESS, path = "", sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS),
-        AuditEvent(actor = "owner", action = AuditAction.FILE_UPLOAD, path = "Photos/beach.jpg", sizeBytes = 2_400_000, durationMs = 900, status = AuditStatus.SUCCESS),
-        AuditEvent(actor = "owner", action = AuditAction.SHARE_CREATED, path = "Photos", sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS),
-    )
-
     @Composable private fun HomeWithNav(running: Boolean, weather: WeatherState, fontScale: Float = 1f) {
         val d = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale)) {
@@ -80,10 +71,9 @@ class GraphiteG3Shots {
                     isNodeRunning = running, isNodeStarting = false, tunnelStatus = when { !running -> "Stopped"; weather == WeatherState.Waiting -> "Connecting"; else -> "Connected" },
                     shareCode = "7KQ29F4M", consoleUrl = if (running) "https://enablit.onrender.com/#/c/7KQ29F4M" else null,
                     folderUri = android.net.Uri.parse("content://x/tree/primary%3ADocs%2FEnablit"),
-                    cpu = "12%", memory = "184 MB", speed = "2.4 MB/s", recentEvents = if (running) events else emptyList(),
                     onToggleNode = {}, onSelectFolder = {}, onCopyCode = {}, onShareInvite = { _, _ -> },
-                    onNavigateToFiles = {}, onNavigateToTransfers = {}, onNavigateToShared = {}, onNavigateToVault = {},
-                    modifier = Modifier.height(if (fontScale > 1f) 1500.dp else 1180.dp), weather = weather,
+                    onOpenFiles = {}, library = PhoneSamples.library,
+                    modifier = Modifier.height(if (fontScale > 1f) 1500.dp else 818.dp), weather = weather,
                 )
                 GNavBar(AppTabV2.entries.filter { it.inNavBar }.map { GNavItem(it, it.label, it.icon, if (it == AppTabV2.Transfers) 2 else 0) }, AppTabV2.Host, {})
             }

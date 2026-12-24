@@ -142,23 +142,14 @@ class MainActivity : ComponentActivity() {
         val uri = tempCameraUri
         tempCameraUri = null
         if (uri != null) {
-            try {
-                if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
-                val rootUri = selectedUriState.value
-                if (rootUri != null) {
-                    val root = DocumentFile.fromTreeUri(this, rootUri)
-                    val newFile = checkNotNull(root?.createFile("image/jpeg", "Scan_${System.currentTimeMillis()}.jpg")) { "no new document" }
-                    contentResolver.openInputStream(uri)?.use { input ->
-                        contentResolver.openOutputStream(newFile.uri)?.use { output ->
-                            input.copyTo(output)
-                        }
-                    }
-                    Toast.makeText(this, "Saved to your folder", Toast.LENGTH_SHORT).show()
-                }
-            } catch (error: Exception) {
-                reportOperationFailure(AndroidOperationV2.UPLOAD, "The captured document could not be saved.", error = error)
-            } finally {
-                contentResolver.delete(uri, null, null)
+            fun discard() {
+                try { contentResolver.delete(uri, null, null) } catch (error: Exception) { DebugEventLogger.failure("SCAN_TEMPORARY", error) }
+            }
+            if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult discard()
+            val resolver = applicationContext.contentResolver
+            filesViewModel.addScan(finished = ::discard) { place ->
+                val input = resolver.openInputStream(uri) ?: throw java.io.IOException("No picture")
+                input.use { from -> (resolver.openOutputStream(place) ?: throw java.io.IOException("Not writable")).use { from.copyTo(it) } }
             }
         }
     }
@@ -187,6 +178,7 @@ class MainActivity : ComponentActivity() {
         CrashRecorder.install(this)
         installAndroidNodeLog()
         TransferManager.attachJournal(FileTransferJournal(filesDir))
+        AuditLogger.attachJournal(FileAuditJournal(filesDir))
         UploadNotificationManager(this)
         DebugEventLogger.log("APP_ACTIVITY_CREATE version=${BuildConfig.VERSION_NAME} code=${BuildConfig.VERSION_CODE} restored=${savedInstanceState != null}")
         preferences = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -300,6 +292,9 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                 ) {
+                    val library by filesViewModel.library.state.collectAsState()
+                    val history by AuditLogger.history.collectAsState()
+                    val phoneActions = remember { filesViewModel.actions(::showInAnotherApp) }
                     MainAppContainerV2(
                         profileManager = remember(authPrefs) { ProfileManager(authPrefs) },
                         uiState = uiState,
@@ -384,7 +379,10 @@ class MainActivity : ComponentActivity() {
                             UpdateOfferV2(update.opening, update.failed, onUpdate = { appUpdater.update(updateLauncher) }, onLater = { appUpdater.later() })
                         },
                         devices = devices,
-                        deviceActions = otherDevices
+                        deviceActions = otherDevices,
+                        library = library,
+                        phoneActions = phoneActions,
+                        history = history
                     )
                     // The reset confirmation was lost in an earlier rebuild, so "Reset your password" did nothing.
                     // Same behaviour and warning as the original dialog; the reset itself is unchanged.
@@ -462,6 +460,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 launch { filesViewModel.controller.followChanges(ServerService.filesChangedFlow) }
+                launch { filesViewModel.library.followChanges(ServerService.filesChangedFlow) }
                 launch { otherDevices.model.watch() }
             }
         }
@@ -518,6 +517,7 @@ class MainActivity : ComponentActivity() {
         storageGrantValidState.value = selected?.let(::isUriPermissionValid) == true
         // Quietly: what was on screen stays there. NativeFilesViewModel starts over by itself when the folder changes.
         filesViewModel.controller.refreshQuietly()
+        filesViewModel.library.look()
         otherDevices.model.resumed()
     }
 
@@ -787,19 +787,19 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Opens a storage file in another app through its provider URI (S11; read grant only). */
-    private fun openNativeFile(entry: NativeFileEntry) {
-        filesViewModel.controller.open(entry) { uri, type ->
-            try {
-                val target = Uri.parse(uri)
-                startActivity(Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(target, type)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    clipData = android.content.ClipData.newRawUri("Selected file", target)
-                })
-            } catch (error: Exception) {
-                DebugEventLogger.failure("OPEN_ELSEWHERE", error)
-                filesViewModel.controller.tell(false, "Can't open this file", "No app on this phone opens this type of file.", "OPEN_ELSEWHERE ${error.javaClass.simpleName}")
-            }
+    private fun openNativeFile(entry: NativeFileEntry) = filesViewModel.controller.open(entry, ::showInAnotherApp)
+
+    private fun showInAnotherApp(uri: String, type: String) {
+        try {
+            val target = Uri.parse(uri)
+            startActivity(Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(target, type)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                clipData = android.content.ClipData.newRawUri("Selected file", target)
+            })
+        } catch (error: Exception) {
+            DebugEventLogger.failure("OPEN_ELSEWHERE", error)
+            filesViewModel.controller.tell(false, "Can't open this file", "No app on this phone opens this type of file.", "OPEN_ELSEWHERE ${error.javaClass.simpleName}")
         }
     }
 

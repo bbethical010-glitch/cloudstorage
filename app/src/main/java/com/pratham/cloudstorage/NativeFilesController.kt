@@ -350,18 +350,35 @@ class NativeFilesController(
     }
     fun move(document: NativeDocument, destination: CanonicalStoragePath) {
         val entry = state.value.folder?.entries.orEmpty().firstOrNull { it.document.id == document.id } ?: run { notReady("MOVE", MOVE_FAILED); return }
-        val into = destination.segments.lastOrNull()?.let { "“$it”" } ?: "the first folder"
-        action(Change("MOVE", "Moving…", "Moved", "“${entry.document.name}” is now in $into.", MOVE_FAILED, listOf(entry)) { repo, about -> repo.move(about.single(), destination); null })
+        action(Change("MOVE", "Moving…", "Moved", "“${entry.document.name}” is now in ${into(destination)}.", MOVE_FAILED, listOf(entry)) { repo, about -> repo.move(about.single(), destination); null })
     }
+    private fun into(destination: CanonicalStoragePath) = destination.segments.lastOrNull()?.let { "“$it”" } ?: "the first folder"
+
+    // The same for something shown outside its folder: in Recent, a search or the favorites. It is looked up again first.
+    fun renameAnywhere(entry: NativeFileEntry, name: String) {
+        if (VaultPathPolicy.isInVault(entry.path)) return tell(false, RENAME_FAILED, VaultPathPolicy.NATIVE_WRITE_MESSAGE, "FILES_RENAME VAULT")
+        action(Change("RENAME", "Renaming…", "Renamed", "“${entry.document.name}” is now “$name”.", RENAME_FAILED, listOf(entry)) { repo, about -> repo.rename(repo.fresh(about.single()), name) })
+    }
+    fun deleteAnywhere(entry: NativeFileEntry) {
+        if (leaving(entry)) return
+        action(Change("DELETE", DELETING, "Moved to the Bin", "“${entry.document.name}”, kept there for 30 days.", "Couldn't delete it", listOf(entry)) { repo, about -> repo.delete(listOf(repo.fresh(about.single()))); null })
+    }
+    fun moveAnywhere(entry: NativeFileEntry, destination: CanonicalStoragePath) {
+        action(Change("MOVE", "Moving…", "Moved", "“${entry.document.name}” is now in ${into(destination)}.", MOVE_FAILED, listOf(entry)) { repo, about -> repo.move(repo.fresh(about.single()), destination); null })
+    }
+    fun openAnywhere(entry: NativeFileEntry, launch: (String, String) -> Unit) = openIn(entry, { it.fresh(entry) }, launch)
     /** Only for this phone's folder: another device's file has to be fetched first ([OtherDeviceFiles]). */
     fun open(entry: NativeFileEntry, launch: (String, String) -> Unit) {
-        if (VaultPathPolicy.isEncryptedItem(entry.path, entry.document.name)) { reportFailure(VaultPathPolicy.NATIVE_OPEN_MESSAGE); return }
-        val repo = currentRepository as? NativeFileRepository ?: return
         if (state.value.loading || entry !in state.value.folder?.entries.orEmpty()) return
+        openIn(entry, { entry }, launch)
+    }
+    private fun openIn(entry: NativeFileEntry, now: (NativeFileRepository) -> NativeFileEntry, launch: (String, String) -> Unit) {
+        if (VaultPathPolicy.isEncryptedItem(entry.path, entry.document.name)) { reportFailure(VaultPathPolicy.NATIVE_OPEN_MESSAGE); return }
+        val repo = currentRepository as? NativeFileRepository ?: return notReady("OPEN", "Can't open this file")
         val request = revision
         scope.launch {
             try {
-                val uri = withContext(io) { repo.open(entry) }
+                val uri = withContext(io) { repo.open(now(repo)) }
                 if (request == revision) { repo.checkCurrent(); launch(uri, entry.document.mimeType) }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (failure: Exception) { if (request == revision) error("OPEN", failure).let { tell(false, "Can't open this file", it.message, it.code) } }

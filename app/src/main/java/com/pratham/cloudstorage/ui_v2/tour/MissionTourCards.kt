@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.tour
 
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,13 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.AuditAction
 import com.pratham.cloudstorage.AuditEvent
+import com.pratham.cloudstorage.ui_v2.components.graphite.GDivider
+import com.pratham.cloudstorage.ui_v2.components.graphite.GListCard
+import com.pratham.cloudstorage.ui_v2.components.graphite.GListRow
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonSize
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
@@ -155,34 +163,32 @@ private fun Checklist(state: TourState, actions: TourHomeActions, onHide: () -> 
     val c = GraphiteTheme.colors
     var menu by remember { mutableStateOf(false) }
     var coachFor by rememberSaveable { mutableStateOf<Mission?>(null) }
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Getting started", style = EnablitTypographyV2.titleMedium, color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
+            Text("Get started", style = EnablitTypographyV2.headlineSmall, color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
             Text("${state.doneCount} of ${MissionTour.total}", style = EnablitTypographyV2.labelLarge, color = c.text)
             Box {
                 GIconButton(Lucide.EllipsisVertical, "Tour options", { menu = true })
                 GMenu(menu, { menu = false }, listOf(GMenuItem("Hide for now", Lucide.EyeOff, onClick = onHide)))
             }
         }
-        Mission.entries.forEach { mission ->
-            val done = mission in state.done
-            val isNext = mission == state.next
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { stateDescription = if (done) "Done" else if (isNext) "Next" else "Not yet" },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                GCheckSquare(done, fill = c.success, mark = c.surface)
-                Text(
-                    mission.title,
-                    style = EnablitTypographyV2.bodyLarge,
-                    color = c.text,
-                    modifier = Modifier.weight(1f)
+        GListCard {
+            Mission.entries.forEachIndexed { index, mission ->
+                val done = mission in state.done
+                val isNext = mission == state.next
+                if (index > 0) GDivider()
+                GListRow(
+                    mission.title, mission.line.takeIf { !done },
+                    Modifier.semantics { stateDescription = if (done) "Done" else if (isNext) "Next" else "Not yet" },
+                    leading = {
+                        if (done) GCheckSquare(true, fill = c.success, mark = c.surface)
+                        else Box(Modifier.size(24.dp * LocalDensity.current.fontScale).border(GraphiteStroke.Emphasis, c.outline, RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
+                            Text("${index + 1}", style = EnablitTypographyV2.labelMedium, color = c.text)
+                        }
+                    },
+                    onClick = if (!isNext) null else if (mission == Mission.TurnOn) actions.onTurnOn else ({ coachFor = mission }),
+                    onClickLabel = if (mission == Mission.TurnOn) "turn it on" else "show me"
                 )
-                if (isNext) {
-                    if (mission == Mission.TurnOn) GButton("Turn it on", actions.onTurnOn, size = GButtonSize.Small)
-                    else GButton("Show me", { coachFor = mission }, size = GButtonSize.Small)
-                }
             }
         }
     }
@@ -241,7 +247,7 @@ private fun AllDoneCard(actions: TourHomeActions, onClose: () -> Unit) {
         TryRow(Lucide.Users, "Invite someone", "Let family look at or add files", actions.onInvite)
         TryRow(Lucide.Laptop, "Add another device", "Open the files on your laptop or another phone", actions.onConnectPhone)
         TryRow(Lucide.Moon, "Keep it on overnight", "Plug in and leave it running", null)
-        Text("Replay the tour any time: More, then Show me around.", style = EnablitTypographyV2.bodySmall, color = c.text2, modifier = Modifier.padding(top = 8.dp))
+        Text("Replay the tour any time: More, then Get help.", style = EnablitTypographyV2.bodySmall, color = c.text2, modifier = Modifier.padding(top = 8.dp))
         GButton("Done", onClose, style = GButtonStyle.Secondary, fullWidth = true, modifier = Modifier.padding(top = 8.dp))
     }
 }

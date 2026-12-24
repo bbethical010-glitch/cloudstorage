@@ -1,5 +1,21 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.PhoneFilesActions
+import com.pratham.cloudstorage.PhoneLibraryState
+import com.pratham.cloudstorage.ui_v2.components.graphite.GBottomSheet
+import com.pratham.cloudstorage.ui_v2.components.graphite.GChoice
+import com.pratham.cloudstorage.ui_v2.components.graphite.GChoices
+import com.pratham.cloudstorage.ui_v2.devices.DeviceBar
+import com.pratham.cloudstorage.ui_v2.devices.PlaceTitle
+import com.pratham.cloudstorage.ui_v2.files.BinView
+import com.pratham.cloudstorage.ui_v2.files.DeleteDialog
+import com.pratham.cloudstorage.ui_v2.files.FavoritesView
+import com.pratham.cloudstorage.ui_v2.files.FileMenuState
+import com.pratham.cloudstorage.ui_v2.files.PhoneFileMenu
+import com.pratham.cloudstorage.ui_v2.files.RecentView
+import com.pratham.cloudstorage.ui_v2.files.RenameDialog
+import com.pratham.cloudstorage.ui_v2.files.SearchPage
+import androidx.compose.foundation.layout.RowScope
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.DeviceRow
 import com.pratham.cloudstorage.FilesPlace
@@ -94,6 +110,7 @@ import com.pratham.cloudstorage.NativeDocument
 import com.pratham.cloudstorage.NativeFileEntry
 import com.pratham.cloudstorage.NativeFilesErrorKind
 import com.pratham.cloudstorage.NativeFilesState
+import com.pratham.cloudstorage.NativeFolder
 import com.pratham.cloudstorage.VaultPathPolicy
 import com.pratham.cloudstorage.transferBytes
 import com.pratham.cloudstorage.ui_v2.components.graphite.GDialog
@@ -119,6 +136,12 @@ import com.pratham.cloudstorage.ui_v2.theme.fileTypeClassOf
 import java.util.Calendar
 import java.util.Locale
 
+/** What Files shows of this phone's drive: its folders, or one of three lists over the whole of it. */
+enum class FilesTab(val label: String) { All("All"), Recent("Recent"), Favorites("Favorites"), Bin("Bin") }
+
+/** The list a file was opened from. The viewer goes through that list, also after the phone was turned. */
+enum class FilesSource { Folder, Recent, Favorites, Search }
+
 /** Type filter (approved mockup T4: All, Photos, Documents). Photos holds videos too, like a camera roll. */
 enum class FilesFilter(val label: String) { All("All"), Photos("Photos"), Documents("Documents") }
 
@@ -137,14 +160,14 @@ internal fun FilesFilter.accepts(doc: NativeDocument): Boolean {
 enum class FilesSort(val label: String) { Name("Name"), Newest("Newest first"), Oldest("Oldest first"), Largest("Largest first") }
 
 internal fun FilesSort.order(files: List<NativeFileEntry>): List<NativeFileEntry> = when (this) {
-    FilesSort.Name -> files // The listing comes in this order.
+    FilesSort.Name -> files.sortedWith(NativeFolder.ORDER)
     FilesSort.Newest -> files.sortedByDescending { it.document.modified ?: 0 }
     FilesSort.Oldest -> files.sortedBy { it.document.modified ?: Long.MAX_VALUE }
     FilesSort.Largest -> files.sortedByDescending { it.document.size ?: 0 }
 }
 
 /** How this person likes the list, kept between visits. */
-private class FilesView(context: Context) {
+internal class FilesView(context: Context) {
     private val prefs = context.getSharedPreferences("files_view", Context.MODE_PRIVATE)
     var sort by mutableStateOf(FilesSort.entries.firstOrNull { it.name == prefs.getString("sort", null) } ?: FilesSort.Name)
         private set
@@ -201,9 +224,9 @@ internal fun deviceFilesProblem(kind: NativeFilesErrorKind?, name: String, why: 
 )
 
 /**
- * Files (G3f, approved mockup T4). Same parameters and callbacks as before: a file tap opens the file, a folder
- * tap opens the folder, rename and delete live in each row's "More" menu, and the system back button goes up.
- * The path above the list goes to any folder on the way, and each folder comes back where it was scrolled to.
+ * Files. A file tap opens the file, a folder tap opens the folder, everything else is in each row's "More" menu, and the
+ * system back button goes up. The path above the list goes to any folder on the way, and each folder comes back where it
+ * was scrolled to. This phone's drive also has its newest files, favorites, Bin and a search over all of it ([library]).
  * With [onView], a file the app can show itself opens in the viewer, which gets every such file in the order on screen.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -221,13 +244,18 @@ fun FilesScreenV2(
     onUploadFile: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onView: ((List<NativeFileEntry>, Int) -> Unit)? = null,
+    onView: ((List<NativeFileEntry>, Int, FilesSource) -> Unit)? = null,
     /** Something lies over this screen: the back button belongs to that. */
     covered: Boolean = false,
     /** Where the files are looked into. */
     place: FilesPlace? = remember(folderUri) { folderUri?.let(::PhoneFolder) },
-    /** Shown over the files: whose they are. */
-    deviceBar: (@Composable () -> Unit)? = null,
+    /** What this phone's drive is called, under the title. */
+    drive: String? = null,
+    onChooseDevice: () -> Unit = {},
+    library: PhoneLibraryState = PhoneLibraryState(),
+    phoneActions: PhoneFilesActions = PhoneFilesActions.NONE,
+    tab: FilesTab = FilesTab.All,
+    onTab: (FilesTab) -> Unit = {},
     /** Set when these are another device's files; then [actions] and what the sign-in there may do say what is offered. */
     device: DeviceRow? = null,
     actions: OtherDevicesActions = OtherDevicesActions.NONE,
@@ -236,28 +264,53 @@ fun FilesScreenV2(
     val c = GraphiteTheme.colors
     val context = LocalContext.current
     val look = remember { FilesView(context) }
-    var sortMenu by remember { mutableStateOf(false) }
+    // On another device this is a field over the open folder; here it is a page over the whole drive.
+    var searching by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(FilesFilter.All) }
+    var adding by remember { mutableStateOf(false) }
     var showCreateFolder by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<NativeDocument?>(null) }
     var deleteTarget by remember { mutableStateOf<NativeDocument?>(null) }
     var menuFor by remember { mutableStateOf<String?>(null) }
     var moveTarget by remember { mutableStateOf<Pair<NativeDocument, CanonicalStoragePath>?>(null) }
+    val menu = remember { FileMenuState() }
     val mayCreate = device == null || device.may("CREATE_FOLDER")
     val mayAdd = device == null || device.may("UPLOAD")
     val reduceMotion = rememberReduceMotion()
     val atRoot = state.path.relative.isBlank()
     val parent = CanonicalStoragePath.parse(state.path.relative.substringBeforeLast('/', ""))
+    val shownTab = if (device == null) tab else FilesTab.All
+    val inFolder = !atRoot && shownTab == FilesTab.All
+    val hasPlace = folderUri != null || device != null
 
-    BackHandler(enabled = !atRoot && !covered) { onNavigate(parent) }
+    BackHandler(enabled = !covered && (inFolder || shownTab != FilesTab.All || (searching && device != null))) {
+        when {
+            searching && device != null -> { searching = false; searchQuery = ""; filter = FilesFilter.All }
+            shownTab != FilesTab.All -> onTab(FilesTab.All)
+            else -> onNavigate(parent)
+        }
+    }
+
+    // Files outside the open folder, from one of the lists over the whole drive.
+    fun openFrom(source: FilesSource): (List<NativeFileEntry>, NativeFileEntry) -> Unit = { files, entry ->
+        if (onView == null || previewKind(entry.document) == null) phoneActions.open(entry)
+        else files.filter { previewKind(it.document) != null }.let { onView(it, it.indexOf(entry), source) }
+    }
+    val openFolder: (NativeFileEntry) -> Unit = { searching = false; onTab(FilesTab.All); onNavigate(it.path) }
+
+    if (device == null) PhoneFileMenu(menu, library.favoritePaths, phoneActions,
+        onRename = { entry, name -> if (state.lists(entry)) onRename(entry.document, name) else phoneActions.rename(entry, name) },
+        onDelete = { entry -> if (state.lists(entry)) onDelete(entry.document) else phoneActions.delete(entry) },
+        onOpenElsewhere = { entry -> if (state.lists(entry)) onOpen(entry) else phoneActions.open(entry) })
 
     // Where each folder on the way here was scrolled to, as index and offset. Going up returns to that place; a folder
     // beside them starts at its top.
     val places = rememberSaveable { HashMap<String, IntArray>() }
     LaunchedEffect(state.path) { places.keys.retainAll { it.isEmpty() || state.path.relative == it || state.path.relative.startsWith("$it/") } }
 
-    Column(
+    if (searching && device == null) SearchPage(library, place, phoneActions, menu, look, openFolder, openFrom(FilesSource.Search), { searching = false; phoneActions.search("") }, covered)
+    else Column(
         modifier = modifier
             .fillMaxSize()
             .background(c.bg)
@@ -265,38 +318,47 @@ fun FilesScreenV2(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (!atRoot) GIconButton(Lucide.ArrowLeft, "Go up a folder", { onNavigate(parent) })
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (atRoot) "Files" else state.path.segments.last(),
-                    style = if (atRoot) EnablitTypographyV2.headlineLarge else EnablitTypographyV2.headlineSmall,
-                    color = c.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() }
-                )
+        val folderTitle: @Composable RowScope.() -> Unit = {
+            GIconButton(Lucide.ArrowLeft, "Go up a folder", { onNavigate(parent) })
+            Text(state.path.segments.lastOrNull().orEmpty(), style = EnablitTypographyV2.headlineMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).semantics { heading() })
+        }
+        // At large text the name needs the whole width, so it stands above the buttons.
+        val titleAbove = device == null && !inFolder && LocalDensity.current.fontScale > 1.3f
+        if (titleAbove) PlaceTitle(drive, onChooseDevice, Modifier.fillMaxWidth())
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            when {
+                titleAbove -> Unit
+                device != null -> DeviceBar(device, onChooseDevice, Modifier.weight(1f))
+                inFolder -> folderTitle()
+                else -> PlaceTitle(drive, onChooseDevice, Modifier.weight(1f))
             }
-            if (mayCreate) GIconButton(Lucide.FolderPlus, "New folder", { showCreateFolder = true }, outlined = true)
-            if (device == null) GIconButton(Lucide.Camera, "Scan a page into this folder", onUploadFile, outlined = true)
-            else if (mayAdd) GIconButton(Lucide.Upload, "Add files from this phone", actions::addFiles, outlined = true)
-            GIconButton(Lucide.RefreshCw, "Refresh", onRefresh, outlined = true)
+            if (hasPlace) GIconButton(Lucide.Search, if (device == null) "Search the whole drive" else "Search this folder", {
+                searching = !searching
+                if (!searching) { searchQuery = ""; filter = FilesFilter.All }
+            }, outlined = true)
+            if (hasPlace && (mayAdd || mayCreate)) GButton("Add", { adding = true }, style = GButtonStyle.Primary, icon = Lucide.Plus)
+        }
+        if (device != null && inFolder) Row(verticalAlignment = Alignment.CenterVertically, content = folderTitle)
+        if (inFolder) FolderPath(state.path, onNavigate)
+        else if (device == null && hasPlace) GSegmented(FilesTab.entries.map { it to it.label }, shownTab, onTab)
+        if (searching) {
+            GTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                label = "Search this folder",
+                showLabel = false,
+                leadingIcon = Lucide.Search,
+                trailing = if (searchQuery.isNotEmpty()) ({ GIconButton(Lucide.X, "Clear search", { searchQuery = "" }) }) else null
+            )
+            GSegmented(FilesFilter.entries.map { it to it.label }, filter, { filter = it })
         }
 
-        deviceBar?.invoke()
-
-        if (!atRoot) FolderPath(state.path, onNavigate)
-
-        GTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            label = "Search this folder",
-            showLabel = false,
-            leadingIcon = Lucide.Search,
-            trailing = if (searchQuery.isNotEmpty()) ({ GIconButton(Lucide.X, "Clear search", { searchQuery = "" }) }) else null
-        )
-        GSegmented(FilesFilter.entries.map { it to it.label }, filter, { filter = it })
-
+        when (shownTab) {
+            FilesTab.Recent -> RecentView(library, place, phoneActions, menu, openFrom(FilesSource.Recent))
+            FilesTab.Favorites -> FavoritesView(library, place, phoneActions, menu, look, openFolder, openFrom(FilesSource.Favorites))
+            FilesTab.Bin -> BinView(library, phoneActions)
+            FilesTab.All -> {
         // Opening a folder fades through to it (ScreenMotion), as moving between screens does. Each side of the
         // fade draws its own snapshot, so the folder being left never redraws with the next one's half-loaded state;
         // and a quick load shows no loading frame, so the old folder stays until the new one is ready.
@@ -379,45 +441,19 @@ fun FilesScreenV2(
                                     else -> "Nothing to show here yet."
                                 },
                                 actionLabel = when { filtering -> "Show all files"; device != null && mayAdd -> "Add files"; mayCreate -> "New folder"; else -> null },
-                                onAction = when { filtering -> ({ searchQuery = ""; filter = FilesFilter.All }); device != null && mayAdd -> actions::addFiles; else -> ({ showCreateFolder = true }) }
+                                onAction = when { filtering -> ({ searchQuery = ""; filter = FilesFilter.All }); device != null && mayAdd -> actions::addFiles; else -> ({ showCreateFolder = true }) },
+                                secondaryLabel = if (filtering) null else "Refresh", onSecondary = onRefresh
                             )
                         } else {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    "%,d ${if (entries.size == 1) "item" else "items"}".format(entries.size),
-                                    style = EnablitTypographyV2.labelMedium,
-                                    color = c.text2,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Box {
-                                    GButton(look.sort.label, { sortMenu = true }, style = GButtonStyle.Tertiary, size = GButtonSize.Small, icon = Lucide.ArrowUpDown,
-                                        modifier = Modifier.semantics { contentDescription = "Sort files: ${look.sort.label}" })
-                                    GMenu(sortMenu, { sortMenu = false }, FilesSort.entries.map { sort ->
-                                        GMenuItem(sort.label, if (sort == look.sort) Lucide.Check else null, onClick = { look.sortBy(sort) })
-                                    })
-                                }
-                                GIconButton(if (look.tiles) Lucide.List else Lucide.LayoutGrid, if (look.tiles) "Show as a list" else "Show as pictures", { look.showTiles(!look.tiles) })
-                            }
+                            CountRow("%,d ${if (entries.size == 1) "item" else "items"}".format(entries.size), look, onRefresh = onRefresh, tiles = true)
                             val folders = remember(entries) { entries.filter { it.document.directory } }
                             val files = remember(entries, look.sort) { look.sort.order(entries.filterNot { it.document.directory }) }
                             val openFile: (NativeFileEntry) -> Unit = { entry ->
                                 if (onView == null || previewKind(entry.document) == null) onOpen(entry)
-                                else files.filter { previewKind(it.document) != null }.let { onView(it, it.indexOf(entry)) }
+                                else files.filter { previewKind(it.document) != null }.let { onView(it, it.indexOf(entry), FilesSource.Folder) }
                             }
                             val columns = if (LocalDensity.current.fontScale > 1.3f) 1 else 2
-                            // The menu both a folder card and a file row open from their "More" button.
-                            val menu: @Composable BoxScope.(NativeDocument) -> Unit = { doc ->
-                                if (device == null) Box(Modifier.align(Alignment.TopEnd)) {
-                                    GMenu(
-                                        expanded = menuFor == doc.id,
-                                        onDismiss = { menuFor = null },
-                                        items = listOf(
-                                            GMenuItem("Rename", Lucide.Pencil, onClick = { renameTarget = doc }),
-                                            GMenuItem("Delete", Lucide.Trash2, destructive = true, onClick = { deleteTarget = doc }),
-                                        )
-                                    )
-                                }
-                            }
+                            val more: (NativeFileEntry) -> Unit = { if (device == null) menu.open(it) else menuFor = it.document.id }
                             if (device != null) entries.firstOrNull { it.document.id == menuFor }?.let { entry ->
                                 DeviceItemSheet(entry.document, device, { menuFor = null },
                                     onOpen = { if (entry.document.directory) onNavigate(entry.path) else openFile(entry) },
@@ -444,16 +480,14 @@ fun FilesScreenV2(
                                                 name = doc.name,
                                                 meta = if ((doc.modified ?: 0L) > 0L) friendlyDay(doc.modified) else "Folder",
                                                 tint = c.folderTint(i),
-                                                onMore = { menuFor = doc.id },
+                                                onMore = { more(entry) },
                                                 onClick = { onNavigate(entry.path) },
                                             )
-                                            menu(doc)
                                         }
                                     }
                                     if (look.tiles) itemsIndexed(files, key = { _, entry -> entry.document.id }, span = { _, _ -> GridItemSpan(CELLS / (columns + 1)) }, contentType = { _, _ -> "tile" }) { _, entry ->
                                         Box(Modifier.padding(4.dp)) {
-                                            FileTile(entry.document, place, onClick = { openFile(entry) }, onMore = { menuFor = entry.document.id })
-                                            menu(entry.document)
+                                            FileTile(entry.document, place, onClick = { openFile(entry) }, onMore = { more(entry) })
                                         }
                                     } else itemsIndexed(files, key = { _, entry -> entry.document.id }, span = { _, _ -> GridItemSpan(CELLS) }, contentType = { _, _ -> "row" }) { index, entry ->
                                         val doc = entry.document
@@ -465,10 +499,9 @@ fun FilesScreenV2(
                                                 modifiedText = friendlyDay(doc.modified),
                                                 // S11: a file tap opens the file; a folder tap (above) opens the folder.
                                                 onClick = { openFile(entry) },
-                                                onMore = { menuFor = doc.id },
+                                                onMore = { more(entry) },
                                                 leading = { FilePictureTile(place, doc) }
                                             )
-                                            menu(doc)
                                         }
                                     }
                                 }
@@ -484,6 +517,16 @@ fun FilesScreenV2(
                 }
             }
         }
+            }
+        }
+    }
+
+    if (adding) GBottomSheet({ adding = false }, if (device == null) "Add to your drive" else "Add to ${device.name}") {
+        GChoices(buildList {
+            if (device == null) add(GChoice(Lucide.Camera, "Scan a page", "Papers and receipts, saved as a picture") { onTab(FilesTab.All); onUploadFile() })
+            else if (mayAdd) add(GChoice(Lucide.Upload, "Files or photos", "From this phone", act = actions::addFiles))
+            if (mayCreate) add(GChoice(Lucide.FolderPlus, "New folder") { onTab(FilesTab.All); showCreateFolder = true })
+        }, { adding = false })
     }
 
     if (showCreateFolder) {
@@ -505,40 +548,28 @@ fun FilesScreenV2(
         }
     }
 
-    renameTarget?.let { target ->
-        var name by remember(target.id) { mutableStateOf(target.name) }
-        GDialog(
-            title = "Rename",
-            message = "Pick a new name for “${target.name}”.",
-            confirmLabel = "Rename",
-            onConfirm = {
-                if (name.isNotBlank() && name.trim() != target.name) onRename(target, name.trim())
-                renameTarget = null
-            },
-            onDismiss = { renameTarget = null },
-            icon = Lucide.Pencil,
-        ) {
-            GTextField(value = name, onValueChange = { name = it }, label = "New name")
-        }
+    renameTarget?.let { target -> RenameDialog(target, { onRename(target, it) }, { renameTarget = null }) }
+    if (device != null) {
+        moveTarget?.let { (target, from) -> MoveSheet(target, from, "Files on ${device.name}", actions::folders, { actions.move(target, it) }, { moveTarget = null }) }
+        deleteTarget?.let { target -> DeleteDialog(target, "the Bin on ${device.name}", { onDelete(target) }, { deleteTarget = null }) }
     }
+}
 
-    moveTarget?.let { (target, from) -> if (device != null) MoveSheet(target, from, device, actions::folders, { actions.move(target, it) }, { moveTarget = null }) }
+private fun NativeFilesState.lists(entry: NativeFileEntry) = folder?.entries.orEmpty().any { it.document.id == entry.document.id }
 
-    deleteTarget?.let { target ->
-        val bin = if (device == null) "the Bin" else "the Bin on ${device.name}"
-        GDialog(
-            title = "Move “${target.name}” to the Bin?",
-            message = if (target.directory) "The folder and everything in it go to $bin. You can put them back from a browser for 30 days."
-                else "It goes to $bin. You can put it back from a browser for 30 days.",
-            confirmLabel = "Move to Bin",
-            onConfirm = {
-                onDelete(target)
-                deleteTarget = null
-            },
-            onDismiss = { deleteTarget = null },
-            destructive = true,
-            icon = Lucide.Trash2,
-        )
+/** How many there are and in which order, with a way to read them again. */
+@Composable
+internal fun CountRow(text: String, look: FilesView, onRefresh: () -> Unit, tiles: Boolean = false) {
+    var sortMenu by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = EnablitTypographyV2.labelMedium, color = GraphiteTheme.colors.text2, modifier = Modifier.weight(1f))
+        Box {
+            GButton(look.sort.label, { sortMenu = true }, style = GButtonStyle.Tertiary, size = GButtonSize.Small, icon = Lucide.ArrowUpDown,
+                modifier = Modifier.semantics { contentDescription = "Sort files: ${look.sort.label}" })
+            GMenu(sortMenu, { sortMenu = false }, FilesSort.entries.map { sort -> GMenuItem(sort.label, if (sort == look.sort) Lucide.Check else null, onClick = { look.sortBy(sort) }) } +
+                GMenuItem("Refresh", Lucide.RefreshCw, onClick = onRefresh))
+        }
+        if (tiles) GIconButton(if (look.tiles) Lucide.List else Lucide.LayoutGrid, if (look.tiles) "Show as a list" else "Show as pictures", { look.showTiles(!look.tiles) })
     }
 }
 

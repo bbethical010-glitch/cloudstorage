@@ -18,7 +18,7 @@ Governing documents:
 | **Application Title** | Easy Storage Cloud | `app/src/main/res/values/strings.xml` |
 | **Package Name** | `com.pratham.cloudstorage` | `app/build.gradle.kts`, `AndroidManifest.xml` |
 | **Version Name / Code** | `1.18` / `18` | `app/build.gradle.kts` |
-| **Target Android SDK** | API 35 (Android 15) | `app/build.gradle.kts` |
+| **Target Android SDK** | API 36 (Android 16), see [ANDROID_16](ANDROID_16.md) | `app/build.gradle.kts` |
 | **Minimum Android SDK** | API 26 (Android 8.0 Oreo) | `app/build.gradle.kts` |
 | **Architecture / ABI** | `arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86` | WebRTC native `.so` libraries packaged |
 | **16 KB Page Alignment** | Verified $\ge 16384$ bytes (`0x4000`) on all 64-bit ELF binaries | `scripts/verify_artifacts.py` |

@@ -69,7 +69,6 @@ fun QrCodeModalV2(
     val c = GraphiteTheme.colors
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
-    val qrBitmap = remember(qrContent) { qrContent?.let { generateQrBitmap(it, 512) } }
     GDialog(
         title = title,
         message = subtitle,
@@ -79,17 +78,8 @@ fun QrCodeModalV2(
         dismissLabel = "Close",
         icon = Lucide.QrCode,
     ) {
-        if (qrBitmap != null) {
-            Box(
-                Modifier.align(Alignment.CenterHorizontally)
-                    .clip(RoundedCornerShape(GraphiteRadius.Card))
-                    .background(Color.White) // graphite-allow: QR codes need a white quiet zone in both themes
-                    .padding(12.dp)
-            ) {
-                Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "QR code for your phone", modifier = Modifier.size(190.dp))
-            }
-        } else if (!qrContent.isNullOrBlank()) {
-            ProblemText("The picture couldn't be drawn. Copy the code instead.", AppProblem("Couldn't draw the QR code", "QR_DRAW"))
+        if (!qrContent.isNullOrBlank()) {
+            QrPicture(qrContent, Modifier.align(Alignment.CenterHorizontally))
         } else {
             Text("No code yet. Turn your cloud on to get one.", style = EnablitTypographyV2.bodyMedium, color = c.text)
         }
@@ -107,5 +97,15 @@ fun QrCodeModalV2(
                 icon = if (copied) Lucide.Check else Lucide.Copy
             )
         }
+    }
+}
+
+/** The code itself. The white around it stays in both themes, so cameras can read it. */
+@Composable
+fun QrPicture(content: String?, modifier: Modifier = Modifier) {
+    val bitmap = remember(content) { content?.let { generateQrBitmap(it, 512) } }
+    if (bitmap == null) ProblemText("The picture couldn't be drawn. Copy the text instead.", AppProblem("Couldn't draw the QR code", "QR_DRAW"), modifier)
+    else Box(modifier.clip(RoundedCornerShape(GraphiteRadius.Card)).background(Color.White).padding(12.dp)) { // graphite-allow: QR codes need a white quiet zone in both themes
+        Image(bitmap = bitmap.asImageBitmap(), contentDescription = "QR code for your phone", modifier = Modifier.size(190.dp))
     }
 }

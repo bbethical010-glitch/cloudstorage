@@ -59,6 +59,8 @@ library versions as `:app`. Both use the package `com.pratham.cloudstorage`.
 | `app/.../WebRTCPeer.kt`, `P2PClientService.kt` | Optional direct transport. The app no longer opens `P2PClientService` |
 | `app/.../SyncManager.kt` | WorkManager sync |
 | `app/.../ui_v2/`, `Native*Screen.kt` | Native Compose UI |
+| `app/.../PhoneLibrary.kt`, `ui_v2/files/` | Recent, search, Favorites and Bin on the phone's own screens. One job per tab: [PHONE_LAYOUT](docs/production/PHONE_LAYOUT.md) |
+| `node-core/.../AuditLogger.kt` | The history of who did what, kept in a private file. It names files, so it never goes into a report |
 | `relay/.../RelayServer.kt` | Registration, signaling, TURN creds, proxying, static console |
 | `relay/.../RelayOperations.kt` | Env-driven limits and config |
 | `ui/src/mainV2.tsx` → `AppV2.tsx` → `src/app-v2/` | Active web console (hash routing) |

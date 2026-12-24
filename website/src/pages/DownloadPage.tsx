@@ -1,11 +1,15 @@
 import { Check, Copy } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Devices } from '../components/Devices';
+import { MacNotOpened, MacOpen, MacSettings, WindowsBlocked, WindowsProtected, WindowsRunAnyway } from '../components/Warnings';
 import { RELEASES } from '../releases';
 import { PageSky } from './PageSky';
 
 const NAMES = { macos: 'Mac', windows: 'Windows' };
 const Steps = ({ title, children }: { title: string; children: ReactNode }) => <section className="en-prose"><h2>{title}</h2>{children}</section>;
+
+/** One step, with what the computer shows next to the words. */
+const Shown = ({ children, picture }: { children: ReactNode; picture: ReactNode }) => <li><div className="en-shown"><p>{children}</p>{picture}</div></li>;
 
 /** What the computer says about the file, next to what it should say. Only for those who want to. */
 function Checksum({ system, command }: { system: 'macos' | 'windows'; command: (file: string) => string }) {
@@ -41,22 +45,33 @@ export function DownloadPage() {
     <section id="get" className="en-frame en-section"><div className="en-container"><h2 className="en-poster en-poster-lg mb-10">Where does your drive plug in?</h2><Devices /></div></section>
     <section id="install" className="en-frame pb-28"><div className="en-container">
       <h2 className="en-poster en-poster-lg mb-10">Step by step</h2>
-        {(macos || windows) && <div className="max-w-3xl">
+        {(macos || windows) && <p className="mb-10 max-w-3xl text-[16.5px] leading-relaxed text-gs-text-2">Your computer will ask if you trust Enablit. The pictures show what to press. They are drawings, so yours may look a little different.</p>}
+        {(macos || windows) && <div className="en-install">
           {macos && <Steps title="Install it on your Mac">
             <ol>
               <li>Open the file you downloaded and drag <strong>Enablit</strong> onto the <strong>Applications</strong> folder next to it.</li>
-              <li>Open Enablit from Applications. Your Mac says “Enablit” Not Opened, because Apple hasn’t checked it. Choose <strong>Done</strong>, not “Move to Trash”.</li>
-              <li>Open <strong>System Settings</strong>, then <strong>Privacy &amp; Security</strong>. Scroll down to the message about Enablit and choose <strong>Open Anyway</strong>. Your Mac warns you once more: choose <strong>Open Anyway</strong> again, and use your password or fingerprint.</li>
+              <Shown picture={<MacNotOpened />}>Open Enablit from Applications. Your Mac says it was not opened, because Apple hasn’t checked it. Choose <strong>Done</strong>, not “Move to Trash”. On an older Mac the button may be called Cancel or OK.</Shown>
+              <Shown picture={<MacSettings />}>Open <strong>System Settings</strong>, then <strong>Privacy &amp; Security</strong>. Scroll down to the message about Enablit and choose <strong>Open Anyway</strong>.</Shown>
+              <Shown picture={<MacOpen />}>Your Mac asks once more. Choose <strong>Open Anyway</strong> again, and use your password or fingerprint.</Shown>
               <li>When you choose your drive, your Mac asks if Enablit may use it. Choose <strong>Allow</strong>.</li>
             </ol>
           </Steps>}
           {windows && <Steps title="Install it on Windows">
             <ol>
-              <li>Open the file you downloaded. Windows may say “Windows protected your PC”.</li>
-              <li>Choose <strong>More info</strong>, then <strong>Run anyway</strong>, and follow the steps. Windows asks if the app may make changes.</li>
+              <li>Download the file. The Edge browser may hold it back and say it “isn’t commonly downloaded”. Point at that message and choose the three dots, then <strong>Keep</strong>, <strong>Show more</strong> and <strong>Keep anyway</strong>.</li>
+              <Shown picture={<WindowsProtected />}>Open the file. If Windows says “Windows protected your PC”, choose <strong>More info</strong>.</Shown>
+              <Shown picture={<WindowsRunAnyway file={windows.file} />}>Now there is a second button. Choose <strong>Run anyway</strong>, and follow the steps.</Shown>
+              <li>Windows asks if the app may make changes, and says its publisher is unknown. Choose <strong>Yes</strong>.</li>
               <li>Open <strong>Enablit</strong> from the Start menu.</li>
             </ol>
           </Steps>}
+          {windows && <section id="blocked" className="en-prose scroll-mt-28"><h2>If Windows blocks it completely</h2>
+            <div className="en-shown"><div>
+              <p>Some Windows 11 PCs have <strong>Smart App Control</strong> turned on. It stops new apps that Microsoft doesn’t know yet, and there is no button to let one in. Downloading Enablit again won’t help.</p>
+              <p><strong>See if yours has it.</strong> Open <strong>Windows Security</strong> from the Start menu, then <strong>App &amp; browser control</strong>, then <strong>Smart App Control settings</strong>. If it says On, Enablit will probably be blocked.</p>
+              <p><strong>What to do.</strong> Plug your drive into another computer for now. Please don’t turn the protection off just for Enablit: it keeps harmful apps out too. If the computer belongs to your work or school, ask them first.</p>
+            </div><WindowsBlocked /></div>
+          </section>}
           <Steps title="Why your computer warns you">
             <p>Apple and Microsoft vouch for apps whose makers pay them for a certificate. This test version has none yet, so your computer asks if you trust it. It asks this for any such app, and has not found anything wrong. Only go on with a file from this page.</p>
           </Steps>

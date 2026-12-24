@@ -28,12 +28,23 @@ const EXTRA = [
 // Web-only icons (console layout controls): added to AppIcon.tsx, not to the Android set.
 const WEB_ONLY = ['panel-left-close', 'panel-left-open', 'maximize-2', 'menu'];
 // Android-only icons (a computer in the app's list of devices): added to LucideIcons.kt, not to the console.
-const ANDROID_ONLY = ['laptop'];
+const ANDROID_ONLY = ['laptop', 'globe'];
 
 const map = JSON.parse(readFileSync(join(root, 'design/icons/icon-map.json'), 'utf8'));
 const names = [...new Set([...Object.values(map.android), ...Object.values(map.web), ...EXTRA, ...ANDROID_ONLY])].sort();
 const pascal = (s) => s.split('-').map((p) => p[0].toUpperCase() + p.slice(1)).join('');
 const num = (v) => Number(v);
+// Compose reads "0 016 0" as 0, 016, 0; SVG means 0, 0, 1, 6, 0. An arc's two flags are one digit each, so they are written apart.
+const spreadArcs = (d) => d.replace(/([aA])([^a-zA-Z]*)/g, (_, command, rest) => {
+  const values = [];
+  while ((rest = rest.replace(/^[\s,]+/, ''))) {
+    const flag = values.length % 7 === 3 || values.length % 7 === 4;
+    const value = rest.match(flag ? /^[01]/ : /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/i)?.[0];
+    if (!value) throw new Error(`unreadable arc: ${command}${rest}`);
+    values.push(value); rest = rest.slice(value.length);
+  }
+  return command + values.join(' ');
+});
 const attrs = (s) => Object.fromEntries([...s.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
 
 function toPaths(svg, name) {
@@ -43,7 +54,7 @@ function toPaths(svg, name) {
     const a = attrs(raw);
     const filled = a.fill === 'currentColor';
     let d;
-    if (tag === 'path') d = a.d;
+    if (tag === 'path') d = spreadArcs(a.d);
     else if (tag === 'circle' || tag === 'ellipse') {
       const cx = num(a.cx), cy = num(a.cy), rx = num(a.rx ?? a.r), ry = num(a.ry ?? a.r);
       d = `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`;

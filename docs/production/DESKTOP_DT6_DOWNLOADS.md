@@ -39,7 +39,7 @@ Each step needs the owner's own yes. Choosing R2 was not yet a yes to any of the
 1. **Merge.** That also redeploys the relay on Render (it has a small fix, below).
 2. **Backend** as in [OPERATIONS.md](OPERATIONS.md): backup, migrate (`0008`, and `0006`/`0007` if they wait), API, dashboard, smoke test. See [DT5](DESKTOP_DT5_NETWORK.md).
 3. **R2:** the owner switches it on in the Cloudflare dashboard (it asks for a payment card, also for the free amount), then `npx wrangler r2 bucket create enablit-installers` and `npm --prefix backend run deploy:downloads`.
-4. **Installers:** take the artifacts of the Desktop workflow on `main` and run `publish:desktop`. Always build fresh from merged `main` and without `-Penablit.desktop.version`, which is only for trying an update: what is published can't be replaced. A Mac installer can also be made on a Mac with a Temurin 17 kit (`ENABLIT_PACKAGING_JDK`). **Done on 2026-12-24** for 1.0.0 on both systems.
+4. **Installers:** take the artifacts of the Desktop workflow on `main` and run `publish:desktop`. Always build fresh from merged `main` and without `-Penablit.desktop.version`, which is only for trying an update: what is published can't be replaced. A Mac installer can also be made on a Mac with a Temurin 17 kit (`ENABLIT_PACKAGING_JDK`). **Done on 2026-12-24** for 1.0.0 and 1.0.1 on both systems.
 5. **Website:** merge `feature/website-download` into `feature/website`, from which its public repository is exported. Fill in `releases.ts` from `release-<system>.json`, build, look at it, publish. The support address, the publisher's name and the "Draft" notice on the legal pages have to be settled before.
 6. **Last, the dashboard:** "Newest Mac app" / "Newest Windows app". It sends people to the page, so the page must have it first. Raise a minimum only when there is a reason, and later.
 
@@ -47,7 +47,8 @@ Each step needs the owner's own yes. Choosing R2 was not yet a yes to any of the
 
 ## Unsigned, and what that means
 
-- macOS says "Enablit" Not Opened; the person allows it under Privacy & Security. Windows says it protected the PC. The page explains both, and never asks anyone to switch protection off.
+- macOS says "Enablit" Not Opened; the person allows it under Privacy & Security. Windows says it protected the PC. The page explains both with drawings (`website/src/components/Warnings.tsx`), and never asks anyone to switch protection off.
+- Edge can hold the download back ("isn't commonly downloaded"). With Smart App Control on, Windows 11 blocks an unsigned app it doesn't know, with no way to allow only that one; the page says so (`/download/#blocked`). The Windows words are from published guides and nobody has seen them with Enablit on a real PC. When the installers are signed, the drawings and that section can go.
 - Without a certificate each build counts as another app to the Keychain, so macOS asks for the key once after every update. "Always Allow" settles it. Both end with signing (DT8).
 
 ## Found on the way

@@ -8,6 +8,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.util.Log
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.withLock
 
 /**
@@ -16,6 +19,13 @@ import kotlinx.coroutines.sync.withLock
  */
 class SearchIndexManager(private val context: Context, private val rootUri: Uri) : HostSearch {
     private val index = mutableListOf<IndexEntry>()
+    /** Folders have their own list: the console's search and Recent are about files. */
+    private val folders = mutableListOf<IndexEntry>()
+    /** The provider's own name of each file and folder, by path. Only this phone's screens need it, so it is no part of [IndexEntry]. */
+    private val ids = HashMap<String, String>()
+    private val _version = MutableStateFlow(0L)
+    /** Counts up whenever what is known here changed. */
+    val version = _version.asStateFlow()
     private val mutex = java.util.concurrent.locks.ReentrantReadWriteLock()
     private var rebuildJob: Job? = null
     private var indexReady = false
@@ -32,7 +42,8 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
     }
     private fun invalidateIndex() {
         val lock = mutex.writeLock(); lock.lock()
-        try { index.clear(); indexReady = false } finally { lock.unlock() }
+        try { index.clear(); folders.clear(); ids.clear(); indexReady = false } finally { lock.unlock() }
+        _version.update { it + 1 }
     }
 
     /** Builds the index (or joins the build already running) and waits for it. */
@@ -92,11 +103,14 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
                 }
                 val job = coroutineContext[Job]
                 val root = SafRow(rootId, "", DocumentsContract.Document.MIME_TYPE_DIR, 0L, 0L)
-                val entries = ScopedSearchIndex.collect(root, { children(it, job) }, { it.name }, { it.isDirectory }) { row, path ->
+                val found = AuthorizedStorageTree.visible(root, CanonicalStoragePath.parse(""), { children(it, job) }, { it.name }, { it.isDirectory }, { true })
+                    .filter { it.second.segments.isNotEmpty() }
+                fun entries(directories: Boolean) = found.filter { it.first.isDirectory == directories }.map { (row, path) ->
                     val name = row.name ?: throw java.io.IOException("Unnamed index entry")
-                    IndexEntry(name, path, row.mimeType, row.size, row.modifiedAt, name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT))
+                    IndexEntry(name, path.relative, row.mimeType, row.size, row.modifiedAt, name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT))
                 }
-                updateIndex(entries)
+                val entries = entries(false)
+                updateIndex(entries, entries(true), found.associate { (row, path) -> path.relative to row.documentId })
                 Log.i("SearchIndex", "Index built: ${entries.size} files in ${System.currentTimeMillis() - started} ms")
             } catch (cancelled: CancellationException) { throw cancelled }
               catch (e: Exception) {
@@ -106,18 +120,79 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
         }
     }
 
-    private fun updateIndex(entries: List<IndexEntry>) {
+    private fun updateIndex(entries: List<IndexEntry>, directories: List<IndexEntry>, documents: Map<String, String>) {
         val lock = mutex.writeLock()
         try {
             lock.lock()
             index.clear()
             index.addAll(entries)
+            folders.clear()
+            folders.addAll(directories)
+            ids.clear()
+            ids.putAll(documents)
             indexReady = true
             builtAt = System.currentTimeMillis()
 
         } finally {
             lock.unlock()
         }
+        _version.update { it + 1 }
+    }
+
+    /** False until the drive was read, and after it could not be. */
+    val ready: Boolean get() = indexReady
+    val reading: Boolean get() = synchronized(this) { currentBuild?.isActive == true }
+
+    private fun <T> reading(block: () -> T): T {
+        val lock = mutex.readLock()
+        lock.lock()
+        try {
+            if (!indexReady) throw SearchIndexUnavailableException()
+            return block()
+        } finally { lock.unlock() }
+    }
+
+    /** One of [entries] for this phone's screens. What may be done with it is not known here: it is asked about again before it is changed. */
+    private fun shown(entry: IndexEntry, directory: Boolean): NativeFileEntry? = ids[entry.path]?.let { id ->
+        NativeFileEntry(CanonicalStoragePath.parse(entry.path), NativeDocument(id, entry.name, directory, entry.size.takeIf { !directory },
+            entry.modifiedAt.takeIf { it > 0 }, entry.mimeType ?: "application/octet-stream"))
+    }
+
+    /** The newest files, for this phone's screens. Throws when the drive isn't read yet. */
+    fun recentEntries(limit: Int, pathAllowed: (String) -> Boolean): List<NativeFileEntry> =
+        reading { ScopedSearchIndex.recent(index, limit, pathAllowed).mapNotNull { shown(it, false) } }
+
+    /** Folders and files whose name has [words] in it, folders first. */
+    fun named(words: String, pathAllowed: (String) -> Boolean): List<NativeFileEntry> = reading {
+        fun matches(entries: List<IndexEntry>) = entries.filter { it.name.contains(words, ignoreCase = true) && pathAllowed(it.path) }
+        matches(folders).mapNotNull { shown(it, true) } + matches(index).mapNotNull { shown(it, false) }
+    }
+
+    /** What is at each of [paths]; one that isn't on the drive is left out. */
+    fun at(paths: Collection<String>): Map<String, NativeFileEntry> = reading {
+        val wanted = paths.toHashSet()
+        (folders.filter { it.path in wanted }.mapNotNull { shown(it, true) } + index.filter { it.path in wanted }.mapNotNull { shown(it, false) })
+            .associateBy { it.path.relative }
+    }
+
+    /**
+     * A change made on this phone, without reading the whole drive again: what was at [gone] left with everything in
+     * it, and [added] is there now. What is inside a folder that moved is known again after the next reading.
+     */
+    fun changed(gone: String?, added: NativeFileEntry?) {
+        val lock = mutex.writeLock(); lock.lock()
+        try {
+            if (!indexReady) return
+            fun left(path: String) = path == gone || path == added?.path?.relative || (gone != null && path.startsWith("$gone/"))
+            index.removeAll { left(it.path) }; folders.removeAll { left(it.path) }; ids.keys.removeAll(::left)
+            added?.let { (path, document) ->
+                val entry = IndexEntry(document.name, path.relative, document.mimeType, document.size ?: 0L, document.modified ?: 0L,
+                    document.name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT))
+                (if (document.directory) folders else index).add(entry)
+                ids[path.relative] = document.id
+            }
+        } finally { lock.unlock() }
+        _version.update { it + 1 }
     }
 
     /**
@@ -153,5 +228,17 @@ class SearchIndexManager(private val context: Context, private val rootUri: Uri)
     fun stopPeriodic() {
         rebuildJob?.cancel()
         synchronized(this) { currentBuild?.cancel() }
+    }
+
+    companion object {
+        private var current: SearchIndexManager? = null
+
+        /** The one index of the folder [rootUri], for the phone's screens and its server: reading a large drive twice takes twice as long. */
+        fun shared(context: Context, rootUri: Uri): SearchIndexManager = synchronized(this) {
+            current?.takeIf { it.rootUri == rootUri } ?: run {
+                current?.stopPeriodic()
+                SearchIndexManager(context.applicationContext, rootUri).also { current = it }
+            }
+        }
     }
 }

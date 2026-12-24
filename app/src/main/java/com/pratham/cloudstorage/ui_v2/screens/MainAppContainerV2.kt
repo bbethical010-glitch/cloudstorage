@@ -1,6 +1,11 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
 import androidx.compose.runtime.LaunchedEffect
+import com.pratham.cloudstorage.PhoneFilesActions
+import com.pratham.cloudstorage.PhoneLibraryState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.foundation.layout.fillMaxWidth
 import com.pratham.cloudstorage.ui_v2.tour.TourStatus
 import com.pratham.cloudstorage.ui_v2.tour.rememberMissionTour
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -111,6 +116,11 @@ fun MainAppContainerV2(
     /** Other phones and computers with Enablit; with one of them open, Files shows its files. */
     devices: OtherDevicesState = OtherDevicesState(),
     deviceActions: OtherDevicesActions = OtherDevicesActions.NONE,
+    /** What is on this phone's drive besides the open folder, and what can be done with it. */
+    library: PhoneLibraryState = PhoneLibraryState(),
+    phoneActions: PhoneFilesActions = PhoneFilesActions.NONE,
+    /** What happened on this phone's drive, newest first. [recentEvents] only has what happened since the app started. */
+    history: List<AuditEvent> = emptyList(),
 ) {
     // G3e: the mission tour replaces the old walkthrough. Missions tick on real events (cloud on, a browser
     // sign-in, an upload, a share link); people who finished the old tour get a one-time offer instead.
@@ -124,10 +134,14 @@ fun MainAppContainerV2(
     var currentTab by rememberSaveable { mutableStateOf(AppTabV2.Host) }
     val deviceOnline = rememberDeviceOnline()
     val reduceMotion = com.pratham.cloudstorage.ui_v2.components.weather.rememberReduceMotion()
-    var showUsers by rememberSaveable { mutableStateOf(false) }
-    var showLogs by rememberSaveable { mutableStateOf(false) }
+    // A page behind More can also be asked for from Home or Sharing; back returns to whoever asked.
+    var morePage by rememberSaveable { mutableStateOf<MorePage?>(null) }
+    var moreFrom by rememberSaveable { mutableStateOf(AppTabV2.Settings) }
+    val openPage: (MorePage) -> Unit = { moreFrom = currentTab; morePage = it; currentTab = AppTabV2.Settings }
+    val closePage = { morePage = null; currentTab = moreFrom }
+    var filesTab by rememberSaveable { mutableStateOf(FilesTab.All) }
     var choosingDevice by rememberSaveable { mutableStateOf(false) }
-    val phone = com.pratham.cloudstorage.ui_v2.devices.ThisPhone(storageFolderLabel(selectedUri?.lastPathSegment), isNodeRunning)
+    val phone = com.pratham.cloudstorage.ui_v2.devices.ThisPhone(library.drive?.name ?: storageFolderLabel(selectedUri?.lastPathSegment), isNodeRunning)
     val phonePlace = remember(selectedUri) { selectedUri?.let(::PhoneFolder) }
     val place = if (devices.current != null) devices.place else phonePlace
     val placeKey = devices.current?.nodeId ?: selectedUri?.toString()
@@ -158,6 +172,10 @@ fun MainAppContainerV2(
     var viewing by remember { mutableStateOf<Pair<List<com.pratham.cloudstorage.NativeFileEntry>, Int>?>(null) }
     var viewingPath by rememberSaveable { mutableStateOf<String?>(null) }
     var viewingIn by rememberSaveable { mutableStateOf<String?>(null) }
+    var viewingFrom by rememberSaveable { mutableStateOf(FilesSource.Folder) }
+    val view: (List<com.pratham.cloudstorage.NativeFileEntry>, Int, FilesSource) -> Unit = { files, index, from ->
+        viewing = files to index; viewingPath = files.getOrNull(index)?.path?.relative; viewingIn = placeKey; viewingFrom = from
+    }
 
     // Named in reports, so it is known where a problem was met.
     val inSetup = setupActive || selectedUri == null || !hasOwnerAccount
@@ -166,8 +184,8 @@ fun MainAppContainerV2(
         viewingPath != null -> "File viewer"
         devices.signIn != null -> "Sign in to a device"
         currentTab == AppTabV2.Files && devices.current != null -> "Files on another device"
-        currentTab == AppTabV2.Settings && showLogs -> "Report a problem"
-        currentTab == AppTabV2.Settings && showUsers -> "People"
+        currentTab == AppTabV2.Files && filesTab != FilesTab.All -> filesTab.label
+        currentTab == AppTabV2.Settings && morePage != null -> morePage?.label.orEmpty()
         else -> currentTab.label
     }
     LaunchedEffect(screenName) { com.pratham.cloudstorage.ProblemReporter.onScreen(screenName) }
@@ -182,8 +200,9 @@ fun MainAppContainerV2(
                     },
                     selected = currentTab.navOwner,
                     onSelect = { tab ->
-                        // Re-tapping More while inside Users or Diagnostics returns to More itself.
-                        if (tab == AppTabV2.Settings && currentTab == AppTabV2.Settings) { showUsers = false; showLogs = false }
+                        // More itself, not the page that was open in it; and Files starts with the folders.
+                        morePage = null
+                        if (tab == AppTabV2.Files && currentTab == AppTabV2.Files) filesTab = FilesTab.All
                         currentTab = tab
                     }
                 )
@@ -198,8 +217,7 @@ fun MainAppContainerV2(
                 // inside one screen (new data, a refresh) does not animate.
                 val shownScreen = ShownScreen(
                     tab = currentTab,
-                    users = currentTab == AppTabV2.Settings && showUsers && !showLogs,
-                    logs = currentTab == AppTabV2.Settings && showLogs,
+                    page = morePage.takeIf { currentTab == AppTabV2.Settings },
                     loading = currentTab == AppTabV2.Host && uiState.dashboardLoading,
                     storageGone = currentTab == AppTabV2.Files && devices.current == null && uiState.storage.isUnavailable,
                 )
@@ -210,9 +228,17 @@ fun MainAppContainerV2(
                     label = "screen",
                 ) { screen ->
                     when {
-                        screen.logs -> com.pratham.cloudstorage.DiagnosticsScreen(onBack = { showLogs = false })
-                        screen.users -> UsersScreenV2(profileManager,
-                            consoleUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, shareCode), onBack = { showUsers = false })
+                        screen.page != null -> when (screen.page) {
+                            MorePage.Report -> com.pratham.cloudstorage.DiagnosticsScreen(onBack = closePage)
+                            MorePage.People -> UsersScreenV2(profileManager,
+                                consoleUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, shareCode), onBack = closePage)
+                            MorePage.KeepRunning -> KeepRunningPage(memoryMode, onSetMemoryMode, onOpenBatterySettings, onOpenNotificationSettings, closePage)
+                            MorePage.Password -> PasswordPage(library.owner, onResetPassword, closePage)
+                            MorePage.Appearance -> AppearancePage(themeMode, onSetThemeMode, closePage)
+                            MorePage.Privacy -> PrivacyPage(closePage)
+                            MorePage.Help -> HelpPage({ tour.start(); morePage = null; currentTab = AppTabV2.Host }, closePage)
+                            MorePage.Advanced -> AdvancedPage(relayBaseUrl, onUpdateRelayBaseUrl, cpu, memory, speed, tunnelStatus, closePage)
+                        }
                         screen.loading ->
                             DashboardSkeletonV2()
 
@@ -220,7 +246,8 @@ fun MainAppContainerV2(
                             StorageDisconnectedScreenV2(
                                 onSelectFolder = onSelectFolder,
                                 onRetry = onRefreshFiles,
-                                lastKnownLocation = storageFolderLabel(selectedUri?.lastPathSegment)
+                                lastKnownLocation = storageFolderLabel(selectedUri?.lastPathSegment),
+                                top = { com.pratham.cloudstorage.ui_v2.devices.PlaceTitle(library.drive?.name, { choosingDevice = true }, Modifier.fillMaxWidth()) }
                             )
 
                         screen.tab == AppTabV2.Host -> HomeScreenV2(
@@ -234,19 +261,20 @@ fun MainAppContainerV2(
                             shareCode = shareCode,
                             consoleUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, shareCode),
                             folderUri = selectedUri,
-                            cpu = cpu,
-                            memory = memory,
-                            speed = speed,
-                            recentEvents = recentEvents,
                             onToggleNode = onToggleNode,
                             onSelectFolder = onSelectFolder,
                             onCopyCode = onCopyCode,
-                            onShareInvite = { role, hours -> onShareInvite(role, hours) },
-                            onNavigateToFiles = { currentTab = AppTabV2.Files },
-                            onNavigateToTransfers = { currentTab = AppTabV2.Transfers },
-                            onNavigateToShared = { currentTab = AppTabV2.Shared },
-                            onNavigateToVault = { currentTab = AppTabV2.Files },
-                            onOpenSettings = { currentTab = AppTabV2.Settings },
+                            onShareInvite = onShareInvite,
+                            onOpenFiles = { tab -> if (devices.current != null) deviceActions.choose(null); filesTab = tab; currentTab = AppTabV2.Files },
+                            library = library,
+                            actions = phoneActions,
+                            place = phonePlace,
+                            onView = { files, index -> view(files, index, FilesSource.Recent); viewingIn = selectedUri?.toString() },
+                            onLookAgain = { onRefreshFiles(); phoneActions.readAgain() },
+                            devices = devices.devices,
+                            onOpenDevice = { deviceActions.choose(it); currentTab = AppTabV2.Files },
+                            onOpenSettings = { openPage(MorePage.Advanced) },
+                            onKeepRunning = { openPage(MorePage.KeepRunning) },
                             tour = tour.takeIf { !setupActive && selectedUri != null && hasOwnerAccount },
                             onConnectPhone = { currentTab = AppTabV2.Remote },
                             onResetPassword = onResetPassword,
@@ -267,10 +295,15 @@ fun MainAppContainerV2(
                                 onSelectStorageFolder = onSelectFolder,
                                 onUploadFile = onUploadFile,
                                 onBack = { currentTab = AppTabV2.Host },
-                                onView = { files, index -> viewing = files to index; viewingPath = files.getOrNull(index)?.path?.relative; viewingIn = placeKey },
+                                onView = view,
                                 covered = viewingPath != null || devices.signIn != null,
                                 place = place,
-                                deviceBar = { com.pratham.cloudstorage.ui_v2.devices.DeviceBar(phone, other, { choosingDevice = true }) },
+                                drive = library.drive?.name ?: selectedUri?.let { storageFolderLabel(it.lastPathSegment) },
+                                onChooseDevice = { choosingDevice = true },
+                                library = library,
+                                phoneActions = phoneActions,
+                                tab = filesTab,
+                                onTab = { filesTab = it },
                                 device = other,
                                 actions = deviceActions,
                                 onThisPhone = { deviceActions.choose(null) }
@@ -280,7 +313,9 @@ fun MainAppContainerV2(
                         screen.tab == AppTabV2.Transfers -> TransfersScreenV2(
                             snapshot = transferSnapshot,
                             onCancelTransfer = onCancelTransfer,
-                            onClearHistory = onClearTransferHistory
+                            onClearHistory = onClearTransferHistory,
+                            events = history,
+                            owner = library.owner
                         )
 
                         screen.tab == AppTabV2.Shared -> SharedAccessControlScreenV2(
@@ -288,8 +323,12 @@ fun MainAppContainerV2(
                             onCopyCode = onCopyCode,
                             consoleUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, shareCode),
                             onShareInvite = onShareInvite,
-                            currentFolderPath = com.pratham.cloudstorage.storageFolderLabel(selectedUri?.lastPathSegment),
-                            onManageUsers = { currentTab = AppTabV2.Settings; showUsers = true }
+                            onManageUsers = { openPage(MorePage.People) },
+                            cloudOn = isNodeRunning || isNodeStarting,
+                            reachability = hostStatusText(isNodeRunning, isNodeStarting, tunnelStatus).reachability,
+                            people = rememberPeople(profileManager),
+                            publicFolder = guestAccessEnabled,
+                            onPublicFolder = onToggleGuestAccess
                         )
 
                         screen.tab == AppTabV2.Remote -> com.pratham.cloudstorage.ui_v2.devices.OtherDevicesScreen(
@@ -308,21 +347,11 @@ fun MainAppContainerV2(
                         )
 
                         screen.tab == AppTabV2.Settings -> SettingsScreenV2(
-                            guestAccessEnabled = guestAccessEnabled,
-                            memoryMode = memoryMode,
-                            relayBaseUrl = relayBaseUrl,
-                            onToggleGuestAccess = onToggleGuestAccess,
-                            onSetMemoryMode = onSetMemoryMode,
-                            themeMode = themeMode,
-                            onSetThemeMode = onSetThemeMode,
-                            onUpdateRelayBaseUrl = onUpdateRelayBaseUrl,
-                            onResetPassword = onResetPassword,
-                            onOpenBatterySettings = onOpenBatterySettings,
-                            onOpenNotificationSettings = onOpenNotificationSettings,
-                            onManageUsers = { showUsers = true },
-                            onReplayTutorial = { tour.start(); currentTab = AppTabV2.Host },
-                            onViewLogs = { showLogs = true },
-                            onOpenRemote = { currentTab = AppTabV2.Remote }
+                            onOpen = openPage,
+                            onOpenDevices = { currentTab = AppTabV2.Remote },
+                            devices = devices.devices,
+                            owner = library.owner,
+                            themeMode = themeMode
                         )
                     }
                 }
@@ -330,17 +359,28 @@ fun MainAppContainerV2(
         }
 
         viewingPath?.let { path ->
-            val open = viewing ?: shownFiles.folder?.entries.orEmpty().filter { com.pratham.cloudstorage.ui_v2.files.previewKind(it.document) != null }
+            // Home and the lists over the whole drive are always this phone's, whatever Files shows.
+            val here = viewingFrom != FilesSource.Folder
+            val key = if (here) selectedUri?.toString() else placeKey
+            val listed = when (viewingFrom) {
+                FilesSource.Folder -> shownFiles.folder?.entries
+                FilesSource.Recent -> library.recent
+                FilesSource.Favorites -> library.favorites?.mapNotNull { it.entry }
+                FilesSource.Search -> library.results?.entries
+            }
+            val open = viewing ?: listed.orEmpty().filter { com.pratham.cloudstorage.ui_v2.files.previewKind(it.document) != null }
                 .let { files -> files.indexOfFirst { it.path.relative == path }.takeIf { it >= 0 }?.let { files to it } }?.also { viewing = it }
             val close = { viewing = null; viewingPath = null }
-            if (viewingIn != placeKey) LaunchedEffect(placeKey) { close() } // Another drive, folder or device was chosen.
+            val device = devices.current.takeIf { !here }
+            if (viewingIn != key) LaunchedEffect(key) { close() } // Another drive, folder or device was chosen.
             else if (open != null) com.pratham.cloudstorage.ui_v2.files.FileViewerV2(
-                files = open.first, first = open.second, place = place,
-                onShowing = { viewingPath = it.path.relative }, onOpenElsewhere = if (devices.current != null) ({ deviceActions.openElsewhere(it.document) }) else onOpenFile, onClose = close,
-                onSave = if (devices.current?.may("DOWNLOAD") == true) ({ deviceActions.save(it.document) }) else null
+                files = open.first, first = open.second, place = if (here) phonePlace else place,
+                onShowing = { viewingPath = it.path.relative },
+                onOpenElsewhere = when { device != null -> ({ deviceActions.openElsewhere(it.document) }); here -> phoneActions::open; else -> onOpenFile }, onClose = close,
+                onSave = if (device?.may("DOWNLOAD") == true) ({ deviceActions.save(it.document) }) else null
             )
             // The folder changed hands or the file is gone: there is nothing to come back to.
-            else if (!shownFiles.loading && (shownFiles.folder != null || shownFiles.error != null)) LaunchedEffect(path) { close() }
+            else if (if (here) listed != null || library.driveUnread else !shownFiles.loading && (shownFiles.folder != null || shownFiles.error != null)) LaunchedEffect(path) { close() }
         }
 
         // Setup (G3d). New installs get the whole flow once; if the folder or the account goes missing later,
@@ -413,8 +453,25 @@ internal fun remoteRelayAddress(configured: String): String = configured.trim().
 /** Which screen the container shows; [MainAppContainerV2] animates only when this changes. */
 private data class ShownScreen(
     val tab: AppTabV2,
-    val users: Boolean,
-    val logs: Boolean,
+    val page: MorePage?,
     val loading: Boolean,
     val storageGone: Boolean,
 )
+
+/** Who can sign in besides the owner, for the list under Sharing. The page behind it reads them again to change them. */
+@Composable
+private fun rememberPeople(manager: ProfileManager): List<SharedWith>? {
+    var people by remember { mutableStateOf<List<SharedWith>?>(null) }
+    LaunchedEffect(manager) {
+        people = withContext(Dispatchers.IO) {
+            try { manager.locally(manager.ownerGeneration()) { listProfiles() }.filterNot { it.isOwner }.map { SharedWith(it.displayName, VaultRole.fromName(it.role)) } }
+            catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                // The page behind "Manage" says so and can report it.
+                com.pratham.cloudstorage.DebugEventLogger.failure("PEOPLE_SHORT_LIST", error)
+                null
+            }
+        }
+    }
+    return people
+}

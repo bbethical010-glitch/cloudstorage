@@ -21,9 +21,6 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
-import com.pratham.cloudstorage.AuditAction
-import com.pratham.cloudstorage.AuditEvent
-import com.pratham.cloudstorage.AuditStatus
 import com.pratham.cloudstorage.CanonicalStoragePath
 import com.pratham.cloudstorage.HostReachability
 import com.pratham.cloudstorage.NativeDocument
@@ -40,6 +37,13 @@ import com.pratham.cloudstorage.ui_v2.components.weather.WeatherState
 import com.pratham.cloudstorage.ui_v2.screens.FilesScreenV2
 import com.pratham.cloudstorage.ui_v2.screens.HomeScreenV2
 import com.pratham.cloudstorage.ui_v2.screens.SettingsScreenV2
+import com.pratham.cloudstorage.ui_v2.screens.AdvancedPage
+import com.pratham.cloudstorage.ui_v2.screens.AppearancePage
+import com.pratham.cloudstorage.ui_v2.screens.FilesTab
+import com.pratham.cloudstorage.ui_v2.screens.HelpPage
+import com.pratham.cloudstorage.ui_v2.screens.KeepRunningPage
+import com.pratham.cloudstorage.ui_v2.screens.PasswordPage
+import com.pratham.cloudstorage.ui_v2.screens.PrivacyPage
 import com.pratham.cloudstorage.ui_v2.screens.SetupFlowV2
 import com.pratham.cloudstorage.ui_v2.screens.SetupStep
 import com.pratham.cloudstorage.ui_v2.screens.SharedAccessControlScreenV2
@@ -78,10 +82,8 @@ class GraphiteA11yAudit {
             HomeScreenV2(
                 isNodeRunning = true, isNodeStarting = false, tunnelStatus = "Connected", shareCode = "7KQ29F4M",
                 consoleUrl = "https://enablit.onrender.com/#/c/7KQ29F4M", folderUri = Uri.parse("content://x/tree/primary%3ADocs%2FEnablit"),
-                cpu = "12%", memory = "184 MB", speed = "2.4 MB/s",
-                recentEvents = listOf(AuditEvent(actor = "owner", action = AuditAction.FILE_UPLOAD, path = "Photos/beach.jpg", sizeBytes = 2_400_000, durationMs = 900, status = AuditStatus.SUCCESS)),
                 onToggleNode = {}, onSelectFolder = {}, onCopyCode = {}, onShareInvite = { _, _ -> },
-                onNavigateToFiles = {}, onNavigateToTransfers = {}, onNavigateToShared = {}, onNavigateToVault = {}, weather = WeatherState.On,
+                onOpenFiles = {}, library = PhoneSamples.library, weather = WeatherState.On,
             )
         },
         "setup_account" to {
@@ -107,17 +109,28 @@ class GraphiteA11yAudit {
             TransfersScreenV2(TransferSnapshot(listOf(
                 TransferItem("a", "holiday.mov", 62_000_000, 140_000_000, false, now, status = TransferStatus.ACTIVE, speedBps = 1_800_000),
                 TransferItem("c", "big.zip", 10_000_000, 90_000_000, true, now, status = TransferStatus.INTERRUPTED))),
-                onCancelTransfer = {}, onClearHistory = {})
+                onCancelTransfer = {}, onClearHistory = {}, events = PhoneSamples.events, owner = "Sam")
         },
         "sharing" to {
             SharedAccessControlScreenV2(shareCode = "7KQ29F4M", onCopyCode = {}, consoleUrl = "https://enablit.onrender.com/#/c/7KQ29F4M",
-                onShareInvite = { _, _ -> }, currentFolderPath = "Docs/Enablit", onManageUsers = {})
+                onShareInvite = { _, _ -> }, onManageUsers = {}, people = PhoneSamples.people)
         },
         "more" to {
-            SettingsScreenV2(guestAccessEnabled = true, memoryMode = "Balanced", relayBaseUrl = "https://enablit.onrender.com",
-                onToggleGuestAccess = {}, onSetMemoryMode = {}, onUpdateRelayBaseUrl = {}, onResetPassword = {},
-                onOpenBatterySettings = {}, onOpenNotificationSettings = {}, onManageUsers = {}, onOpenRemote = {})
+            SettingsScreenV2(onOpen = {}, onOpenDevices = {}, devices = DeviceSamples.state().devices, owner = "Sam")
         },
+        "home_resting" to { PhoneSamples.Home(on = false, WeatherState.Off) },
+        "home_drive_gone" to { PhoneSamples.Home(on = true, WeatherState.NoFolder) },
+        "home_first_day" to { PhoneSamples.Home(on = false, WeatherState.Off, PhoneSamples.library.copy(recent = emptyList()), PhoneSamples.tour()) },
+        "files_recent" to { PhoneSamples.Files(FilesTab.Recent) },
+        "files_favorites" to { PhoneSamples.Files(FilesTab.Favorites) },
+        "files_bin" to { PhoneSamples.Files(FilesTab.Bin) },
+        "files_folder" to { PhoneSamples.Files(FilesTab.All, "Holiday/Day 1") },
+        "keep_running" to { KeepRunningPage("Balanced", {}, {}, {}, {}) },
+        "password" to { PasswordPage("Sam", {}, {}) },
+        "appearance" to { AppearancePage(ThemeMode.SYSTEM, {}, {}) },
+        "privacy" to { PrivacyPage({}) },
+        "help" to { HelpPage({}, {}) },
+        "advanced" to { AdvancedPage("https://enablit.onrender.com", {}, "12%", "184 MB", "2.4 MB/s", "Connected", {}) },
         "other_devices" to { OtherDevicesScreen(DeviceSamples.phone, DeviceSamples.state(), OtherDevicesActions.NONE, "7KQ29F4M", { null }, {}, {}, {}, {}) },
         "other_device_files" to { DeviceSamples.Files(DeviceSamples.state(DeviceSamples.laptop)) },
         "other_device_away" to { DeviceSamples.Files(DeviceSamples.away) },

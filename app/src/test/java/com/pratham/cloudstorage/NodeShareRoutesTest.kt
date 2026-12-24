@@ -55,7 +55,7 @@ class NodeShareRoutesTest {
             install(ContentNegotiation) { gson() }; install(DoubleReceive)
             routing {
                 nodeAuthorization(prefs)
-                route("/api") { nodeShareRoutes(prefs, shares, storage, onShareCreated = { created += it }) { _, token -> "http://localhost/#/share/$token?nodeId=test-node" } }
+                route("/api") { nodeShareRoutes(prefs, shares, storage, onShareCreated = { path, _ -> created += path }) { _, token -> "http://localhost/#/share/$token?nodeId=test-node" } }
             }
         }
     }

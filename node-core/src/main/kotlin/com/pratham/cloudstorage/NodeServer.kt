@@ -204,12 +204,26 @@ private fun Route.nodeSharedRoutes(host: NodeHost) = with(host) {
         verifiedUploads,
         nodeId = nodeId,
         storageId = { offlineHash("${nodeId()}\n${owner()}\n${storage.rootId}".toByteArray()) },
-        rootAvailable = storage::available, fileMutex = fileMutex, onUploaded = onUploaded)
+        rootAvailable = storage::available, fileMutex = fileMutex, onUploaded = { path, actor ->
+            AuditLogger.done(AuditAction.FILE_UPLOAD, path, actor)
+            onUploaded(path, actor)
+        })
     nodeOfflineRoutes(authStore, offlineStorage,
         nodeId = nodeId,
-        rootAvailable = storage::available, fileMutex = fileMutex)
+        rootAvailable = storage::available, fileMutex = fileMutex, onDone = { operation, path, actor ->
+            when (operation) {
+                "mkdir" -> AuditAction.FOLDER_CREATE
+                "rename" -> AuditAction.FILE_RENAME
+                "delete" -> AuditAction.FILE_DELETE
+                "upload" -> AuditAction.FILE_UPLOAD
+                else -> null
+            }?.let { AuditLogger.done(it, path, actor) }
+        })
     nodeShareRoutes(authStore, shareAuthority, shareStorage,
-        onShareCreated = { path -> AuditLogger.emit(AuditEvent(actor = "browser", action = AuditAction.SHARE_CREATED, path = path, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS)) }
+        // A link to the whole drive has an empty path, and an empty path means an invitation there.
+        onShareCreated = { path, actor -> AuditLogger.done(AuditAction.SHARE_CREATED, path.ifEmpty { "/" }, actor) },
+        onShareStopped = { actor -> AuditLogger.done(AuditAction.SHARE_REVOKED, "", actor) },
+        onShareUsed = { action, path -> AuditLogger.done(action, path.ifEmpty { "/" }, AuditLogger.LINK_VISITOR) }
     ) { request, token ->
         val origin = trustedShareOrigin(request.request.headers["Origin"], relayBaseUrl())
         "$origin/#/share/$token?nodeId=${nodeId()}&v=${NodeUrlBuilder.CONTRACT_VERSION}"
@@ -218,6 +232,7 @@ private fun Route.nodeSharedRoutes(host: NodeHost) = with(host) {
     nodeBinRoutes(bin, binWork) { action, detail, actor ->
         activity.emit("bin_$action", if (action == "restore") detail.substringAfterLast('/') else detail, actor,
             authorizationPaths = if (action == "restore") listOf(detail) else emptyList())
+        if (action == "restore") AuditLogger.done(AuditAction.FILE_RESTORE, detail, actor)
     }
 
     // Favorites (per person, kept on the host) and Recent (newest files from the search index).
@@ -248,8 +263,8 @@ private fun Route.nodeSharedRoutes(host: NodeHost) = with(host) {
             activity.emit(action, role, actor, authorizationPaths = emptyList())
             // G3: real signals for the setup's last step and the tour (owner-approved, emit only).
             when (action) {
-                "login", "invite_redeemed" -> AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.LOGIN_SUCCESS, path = "", sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
-                "invite_created" -> AuditLogger.emit(AuditEvent(actor = actor, action = AuditAction.SHARE_CREATED, path = "", sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS))
+                "login", "invite_redeemed" -> AuditLogger.done(AuditAction.LOGIN_SUCCESS, "", actor)
+                "invite_created" -> AuditLogger.done(AuditAction.SHARE_CREATED, "", actor)
             }
         }
     )

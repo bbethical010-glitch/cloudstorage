@@ -69,6 +69,8 @@ The texts "What Enablit shares" in both apps say so. **The privacy policy must s
 
 ## Release order (each step with the owner's approval)
 
+Merging to `main` rebuilds the relay on Render, so step 3 happens with the merge. It doesn't depend on steps 1 and 2.
+
 1. Back up D1, then migration `0009_route_traffic.sql`.
 2. The control API, then the dashboard. On the old database the new API fails check-ins with amounts, deleting
    a device, the clean-up job and the overview.

@@ -4,10 +4,13 @@ import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
 
 /** The numbers of all notices about files. They start at the time, so they also grow from one run of the app to the next. */
@@ -20,6 +23,7 @@ class NativeFilesViewModel(application: Application) : AndroidViewModel(applicat
     private val auth = authPrefs.asKeyValueStore()
     private val rootRevision = AtomicLong()
     val controller = NativeFilesController(viewModelScope, ::repository, notices = fileNoticeNumbers)
+    val library = PhoneLibrary(app, viewModelScope, controller::tell)
     private val rootListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == null || key == MainActivity.PREF_SELECTED_URI) invalidate()
     }
@@ -34,7 +38,7 @@ class NativeFilesViewModel(application: Application) : AndroidViewModel(applicat
 
     private fun invalidate() {
         rootRevision.incrementAndGet()
-        viewModelScope.launch(Dispatchers.Main.immediate) { controller.reset() }
+        viewModelScope.launch(Dispatchers.Main.immediate) { controller.reset(); library.reset() }
     }
 
     private fun repository(): NativeFileRepository {
@@ -55,7 +59,7 @@ class NativeFilesViewModel(application: Application) : AndroidViewModel(applicat
         val bin = NodeBin.store(app, tree)
         return NativeFileRepository(SafNativeDocuments(app, tree), moveToBin = { path ->
             bin.moveToBin(path.relative, owner?.profileId, owner?.displayName)
-        }) { write ->
+        }, done = library::changed) { write ->
             if (rootRevision.get() != revision || prefs.getString(MainActivity.PREF_SELECTED_URI, null) != raw ||
                 NodeSecurity.ownerGeneration(auth) != generation)
                 throw NativeFileProblem(
@@ -68,6 +72,58 @@ class NativeFilesViewModel(application: Application) : AndroidViewModel(applicat
             if (!grant) throw SecurityException("Storage grant unavailable")
         }
     }
+
+    /** What the screens do with this phone's files; [launch] opens one in another app. */
+    fun actions(launch: (uri: String, type: String) -> Unit) = object : PhoneFilesActions {
+        override fun look() = library.look()
+        override fun readAgain() = library.readAgain()
+        override fun search(words: String) = library.search(words)
+        override fun favorite(entry: NativeFileEntry, on: Boolean) = library.favorite(entry.path.relative, entry.document.name, on)
+        override fun forgetFavorite(path: String) = library.favorite(path, path.substringAfterLast('/'), false)
+        override fun open(entry: NativeFileEntry) = controller.openAnywhere(entry, launch)
+        override fun rename(entry: NativeFileEntry, name: String) = controller.renameAnywhere(entry, name)
+        override fun delete(entry: NativeFileEntry) = controller.deleteAnywhere(entry)
+        override fun move(entry: NativeFileEntry, destination: CanonicalStoragePath) = controller.moveAnywhere(entry, destination)
+        override suspend fun folders(path: CanonicalStoragePath) = this@NativeFilesViewModel.folders(path)
+        override fun putBack(item: BinItem) = library.putBack(item)
+        override fun emptyBin() = library.emptyBin()
+    }
+
+    /** A page photographed with the camera, into the open folder. [copy] writes it to the address it is given; [finished] runs once, saved or not. */
+    fun addScan(finished: () -> Unit, copy: (Uri) -> Unit) {
+        val open = controller.state.value.folder?.takeIf { it.document.canCreate && !VaultPathPolicy.isInVault(it.path) }
+        val tree = prefs.getString(MainActivity.PREF_SELECTED_URI, null)?.let(Uri::parse) ?: return finished()
+        viewModelScope.launch {
+            try {
+                val saved = withContext(Dispatchers.IO) {
+                    val documents = SafNativeDocuments(app, tree)
+                    val folder = open?.document ?: documents.root()
+                    val name = "Scan_${java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", java.util.Locale.US).format(java.util.Date())}.jpg"
+                    val made = DocumentsContract.createDocument(app.contentResolver, Uri.parse(documents.readUri(folder)), "image/jpeg", name) ?: throw java.io.IOException("Not created")
+                    try { copy(made) } catch (error: Exception) {
+                        // Half a page is of no use to anyone.
+                        try { DocumentsContract.deleteDocument(app.contentResolver, made) } catch (left: Exception) { DebugEventLogger.failure("SCAN_LEFTOVER", left) }
+                        throw error
+                    }
+                    val document = documents.reread(NativeDocument(DocumentsContract.getDocumentId(made), name, false))
+                    NativeFileEntry((open?.path ?: CanonicalStoragePath.parse("")).child(document.name), document)
+                }
+                withContext(Dispatchers.IO) { library.changed(AuditAction.FILE_UPLOAD, null, saved) }
+                controller.tell(true, "Page saved", "“${saved.document.name}” is ${open?.path?.segments?.lastOrNull()?.let { "in “$it”" } ?: "on your drive"}.")
+                controller.refreshQuietly(keepNotice = true)
+            } catch (error: CancellationException) { throw error }
+            catch (error: Exception) {
+                DebugEventLogger.failure("SCAN_SAVE", error)
+                controller.tell(false, "Couldn't save the page", "Check that your drive is plugged in and has space, then try again.", "SCAN_SAVE ${error::class.simpleName}")
+            }
+        }.invokeOnCompletion { finished() } // Also when the screen went away before it was saved.
+    }
+
+    /** The folders inside [path], for choosing where to move something. */
+    private suspend fun folders(path: CanonicalStoragePath): Result<List<NativeFileEntry>> = try {
+        Result.success(withContext(Dispatchers.IO) { repository().list(path).entries.filter { it.document.directory } })
+    } catch (error: CancellationException) { throw error }
+    catch (error: Exception) { DebugEventLogger.failure("FILES_FOLDERS", error); Result.failure(error) }
 
     override fun onCleared() {
         rootRevision.incrementAndGet()

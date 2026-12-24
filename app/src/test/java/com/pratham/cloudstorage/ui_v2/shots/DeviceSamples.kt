@@ -3,7 +3,6 @@ package com.pratham.cloudstorage.ui_v2.shots
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import com.pratham.cloudstorage.*
-import com.pratham.cloudstorage.ui_v2.devices.DeviceBar
 import com.pratham.cloudstorage.ui_v2.devices.ThisPhone
 import com.pratham.cloudstorage.ui_v2.screens.FilesScreenV2
 
@@ -35,6 +34,6 @@ internal object DeviceSamples {
         state = devices.files ?: files, folderUri = Uri.parse("content://x/tree/primary%3ADocs"),
         onNavigate = actions::navigate, onRefresh = actions::refresh, onCreateFolder = actions::createFolder, onRename = actions::renameFile, onDelete = actions::delete,
         onOpen = { actions.openElsewhere(it.document) }, onSelectStorageFolder = {}, onUploadFile = {}, onBack = {},
-        place = devices.place, deviceBar = { DeviceBar(phone, devices.current, {}) }, device = devices.current, actions = actions, onThisPhone = onThisPhone
+        place = devices.place, device = devices.current, actions = actions, onThisPhone = onThisPhone
     )
 }
