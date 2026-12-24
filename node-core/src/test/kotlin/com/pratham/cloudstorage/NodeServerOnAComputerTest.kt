@@ -32,6 +32,7 @@ import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -354,6 +355,19 @@ class NodeServerOnAComputerTest {
             assertEquals(1, part.headers.getAll(HttpHeaders.ContentType)?.size, path)
             assertEquals("and", part.bodyAsText())
         }
+    }
+
+    /** A download that changes routes halfway joins two answers only if both name the same version of the file. */
+    @Test fun aFileNamesItsVersionInWholeAndInPart() = computer { token ->
+        val file = File(drive, "Photos/beach.txt")
+        suspend fun version(range: String? = null) = client.get("/api/file-content?path=Photos/beach.txt") {
+            header("X-Session-Token", token); range?.let { header(HttpHeaders.Range, it) }
+        }.headers["X-File-Version"]
+        file.setLastModified(1_700_000_000_000)
+        val first = version()
+        assertEquals("11-1700000000000", first); assertEquals(first, version("bytes=4-"))
+        file.setLastModified(1_700_000_005_000)
+        assertNotEquals(first, version("bytes=4-"))
     }
 
     @Test fun nothingIsServedWithoutSigningInOrOutsideTheDrive() = computer { token ->

@@ -1598,6 +1598,37 @@ How it works: [OTHER_DEVICES](OTHER_DEVICES.md). Needs a phone and a computer (a
 - [ ] This phone's cloud off, app in the background during a long save: note how long Android lets it run.
 - [ ] TalkBack on the device bar, the list and the sign-in page.
 
+## Direct first, branch `feat/direct-first`
+
+### 2026-12-24 (21:47-22:26): vivo V2238 (Android 14), USB
+
+- **Setup:** debug APK `9869ca31…` from the branch merged with `main`, installed over the old one, data kept. The new relay and console ran on the Mac and the
+  phone reached them over the cable, so the live service was not touched. Real console in headless Chrome on the Mac, signed in as a temporary Viewer.
+  Direct data went over the air. Every file was compared by SHA-256.
+- **PASS**
+  - H1, same Wi-Fi: 21 bytes, 40 MB and 70 MB arrive whole, 0 bytes through the relay, `[ROUTE]` says direct. The link is up 0.2-1.2 s after sign-in.
+  - Five 8 MB files at once: all whole. 40 of 42 MB direct; one file waited 30 s for its turn and got 2 MB through the relay.
+  - A folder of five files as a zip: whole, 0 through the relay. Cancel stops the download.
+  - **Wi-Fi switched off during a 40 MB file and on again 25 s later:** the relay went on from the next byte, the direct link took over again (15 MB relay, 27 MB direct),
+    file whole, no error, longest pause 8.8 s.
+  - H2, phone on mobile data, Mac on Wi-Fi: 8 MB direct (over IPv6), whole, 19 s, 0 through the relay.
+  - The phone counted direct and relay data. No crash.
+- **Found and fixed in the console:** a file opened in the first second went through the relay (it now waits for the link); with several files at once, one that
+  only waited its turn was taken for a dead link after 8 s.
+- **Open: slow on this Wi-Fi.** 100-700 KB/s direct, where a plain copy got 800-1 500 KB/s (2.4 GHz, 100 ms ping to a phone in the same room). A Wi-Fi lock on the
+  phone was tried and gave no clear gain (446 against 570 KB/s, ping unchanged), so it was left out. Measure on a good network before changing anything.
+- **Left on the phone:** 23 unfinished entries in Activity (counted by another session). Many test downloads were broken off on purpose; whether a finished one can
+  also leave such an entry after a change of route was not checked.
+- **Cleanup:** person and files removed, live relay address and settings restored, cloud off as before.
+
+### Still DEFERRED_TESTS
+
+- [ ] TURN (a network that blocks direct connections): needs the live relay with this version, the local one has no TURN.
+- [ ] The same over the live relay after its release, with a browser on another network.
+- [ ] A 1 GB file in Chrome, Safari and Firefox: whole, memory stays low, the browser's private storage is empty some time later.
+- [ ] A folder with the connection cut halfway; a vault file; photo and PDF previews; an older app with the new console.
+- [ ] 20 downloads over at least four networks: how many were direct, TURN, relay. Compare with the dashboard after the next check-in.
+
 ## New layout of the phone app (2026-12-24): DEFERRED_TESTS
 
 How it works: [PHONE_LAYOUT](PHONE_LAYOUT.md). Test files only in an own subfolder.

@@ -3,6 +3,7 @@ import { canonicalPath, childPath } from '../../app/lib/offline/OfflineContext';
 import { decryptFilename, getVaultKey } from '../../app/lib/crypto';
 import { driveProblemIn, driveProblemOf } from '../../app/lib/driveProblems';
 import { sha256 } from '@noble/hashes/sha2.js';
+import type { DiskSpool } from './diskSpool';
 
 type Request = (path: string, init?: RequestInit) => Promise<Response>;
 
@@ -86,6 +87,8 @@ export interface DownloadReadOptions {
   expectedBytes?: number;
   onVerifying?: () => void;
   onVerified?: (actualSha256: string, bytes: number) => void;
+  /** Where a download that is too large for memory goes. Without it such a download is refused. */
+  openSpool?: () => Promise<DiskSpool>;
 }
 
 function expectedHashFromHeaders(response: Response): string | undefined {
@@ -98,10 +101,13 @@ function expectedHashFromHeaders(response: Response): string | undefined {
   } catch { throw new Error('Download hash metadata was invalid. No file was saved.'); }
 }
 
+/** What a page keeps in memory for one download. More goes to the disk, if the caller allows it. */
+export const MEMORY_DOWNLOAD_BYTES = 64 * 1024 * 1024;
+
 export async function readConsoleDownload(response: Response, onProgress: (bytes: number) => void, options: DownloadReadOptions = {}): Promise<Blob> {
   options.signal?.throwIfAborted();
   if (!response.ok) throw new Error(`Download failed (HTTP ${response.status}). No file was saved.`);
-  const maxBytes = 64 * 1024 * 1024;
+  const maxBytes = options.openSpool ? Number.MAX_SAFE_INTEGER : MEMORY_DOWNLOAD_BYTES;
   const length = response.headers.get('Content-Length');
   const declared = length === null ? undefined : Number(length);
   const expected = declared ?? options.expectedBytes;
@@ -119,7 +125,8 @@ export async function readConsoleDownload(response: Response, onProgress: (bytes
   }
   const reader = response.body?.getReader();
   if (!reader) throw new Error('Download body unavailable. No file was saved.');
-  const chunks: ArrayBuffer[] = [];
+  let chunks: ArrayBuffer[] = [];
+  let spool: DiskSpool | null = null;
   let received = 0;
   const digest = sha256.create();
   const expectedHash = options.expectedSha256?.toLowerCase() || expectedHashFromHeaders(response);
@@ -131,7 +138,12 @@ export async function readConsoleDownload(response: Response, onProgress: (bytes
       received += value.byteLength;
       if (received > maxBytes || (expected !== undefined && received > expected)) throw new Error('Download exceeded its declared size or the 64 MiB browser limit.');
       digest.update(value);
-      chunks.push(value.slice().buffer);
+      if (!spool && options.openSpool && received > MEMORY_DOWNLOAD_BYTES) {
+        spool = await options.openSpool();
+        for (const chunk of chunks) await spool.write(new Uint8Array(chunk));
+        chunks = [];
+      }
+      if (spool) await spool.write(value); else chunks.push(value.slice().buffer);
       onProgress(received);
     }
     if (expected !== undefined && received !== expected) throw new Error('Download was incomplete. No file was saved.');
@@ -139,9 +151,12 @@ export async function readConsoleDownload(response: Response, onProgress: (bytes
     const actualHash = [...digest.digest()].map(byte => byte.toString(16).padStart(2, '0')).join('');
     if (expectedHash !== undefined && (!/^[a-f0-9]{64}$/.test(expectedHash) || actualHash !== expectedHash)) throw new Error('Download hash verification failed. No file was saved.');
     options.onVerified?.(actualHash, received);
+    if (spool) return await spool.finish();
     return new Blob(chunks, { type: response.headers.get('Content-Type') || 'application/octet-stream' });
   } catch (error) {
     await reader.cancel().catch(() => {});
+    await spool?.discard();
+    if (error instanceof DOMException && error.name === 'QuotaExceededError') throw new Error('This device has no room left for the download. No file was saved.');
     throw error;
   } finally { reader.releaseLock(); }
 }

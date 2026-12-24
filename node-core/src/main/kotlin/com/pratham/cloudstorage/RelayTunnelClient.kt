@@ -77,7 +77,9 @@ class RelayTunnelHost(
     val openPeers: (sendSignal: suspend (String) -> Unit) -> PeerSignaling?,
     val onPing: (Long?) -> Unit = {},
     /** Where this device's own [nodeServer] listens. Requests carry sign-ins and files, so never a port that something else may hold. */
-    val localPort: Int = DEFAULT_PORT
+    val localPort: Int = DEFAULT_PORT,
+    /** Counts what goes through the relay. */
+    val traffic: RouteTraffic = RouteTraffic()
 )
 
 class RelayTunnelClient(
@@ -202,7 +204,9 @@ class RelayTunnelClient(
                             if (!challengeReceived) DebugEventLogger.log("WEBSOCKET_WAITING_FOR_CHALLENGE elapsedMs=${host.elapsedMs() - socketOpenedAt} frames=$frameCount")
                         }
                         val controlRequests = RelayControlRequests(this, localNodeClient, port = host.localPort) { response ->
-                            sendTextSafely(relayGson.toJson(response))
+                            val text = relayGson.toJson(response)
+                            sendTextSafely(text)
+                            host.traffic.add(DataRoute.RELAY, text.length.toLong())
                         }
 
                         try {
@@ -346,6 +350,7 @@ class RelayTunnelClient(
                                                 NodeLog.e(TAG, "Failed to parse binary START metadata", e)
                                             }
                                         } else {
+                                            host.traffic.add(DataRoute.RELAY, chunk.size.toLong())
                                             streamSessions[requestId]?.handlePacket(type, seqNum, chunk)
                                         }
                                     }
@@ -542,6 +547,7 @@ class RelayTunnelClient(
                     val bytesRead = channel.readAvailable(buffer, 0, buffer.size)
                     if (bytesRead > 0) {
                         credit?.take(bytesRead)
+                        host.traffic.add(DataRoute.RELAY, bytesRead.toLong())
                         if (requestId != null) {
                             // Binary Protocol: [16 bytes UUID][1 byte TYPE][4 byte Seq][binary data]
                             val packet = ByteArray(16 + 1 + 4 + bytesRead)

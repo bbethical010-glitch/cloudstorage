@@ -118,7 +118,8 @@ object ControlPlane {
             manufacturer = if (share) Build.MANUFACTURER?.take(40) else null,
             model = if (share) Build.MODEL?.take(60) else null,
             notificationsEnabled = notificationsOn,
-            fcmToken = if (notificationsOn) pushToken(app) else null
+            fcmToken = if (notificationsOn) pushToken(app) else null,
+            traffic = app.routeTraffic().totals()
         )
         val answer = signedPost(app, "/v1/node/checkin", ControlCheckinProtocol.body(payload))
         val response = ControlCheckinProtocol.parse(answer.text)
@@ -147,7 +148,10 @@ object ControlPlane {
         requests.withLock {
             val answer = signedPost(app, "/v1/node/forget", ControlCheckinProtocol.FORGET_BODY)
             val deleted = answer.status == 200 && ControlCheckinProtocol.parse(answer.text)?.ok == true
-            if (deleted) prefs(app).edit().putBoolean("forgotten", true).putBoolean("share_device_details", false).apply()
+            if (deleted) {
+                prefs(app).edit().putBoolean("forgotten", true).putBoolean("share_device_details", false).apply()
+                app.routeTraffic().forget()
+            }
             DebugEventLogger.log("CONTROL_FORGET status=${answer.status ?: "none"} error=${answer.error ?: "none"}")
             deleted
         }

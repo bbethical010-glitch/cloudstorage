@@ -42,6 +42,7 @@ const overview = {
   config: { remoteAccessEnabled: true, maintenanceBanner: '' },
   controlApi: { reachable: true, error: null, configured: true },
   turn: { configured: false, sampledAt: now - 4 * 60_000 },
+  traffic: { direct: 412e9, turn: 31e9, relay: 57e9, devices: 9 },
   attention: [
     { severity: 'critical', title: '2 abuse reports are open', detail: 'Review them before they age past 24 hours.', href: '/abuse' },
     { severity: 'warning', title: 'TURN is not configured on the relay', detail: 'Direct connections behind strict NAT will fall back to the relay.', href: '/relay' },

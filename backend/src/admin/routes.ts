@@ -250,6 +250,15 @@ async function fleetCounts(db: D1Database, now: number) {
   return { total: row?.total ?? 0, active24h: row?.active24h ?? 0, active7d: row?.active7d ?? 0, onlineNow: row?.onlineNow ?? 0, computers: row?.computers ?? 0 };
 }
 
+/** How much data took which route in the last 30 days, as phones and computers reported it. */
+async function routeTraffic(db: D1Database, now: number) {
+  const row = await db
+    .prepare('SELECT COALESCE(SUM(direct), 0) AS direct, COALESCE(SUM(turn), 0) AS turn, COALESCE(SUM(relay), 0) AS relay, COUNT(DISTINCT node_id) AS devices FROM node_traffic WHERE day >= ?1')
+    .bind(now - 30 * DAY)
+    .first<{ direct: number; turn: number; relay: number; devices: number }>();
+  return row ?? { direct: 0, turn: 0, relay: 0, devices: 0 };
+}
+
 dataRoutes.get('/overview', async (c) => {
   const db = c.env.CONTROL_DB;
   const now = Date.now();
@@ -280,6 +289,7 @@ dataRoutes.get('/overview', async (c) => {
     count(db, "SELECT COUNT(*) AS n FROM push_log WHERE status = 'sent' AND at >= ?1", now - DAY),
     count(db, "SELECT COUNT(*) AS n FROM push_log WHERE status != 'sent' AND at >= ?1", now - DAY),
   ]);
+  const traffic = await routeTraffic(db, now);
   const fcmConfigured = Boolean(parseServiceAccount(c.env.FCM_SERVICE_ACCOUNT));
 
   const latest = latestSample(latestRow);
@@ -345,6 +355,7 @@ dataRoutes.get('/overview', async (c) => {
     config: { remoteAccessEnabled: config.remote_access_enabled.value, maintenanceBanner: config.maintenance_banner.value },
     controlApi: { reachable: Boolean(health.data?.ok), error: health.error, configured: health.configured },
     turn,
+    traffic,
     attention,
   });
 });
@@ -632,7 +643,7 @@ dataRoutes.get('/audit', async (c) => {
 // ── System ──────────────────────────────────────────────────────────────────
 dataRoutes.get('/system', async (c) => {
   const db = c.env.CONTROL_DB;
-  const tables = ['nodes', 'node_events', 'relay_samples', 'admin_audit', 'abuse_reports', 'problem_reports', 'blocklist', 'admin_sessions', 'admin_credentials'];
+  const tables = ['nodes', 'node_events', 'node_traffic', 'relay_samples', 'admin_audit', 'abuse_reports', 'problem_reports', 'blocklist', 'admin_sessions', 'admin_credentials'];
   const counts = await db.batch(tables.map((t) => db.prepare(`SELECT COUNT(*) AS n FROM ${t}`)));
   const sizeProbe = await db.prepare('SELECT 1').run();
   return c.json({

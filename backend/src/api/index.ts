@@ -143,6 +143,34 @@ function pushTokenStatement(db: D1Database, nodeId: string, body: Record<string,
     .bind(nodeId, token, now);
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** 5 TB, more than a device moves between two check-ins: a made-up total can't drown the real ones. */
+const MOST_BETWEEN_CHECKINS = 5e12;
+
+/**
+ * Adds what moved since the last check-in to today, and keeps the new totals. Totals that went down are from a new
+ * installation and count from zero. The first totals ever seen only set the starting point.
+ */
+function trafficStatements(db: D1Database, nodeId: string, value: unknown, now: number): D1PreparedStatement[] {
+  if (!value || typeof value !== 'object') return [];
+  const given = value as Record<string, unknown>;
+  const totals = [given.direct, given.turn, given.relay].map((n) => intOrNull(n, 0, Number.MAX_SAFE_INTEGER));
+  if (totals.some((n) => n === null)) return [];
+  const since = (n: number, column: string) =>
+    `MIN(${MOST_BETWEEN_CHECKINS}, CASE WHEN ?3 >= traffic_direct AND ?4 >= traffic_turn AND ?5 >= traffic_relay THEN ?${n} - ${column} ELSE ?${n} END)`;
+  return [
+    db
+      .prepare(
+        `INSERT INTO node_traffic (day, node_id, direct, turn, relay)
+         SELECT ?1, node_id, ${since(3, 'traffic_direct')}, ${since(4, 'traffic_turn')}, ${since(5, 'traffic_relay')}
+         FROM nodes WHERE node_id = ?2 AND traffic_direct IS NOT NULL
+         ON CONFLICT(day, node_id) DO UPDATE SET direct = direct + excluded.direct, turn = turn + excluded.turn, relay = relay + excluded.relay`,
+      )
+      .bind(now - (now % DAY_MS), nodeId, ...totals),
+    db.prepare('UPDATE nodes SET traffic_direct = ?2, traffic_turn = ?3, traffic_relay = ?4 WHERE node_id = ?1').bind(nodeId, ...totals),
+  ];
+}
+
 app.post('/v1/node/checkin', async (c) => {
   const text = await readBody(c);
   if (text === null) return err(c, 413, 'too_large');
@@ -189,6 +217,7 @@ app.post('/v1/node/checkin', async (c) => {
     ),
     c.env.CONTROL_DB.prepare("INSERT INTO node_events (node_id, at, type) VALUES (?1, ?2, 'checkin')").bind(auth.nodeId, now),
     pushTokenStatement(c.env.CONTROL_DB, auth.nodeId, body, now),
+    ...trafficStatements(c.env.CONTROL_DB, auth.nodeId, body.traffic, now),
   ]);
 
   return c.json({ ok: true, blocked: Boolean(blocked), config: await readPublicConfig(c.env.CONTROL_DB), nextCheckinSeconds: 6 * 60 * 60 });
@@ -210,7 +239,7 @@ app.post('/v1/node/forget', async (c) => {
   const db = c.env.CONTROL_DB;
   if (!(await consumeNonce(db, `node:${auth.nonce}`, 2 * CLOCK_SKEW_MS))) return err(c, 401, 'replayed');
   await db.batch([
-    ...['push_tokens', 'node_events', 'push_log', 'notification_deliveries', 'nodes'].map((table) =>
+    ...['push_tokens', 'node_events', 'node_traffic', 'push_log', 'notification_deliveries', 'nodes'].map((table) =>
       db.prepare(`DELETE FROM ${table} WHERE node_id = ?1`).bind(auth.nodeId),
     ),
     db.prepare("DELETE FROM rate_limits WHERE key IN ('checkin:' || ?1, 'test-push:' || ?1)").bind(auth.nodeId),

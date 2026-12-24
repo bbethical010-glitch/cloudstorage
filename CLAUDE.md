@@ -124,7 +124,7 @@ UI notes:
   `render.yaml` sets it to 1 MiB.
 - On the Render free plan with `RELAY_DATA_DIR=/tmp`, relay state is lost on restart.
   Cold starts take 10–30 s.
-- TURN is optional (`RELAY_REQUIRE_TURN=false`). The current console does not
-  initialize its WebRTC hook, and the WebRTC path is not production-verified.
+- TURN is optional (`RELAY_REQUIRE_TURN=false`). The console downloads over WebRTC first, with the relay as
+  fallback ([DIRECT_FIRST](docs/production/DIRECT_FIRST.md)). Tried on one phone; TURN is not tested yet.
 - Filenames with spaces are sanitized to underscores.
 - No crash reporting is integrated yet.

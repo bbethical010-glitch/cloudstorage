@@ -4,6 +4,12 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-24 — Direct first, steps 1 and 2, branch `feat/direct-first` (owner request).** Data is counted by route (direct, TURN, relay), and the web console's downloads go straight to the phone, with the relay taking over in the middle of a file when needed. How it works, limits, release order: [DIRECT_FIRST](DIRECT_FIRST.md).
+  - **Now:** built and tested on a Mac. Tried on a real phone (V2238): on Wi-Fi, on mobile data, and with Wi-Fi cut during a file, every file whole ([ledger](DEVICE_TEST_LEDGER.md)). Nothing deployed.
+  - **Next:** the release order, each step with approval; then TURN over the live relay; then uploads. **Open:** direct downloads are slow on weak Wi-Fi.
+  - **Evidence:** on the final code: 589 app, 59 node-core, 105 relay and 129 desktop JVM tests (one runs on Windows only), 140 backend tests, relay-auth 425/425, debug and release APK and bundle (unsigned), both lints, `check:artifacts`, `tokens:check`, the dashboard review, `check_secrets.py`.
+    Not run: TURN, Safari and Firefox, anything live.
+  - **Found on the way:** the console redrew the page for every 16 KB piece, so a 70 MB direct download took 19 s in Chrome on the Mac; now about 7 s.
 - **2026-12-24 — Android 16 as the target, branch `feature/android-16-target` (owner request).** Google Play takes nothing below it since 31 August 2026. What changes, limits, phone checks: [ANDROID_16](ANDROID_16.md).
   - **Now:** built and tested on a Mac. Target and compile SDK 36, Android Gradle Plugin 8.9.1, Gradle 8.11.1; Back on menus and bottom sheets kept with Android's own temporary switch. No library, permission, service type or version number changed.
   - **Next:** the [phone checks](DEVICE_TEST_LEDGER.md) on Android 16, before a release. Merging rebuilds the relay on Render with the new Gradle.

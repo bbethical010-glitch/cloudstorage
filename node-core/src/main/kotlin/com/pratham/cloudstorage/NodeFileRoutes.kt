@@ -204,6 +204,7 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
             val rangeHeader = call.request.headers[HttpHeaders.Range]
             val isDownload = call.request.queryParameters["download"] == "true"
             val disposition = if (isDownload) "attachment" else "inline"
+            targetFile.version()?.let { call.response.header(FILE_VERSION_HEADER, it) }
 
             val reader = call.storagePrincipal().session.displayName
             if (rangeHeader != null) {
@@ -695,6 +696,15 @@ internal class MoveOutcome(val moved: Int, val stayed: List<Stayed>) {
 
     private companion object { const val NAMED = 100 }
 }
+
+/**
+ * Says which version of a file an answer is from. A download that changes routes halfway asks for the rest of the file,
+ * and joins the two parts only if both came from the same version.
+ */
+internal const val FILE_VERSION_HEADER = "X-File-Version"
+
+/** Null when the storage doesn't know when the file changed: then nothing says that two answers belong together. */
+private fun HostNode.version(): String? = lastModified.takeIf { it > 0 }?.let { "$size-$it" }
 
 private suspend fun serveRangeRequest(
     call: ApplicationCall,

@@ -5,6 +5,7 @@ export async function runHousekeeping(db: D1Database, now = Date.now()): Promise
   await db.batch([
     db.prepare('DELETE FROM relay_samples WHERE at < ?1').bind(now - 90 * DAY),
     db.prepare('DELETE FROM node_events WHERE at < ?1').bind(now - 90 * DAY),
+    db.prepare('DELETE FROM node_traffic WHERE day < ?1').bind(now - 90 * DAY),
     db.prepare('DELETE FROM nodes WHERE last_seen_at < ?1').bind(now - 365 * DAY),
     db.prepare('DELETE FROM request_nonces WHERE expires_at < ?1').bind(now),
     db.prepare('DELETE FROM auth_challenges WHERE expires_at < ?1').bind(now),

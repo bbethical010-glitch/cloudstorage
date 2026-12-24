@@ -32,7 +32,9 @@ data class CheckinPayload(
     /** Only from a computer: `macos` or `windows`, and the system's own name and version. */
     val platform: String? = null,
     val osName: String? = null,
-    val osVersion: String? = null
+    val osVersion: String? = null,
+    /** How much data took which route since the installation: amounts only. */
+    val traffic: TrafficTotals? = null
 )
 
 @Suppress("PropertyName")

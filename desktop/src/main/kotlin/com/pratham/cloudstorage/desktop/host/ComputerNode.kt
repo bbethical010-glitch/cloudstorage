@@ -311,7 +311,7 @@ class ComputerNode(
     private fun goOnline(run: Run) {
         var client: RelayTunnelClient? = null
         client = RelayTunnelClient(
-            RelayTunnelHost(data.accounts, data.signer::signChallenge, data.cache.toFile(), elapsedMs = { System.nanoTime() / 1_000_000 }, openPeers = { null }, onPing = { pings.value = it }, localPort = run.port),
+            RelayTunnelHost(data.accounts, data.signer::signChallenge, data.cache.toFile(), elapsedMs = { System.nanoTime() / 1_000_000 }, openPeers = { null }, onPing = { pings.value = it }, localPort = run.port, traffic = data.traffic),
             relayBaseUrl, run.id,
             onStatusChange = { status ->
                 // A tunnel that is being closed still reports; by then this is not its cloud any more.

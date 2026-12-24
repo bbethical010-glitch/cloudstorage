@@ -45,7 +45,10 @@ import { browserTransportController, type BrowserTransportMode } from '../../app
 import { useConsoleSession } from '../lib/useConsoleSession';
 import { createShare, listShares, revokeShare, type CreateShareParams, type ShareRecord } from '../lib/shareApi';
 import { driveProblemOf } from '../../app/lib/driveProblems';
-import { assertWholeZip, listConsoleFiles, readConsoleDownload, storageTitle } from '../lib/consoleFiles';
+import { assertWholeZip, listConsoleFiles, MEMORY_DOWNLOAD_BYTES, readConsoleDownload, storageTitle } from '../lib/consoleFiles';
+import { canSpool, openDiskSpool, removeLeftovers } from '../lib/diskSpool';
+import { readyForLargeFile } from '../lib/largeDownload';
+import { RouteLostError } from '../../app/lib/p2p/directStream';
 import { uploadManager, type SharedUploadContext } from '../../app/lib/upload/UploadManager';
 import { UploadAmbiguousError, UploadCancelledError } from '../../app/lib/upload/UploadManager';
 import { canonicalPath } from '../../app/lib/offline/OfflineContext';
@@ -88,6 +91,8 @@ const queueStatusLabel: Record<string, string> = {
   CANCELLED: 'Cancelled',
 };
 
+
+const PROGRESS_EVERY_MS = 100;
 
 export const WebConsoleV2: React.FC = () => {
   const params = useParams<{ shareCode?: string }>();
@@ -186,6 +191,7 @@ export const WebConsoleV2: React.FC = () => {
   const finishListing = useRef<(path: string) => void>(() => {});
   const requestedPath = useRef('/');
   const transferControllers = useRef(new Map<string, AbortController>());
+  useEffect(() => { void removeLeftovers(); }, []);
   const transferReasons = useRef(new Map<string, 'cancelled' | 'paused'>());
   const transferSessionId = useMemo(() => crypto.randomUUID(), [session?.token, session?.nodeId]);
   const transfers = useTransferRecords();
@@ -1114,23 +1120,45 @@ export const WebConsoleV2: React.FC = () => {
       if (isVault && (!key || item.isDirectory)) throw new Error('Encrypted vault download unavailable: unlock the vault and select an individual file.');
       const endpoint = item.isDirectory ? '/api/download-folder' : '/api/file-content';
       const sessionHash = await tokenDigest(session.token);
-      const response = await request(`${endpoint}?path=${encodeURIComponent(item.path)}`, { signal: controller.signal });
-      if (!response.ok) throw new Error(`Download failed (HTTP ${response.status}). No file was saved.`);
-      const contentLength = response.headers.get('Content-Length');
-      const totalBytes = contentLength && /^\d+$/.test(contentLength) ? Number(contentLength) : item.size;
-      const scope: TransferScope = { ...transferSessionScope, sourcePath: item.path, destinationPath: item.isDirectory ? `${item.name}.zip` : item.name, sessionHash };
-      transferStore.create({ id: transferId, name: item.name, direction: 'download', progress: 0, bytesTransferred: 0,
-        totalBytes, status: 'starting', timestamp: Date.now(), updatedAt: Date.now(), scope, expectedHash: item.sha256, batchId });
-      transferStore.update(transferId, { status: 'active' });
-      const received = await readConsoleDownload(response, bytes => {
-        transferStore.update(transferId, { bytesTransferred: bytes, totalBytes, progress: totalBytes ? Math.min(99, Math.floor(bytes * 100 / totalBytes)) : 0, status: 'active' });
-      }, {
-        signal: controller.signal,
-        expectedSha256: item.sha256,
-        expectedBytes: item.isDirectory ? undefined : item.size,
-        onVerifying: () => transferStore.update(transferId, { status: 'verifying' }),
-        onVerified: (actualHash, bytes) => transferStore.update(transferId, { actualHash, bytesTransferred: bytes, totalBytes: bytes }),
-      });
+      const large = !item.isDirectory && !isVault && item.size > MEMORY_DOWNLOAD_BYTES;
+      if (large) await readyForLargeFile(item.size, controller.signal);
+
+      let shown = 0; // Never goes back, also when a folder has to start again.
+      let drawnAt = 0;
+      let listed = false;
+      const read = async (directOnly: boolean) => {
+        const response = await request(`${endpoint}?path=${encodeURIComponent(item.path)}`, { signal: controller.signal, directOnly });
+        if (!response.ok) throw new Error(`Download failed (HTTP ${response.status}). No file was saved.`);
+        const contentLength = response.headers.get('Content-Length');
+        const totalBytes = contentLength && /^\d+$/.test(contentLength) ? Number(contentLength) : item.size;
+        if (!listed) {
+          const scope: TransferScope = { ...transferSessionScope, sourcePath: item.path, destinationPath: item.isDirectory ? `${item.name}.zip` : item.name, sessionHash };
+          transferStore.create({ id: transferId, name: item.name, direction: 'download', progress: 0, bytesTransferred: 0,
+            totalBytes, status: 'starting', timestamp: Date.now(), updatedAt: Date.now(), scope, expectedHash: item.sha256, batchId });
+          transferStore.update(transferId, { status: 'active' });
+          listed = true;
+        }
+        return readConsoleDownload(response, bytes => {
+          shown = Math.max(shown, bytes);
+          // The direct link brings small pieces: drawing the page for each of them would slow the download down.
+          if (performance.now() - drawnAt < PROGRESS_EVERY_MS) return;
+          drawnAt = performance.now();
+          transferStore.update(transferId, { bytesTransferred: shown, totalBytes, progress: totalBytes ? Math.min(99, Math.floor(shown * 100 / totalBytes)) : 0, status: 'active' });
+        }, {
+          signal: controller.signal,
+          expectedSha256: item.sha256,
+          expectedBytes: item.isDirectory ? undefined : item.size,
+          openSpool: directOnly && canSpool() ? openDiskSpool : undefined,
+          onVerifying: () => transferStore.update(transferId, { status: 'verifying' }),
+          onVerified: (actualHash, bytes) => transferStore.update(transferId, { actualHash, bytesTransferred: bytes, totalBytes: bytes }),
+        });
+      };
+      // A folder's zip is made on the way and can't be continued, so if the direct link breaks it starts again.
+      let received: Blob | null = null;
+      for (let tries = 0; item.isDirectory && !received && tries < 2 && browserTransportController.directReady; tries++) {
+        try { received = await read(true); } catch (error) { if (!(error instanceof RouteLostError)) throw error; }
+      }
+      received ??= await read(large);
       if (item.isDirectory) await assertWholeZip(received);
       const blob = key ? await decryptVaultFile(key, received) : received;
       controller.signal.throwIfAborted();

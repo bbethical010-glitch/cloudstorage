@@ -4,6 +4,7 @@ import com.pratham.cloudstorage.KeyValueStore
 import com.pratham.cloudstorage.NodeIdentityMaterial
 import com.pratham.cloudstorage.NodeSecurity
 import com.pratham.cloudstorage.NodeSigner
+import com.pratham.cloudstorage.RouteTraffic
 import java.io.Closeable
 import java.io.IOException
 import java.nio.channels.FileChannel
@@ -32,12 +33,18 @@ class ComputerData private constructor(
     private val accountsFile = FileStore(folder.resolve(NodeSecurity.PREFS_NAME + ".json"))
     private val settingsFile = FileStore(folder.resolve("cloud_storage_app.json"))
     private val vault = ComputerKeyVault(key) { settings }
+    private val trafficFile = FileStore(folder.resolve("route_traffic.json"))
 
     /** Accounts, sessions and invitations, for [NodeSecurity]. Throws [StoreDamaged]: don't offer a new setup then. */
     val accounts: KeyValueStore get() = accountsFile.usable()
     /** Settings, share links and the chosen drive. Throws [StoreDamaged]. */
     val settings: KeyValueStore get() = settingsFile.usable()
     val signer = NodeSigner(vault)
+    /** Only counters: a file that can't be read starts again at nothing. In a file of its own, as it is written while files move. */
+    val traffic: RouteTraffic by lazy {
+        try { trafficFile.usable() } catch (_: StoreDamaged) { trafficFile.clear() }
+        RouteTraffic(trafficFile)
+    }
 
     /** Unfinished uploads. */
     val uploads: Path get() = work("uploads")
@@ -67,6 +74,7 @@ class ComputerData private constructor(
         // Emptied through the store, not by deleting its file: what is in memory has to go too.
         part { settingsFile.clear() }
         part { vault.delete() }
+        part { traffic.forget(); trafficFile.clear() }
         part { accountsFile.clear(); NodeSecurity.resetLocalOwner(accountsFile) }
         part { PrivateFiles.removeLeftovers(folder) }
         for (name in listOf("uploads", "cache", "transfers", "drives")) part { deleteTree(folder.resolve(name)) }
