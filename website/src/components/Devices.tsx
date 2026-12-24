@@ -31,9 +31,9 @@ export function Devices() {
             <div className="flex items-center justify-between gap-2"><span className="grid size-14 place-items-center rounded-lg border-2 border-gs-outline bg-gs-surface"><Icon className="size-7" /></span>{mine === system && <span className="rounded bg-[#222629] px-2.5 py-1 font-head text-[13.5px] font-bold text-white">You’re on this one</span>}</div>
             <h3 className="mt-6 text-[30px] leading-none font-bold tracking-[-.035em]">{name}</h3>
             <p className="mt-2 mb-7 text-[16px]">{needs}</p>
-            {release ? <div className="mt-auto"><a href={`${DOWNLOADS}/${release.file}`} className="en-btn en-btn-red w-full">Download for {name}</a><p className="mt-4 text-[14.5px]">Test version {release.version}, {megabytes(release.bytes)}. <a className="underline underline-offset-4" href={link('/download/#install')}>How to install it</a></p></div>
-              : play ? <div className="mt-auto"><a href={STORES.googlePlay.href} className="en-btn en-btn-red w-full">Get it on Google Play</a><p className="mt-4 text-[14.5px]">Version {APP.version}</p></div>
-                : <div className="mt-auto"><span className="en-btn w-full" aria-disabled="true">Coming soon</span><p className="mt-4 text-[14.5px]">{system === 'android' ? 'It will be on Google Play. It isn’t there yet.' : 'It isn’t out yet.'}</p></div>}
+            {release ? <div className="mt-auto"><a href={`${DOWNLOADS}/${release.file}`} className="en-btn en-btn-red w-full">Download for {name}</a><p className="mt-4 text-[14.5px] md:min-h-[3em]">Test version {release.version}, {megabytes(release.bytes)}. <a className="underline underline-offset-4" href={link('/download/#install')}>How to install it</a>{system === 'windows' && <>. <a className="underline underline-offset-4" href={link('/download/#blocked')}>Some Windows 11 PCs block it</a></>}</p></div>
+              : play ? <div className="mt-auto"><a href={STORES.googlePlay.href} className="en-btn en-btn-red w-full">Get it on Google Play</a><p className="mt-4 text-[14.5px] md:min-h-[3em]">Version {APP.version}</p></div>
+                : <div className="mt-auto"><span className="en-btn w-full" aria-disabled="true">Coming soon</span><p className="mt-4 text-[14.5px] md:min-h-[3em]">{system === 'android' ? 'It will be on Google Play. It isn’t there yet.' : 'It isn’t out yet.'}</p></div>}
           </li>
         );
       })}
