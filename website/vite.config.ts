@@ -8,7 +8,7 @@ import tailwindcss from '@tailwindcss/vite';
  * without a router, and Android App Links keep /join and /.well-known/assetlinks.json at the root (base '/').
  * `npm run build` then prerenders each page (scripts/prerender.mjs) so the text is in the HTML.
  */
-export const PAGES = ['index', 'stencil', 'download', 'privacy', 'terms', 'conditions', 'deletion', 'support', 'join', '404'] as const;
+export const PAGES = ['index', 'download', 'about', 'founder', 'support', 'report', 'privacy', 'terms', 'conditions', 'deletion', 'join', '404'] as const;
 
 const input = Object.fromEntries(PAGES.map((page) => [
   page,

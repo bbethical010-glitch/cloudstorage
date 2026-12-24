@@ -24,7 +24,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
       type="button"
       onClick={flip}
       aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-      className={`grid size-11 cursor-pointer place-items-center rounded-lg text-gs-text-2 transition-colors hover:bg-gs-surface-2 hover:text-gs-text ${className}`}
+      className={`grid size-11 cursor-pointer place-items-center rounded-md text-gs-text transition-colors hover:bg-gs-surface-2 hover:text-gs-text ${className}`}
     >
       {theme === 'dark' ? <Sun aria-hidden className="size-[18px]" /> : <Moon aria-hidden className="size-[18px]" />}
     </button>

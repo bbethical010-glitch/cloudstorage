@@ -1,38 +1,26 @@
-import { CONTACT, LEGAL, SITE } from '../config';
-import { LogoMark } from './Logo';
-import { NAV_LINKS } from './Nav';
+import { LEGAL, SITE } from '../config';
 import { link } from '../lib/paths';
+import { SkyCanvas } from '../sky/SkyCanvas';
+import { SKIES, skyVars } from '../sky/skies';
+import { NAV } from './Nav';
+import { Socials } from './Socials';
 
+/** Every page ends at night. The stars join up under the pointer; a tap sends one falling. */
 export function Footer() {
   return (
-    <footer className="en-frame mt-auto pb-8">
-      <div className="en-inset">
-        <div className="en-container border-t border-gs-border pt-12">
-          <div className="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr]">
-            <div>
-              <a href={link("/")} className="inline-flex items-center gap-2.5" aria-label="Enablit home">
-                <LogoMark className="size-8" />
-                <span className="text-[20px] font-bold tracking-[-0.04em]">Enablit</span>
-              </a>
-              <p className="mt-3 max-w-sm text-[14.5px] leading-relaxed text-gs-text-2">{SITE.tagline} No NAS, no subscription, no account with us, and your files never come to us.</p>
-            </div>
-            <nav aria-label="Site">
-              <p className="en-eyebrow">Explore</p>
-              <ul className="mt-3 grid gap-2 text-[14.5px]">
-                {NAV_LINKS.map((l) => <li key={l.href}><a className="text-gs-text-2 hover:text-gs-text" href={l.href}>{l.label}</a></li>)}
-              </ul>
-            </nav>
-            <nav aria-label="Legal">
-              <p className="en-eyebrow">Legal &amp; help</p>
-              <ul className="mt-3 grid gap-2 text-[14.5px]">
-                {LEGAL.links.map((l) => <li key={l.href}><a className="text-gs-text-2 hover:text-gs-text" href={l.href}>{l.label}</a></li>)}
-                <li><a className="text-gs-text-2 hover:text-gs-text" href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a></li>
-              </ul>
-            </nav>
-          </div>
-          <p className="mt-12 font-mono text-[12px] text-gs-text-3">© {SITE.year} Enablit. Made for drives that deserve to be online.</p>
+    <footer className="en-sky en-frame border-t-2 border-gs-outline pt-20" data-sky="" style={skyVars(SKIES.off)}>
+      <SkyCanvas scene="off" sky={SKIES.off} />
+      <div className="en-container grid gap-10 md:grid-cols-[1.5fr_1fr_1fr]">
+        <div>
+          <p className="en-poster text-[clamp(2rem,3.4vw,3.2rem)]">{SITE.tagline}</p>
+          <Socials className="mt-6" />
         </div>
+        <nav aria-label="Pages"><ul className="grid gap-1 text-[17px]">{[...NAV, { label: 'The founder', href: link('/founder/') }].map((l) => <li key={l.label}><a href={l.href} className="en-link inline-flex min-h-9 items-center no-underline hover:underline">{l.label}</a></li>)}</ul></nav>
+        <nav aria-label="Legal"><ul className="grid gap-1 text-[17px]">{LEGAL.links.map((l) => <li key={l.href}><a href={l.href} className="en-link inline-flex min-h-9 items-center no-underline hover:underline">{l.label}</a></li>)}</ul></nav>
       </div>
+      <p className="en-container mt-14 text-[14.5px] opacity-80">© {SITE.year} Enablit. Google Play is a trademark of Google LLC. Mac is a trademark of Apple Inc. Windows is a trademark of Microsoft.</p>
+      <p aria-hidden className="en-giant -mx-[clamp(16px,2.6vw,40px)] mt-8 pb-[1.5vw]">Enablit</p>
+      <a href={link('/')} className="sr-only">Back to the start page</a>
     </footer>
   );
 }

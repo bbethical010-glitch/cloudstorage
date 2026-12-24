@@ -9,6 +9,6 @@ export interface Release { version: string; date: string; file: string; bytes: n
 export const DOWNLOADS = 'https://enablit-downloads.pratham07work.workers.dev';
 
 export const RELEASES: { macos: Release | null; windows: Release | null } = {
-  macos: null,
-  windows: null,
+  macos: { version: '1.0.0', date: 'December 24, 2026', file: 'Enablit-1.0.0-mac-arm64.dmg', bytes: 88962457, sha256: '9a85fefd45eb530893a27c638926055276296679dbec12635da4dd4aad6b5185' },
+  windows: { version: '1.0.0', date: 'December 24, 2026', file: 'Enablit-1.0.0-windows-x64.msi', bytes: 80043371, sha256: '6c9b886f2c1b897ac9a023e57499eba3efe43f29d6019c0c10f0f3f2d61e8b6e' },
 };

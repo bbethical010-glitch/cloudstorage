@@ -10,8 +10,8 @@ const disclaimer = (
 export function TermsOfServicePage() {
   return (
     <LegalLayout
-      eyebrow="Terms of Service"
-      title="Using Enablit's online services."
+      weather="waiting" hint="Blow the papers about"
+      title="Terms of Service"
       intro={<p>The Enablit app runs on your phone or computer. A few online services help it work from anywhere. These terms cover those services. Using the app itself is covered by the <a className="underline underline-offset-4" href={link("/conditions/")}>Terms &amp; Conditions</a>, and what we collect by the <a className="underline underline-offset-4" href={link("/privacy/")}>Privacy Policy</a>.</p>}
       sections={[
         { id: 'services', title: 'What these terms cover', body: (
@@ -64,8 +64,8 @@ export function TermsOfServicePage() {
 export function ConditionsPage() {
   return (
     <LegalLayout
-      eyebrow="Terms & Conditions"
-      title="Using the Enablit app."
+      weather="local" hint="Pull the cloud off the sun"
+      title="Terms & Conditions"
       intro={<p>These conditions are the agreement between you and {CONTACT.publisher} for installing and using the Enablit app. The online services the app uses are covered by the <a className="underline underline-offset-4" href={link("/terms/")}>Terms of Service</a>. By installing or using Enablit you accept both.</p>}
       sections={[
         { id: 'licence', title: 'Your licence', body: (

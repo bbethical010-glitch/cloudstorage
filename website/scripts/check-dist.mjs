@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const problems = [];
 const must = ['index.html', '404.html', '.nojekyll', 'favicon.svg', 'robots.txt', '.well-known/assetlinks.json',
-  'stencil/index.html', 'download/index.html', 'privacy/index.html', 'terms/index.html', 'conditions/index.html', 'deletion/index.html', 'support/index.html', 'join/index.html'];
+  'brand/icon-192.png', 'brand/share.png', 'download/index.html', 'about/index.html', 'founder/index.html', 'report/index.html', 'privacy/index.html', 'terms/index.html', 'conditions/index.html', 'deletion/index.html', 'support/index.html', 'join/index.html'];
 for (const f of must) if (!existsSync(join(dist, f))) problems.push(`missing ${f}`);
 
 try {
@@ -33,8 +33,12 @@ for (const [, system, body] of releases.matchAll(/^  (macos|windows): \{(.*?)\}/
   const value = (name) => new RegExp(`${name}: '([^']*)'`).exec(body)?.[1] ?? '';
   const [version, file, sha256] = ['version', 'file', 'sha256'].map(value);
   if (file !== `Enablit-${version}-${system === 'macos' ? 'mac-arm64.dmg' : 'windows-x64.msi'}` || !/^[0-9a-f]{64}$/.test(sha256)) problems.push(`releases.ts: ${system} isn't a whole release`);
-  else if (!readFileSync(join(dist, 'download/index.html'), 'utf8').includes(sha256)) problems.push(`download/index.html: no checksum for ${system}`);
+  else if (!readFileSync(join(dist, 'download/index.html'), 'utf8').toLowerCase().includes(sha256)) problems.push(`download/index.html: no checksum for ${system}`);
 }
 
 if (problems.length) { console.error(`dist check failed:\n  ${problems.join('\n  ')}`); process.exit(1); }
+// Facts only the owner knows. They don't stop a local build, but the site shouldn't be published without them.
+const config = readFileSync(join(dist, '..', 'src/config.ts'), 'utf8');
+const blanks = [[/placeholder: true/, 'support email, publisher and law (CONTACT)'], [/photo: ''/, "founder's photo"], [/storyApproved: false/, "founder's story (only suggested so far)"], ...[...config.matchAll(/name: '([^']+)', href: ''/g)].map((m) => [/./, `${m[1]} address`])].filter(([re]) => re.test(config)).map(([, what]) => what);
+if (blanks.length) console.warn(`still to fill in (src/config.ts): ${blanks.join(', ')}`);
 console.log(`dist check passed: ${must.length} required files, prerendered pages, no third-party hosts.`);

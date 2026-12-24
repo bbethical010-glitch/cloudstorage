@@ -47,6 +47,13 @@
   --color-gs-ft-document: var(--gs-ft-document);
   --color-gs-ft-code: var(--gs-ft-code);
   --color-gs-ft-folder: var(--gs-ft-folder);
+  --color-gs-outline: var(--gs-outline);
+  --color-gs-hard-shadow: var(--gs-hard-shadow);
+  --color-gs-tint-red: var(--gs-tint-red);
+  --color-gs-tint-mustard: var(--gs-tint-mustard);
+  --color-gs-tint-blue: var(--gs-tint-blue);
+  --color-gs-tint-green: var(--gs-tint-green);
+  --color-gs-tint-violet: var(--gs-tint-violet);
   --color-gs-scrim-shadow: var(--gs-scrim-shadow);
   --radius-gs-button: var(--gs-radius-button);
   --radius-gs-input: var(--gs-radius-input);
@@ -55,13 +62,6 @@
   --radius-gs-sheet: var(--gs-radius-sheet);
 }
 
-@theme {
-  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-headline: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --shadow-gs-float: 0 8px 24px var(--gs-scrim-shadow), 0 1px 3px var(--gs-scrim-shadow);
-}
 
 
 /* ---- Weather core element (G2): timings match docs/design/redesign/v2/element.js; 0% is the rest pose ---- */

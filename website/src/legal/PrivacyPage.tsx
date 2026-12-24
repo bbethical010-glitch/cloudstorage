@@ -1,12 +1,15 @@
 import { CONTACT, SERVICES } from '../config';
 import { LegalLayout, Mail } from './LegalLayout';
 import { link } from '../lib/paths';
+import { SKIES } from '../sky/skies';
+
+const UMBRELLA = { ...SKIES.busy, field: '#7552A3', soft: '#8A68B6' };
 
 export function PrivacyPage() {
   return (
     <LegalLayout
-      eyebrow="Privacy Policy"
-      title="Your files stay yours."
+      weather="busy" scene="umbrella" sky={UMBRELLA} hint="Your files stay dry. Move the umbrella"
+      title="Privacy Policy"
       intro={<p>Enablit turns your Android phone or your computer into your own cloud. This policy explains what stays with you, the small amount of information the app sends so its online services work, and the choices you have. It covers the Enablit apps for Android, Mac and Windows, their online services and this website.</p>}
       sections={[
         { id: 'short', title: 'The short version', body: (
@@ -93,9 +96,10 @@ export function PrivacyPage() {
             <p>File names, people's names, passwords and links are taken out before it is sent. A report isn't linked to your phone or computer, so deleting its record doesn't delete a report. We delete reports after 90 days. To limit abuse we also keep a scrambled (hashed) form of the sender's IP address.</p>
           </>
         ) },
-        { id: 'reports', title: 'Reports of misuse', body: (
-          <p>If someone reports a share link for abuse, we keep the reported link, the reason, any details and contact address they choose to give, and a scrambled (hashed) form of their IP address, so we can act on the report and prevent spam. Reports are deleted up to 12 months after they are resolved.</p>
-        ) },
+        { id: 'reports', title: 'What you write to us on this website', body: (<>
+          <p>The form on the Report page only sends something when you press the button. For a problem, a complaint or an idea we get your text, and your email address if you add it. When the form opens your own email app instead, you send it like any other email, and we see the address it comes from.</p>
+          <p>If someone reports a share link for abuse, we keep the reported link, the reason, any details and contact address they choose to give, and a scrambled (hashed) form of their IP address, so we can act on the report and prevent spam. Reports about a shared link are deleted up to 12 months after they are resolved, and other messages sent with the form after 90 days.</p>
+        </>) },
         { id: 'never', title: 'What we never do', body: (
           <ul>
             <li>We don't sell or rent information about you.</li>
