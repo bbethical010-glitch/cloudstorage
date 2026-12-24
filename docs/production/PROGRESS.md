@@ -5,7 +5,7 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 ## Resume pointer
 
 - **2026-12-24 — Other devices in the app, step 1, branch `feat/other-devices` (owner request, mock-up approved).** The phone app opens a computer's or another phone's files in its own Files tab instead of the browser. How it works, limits, next steps: [OTHER_DEVICES](OTHER_DEVICES.md).
-  - **Now:** built and tested on a Mac; installed on a phone, where it opens and shows the new page. Opening another device from a phone is still to be tried. Nothing deployed. No change to the online service or to what other devices answer.
+  - **Now:** built and tested on a Mac; installed on a phone, where it opens and shows the new page. The owner opened the laptop's files from it. PR #59. Nothing deployed. No change to the online service or to what other devices answer.
   - **Next:** a phone with a computer ([ledger](DEVICE_TEST_LEDGER.md)), then steps 2 to 4, each drawn first.
   - **Evidence:** 846 JVM tests, none failed, one skipped (app 569, node-core 45, relay 105, desktop 127), among them the new client against the real computer cloud through the real relay; 94 screen tests; `:app:lintDebug`, `tokens:check`, `check_secrets.py`.
     Test APK `10847acf…`. Also a release APK and bundle with their lint, the browser suite 410/410 and `check:artifacts`; the web console is unchanged.
