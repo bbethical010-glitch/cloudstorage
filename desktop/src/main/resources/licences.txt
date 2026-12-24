@@ -23,6 +23,8 @@ SLF4J: Copyright (c) 2004-2022 QOS.ch
 React and React DOM: Copyright (c) Facebook, Inc. and its affiliates
 React Router: Copyright (c) React Training LLC 2015-2019, Remix Software Inc. 2020-2021, Shopify Inc. 2022-2023
 noble hashes: Copyright (c) 2022 Paul Miller
+The loading screen, from Uiverse.io: Copyright (c) SelfMadeSystem (SelfMadeSystem)
+The web page’s loading squares, from Uiverse.io: Copyright (c) ZacharyCrespin (Zachary Crespin)
 
 BSD LICENSE
 Skia: Copyright (c) 2011 Google Inc. With FreeType, HarfBuzz, ICU, libjpeg-turbo, libpng, libwebp, Expat and zlib. This software is based in part on the work of the Independent JPEG Group and of the FreeType Team (https://freetype.org).

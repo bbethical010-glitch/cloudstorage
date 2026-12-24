@@ -46,6 +46,9 @@ The owner approved the final mock-up on 2026-12-23 ("Yes, build it"). The app is
   - Left out of the phone's More page until the owner says otherwise: Connect another phone, guests seeing the Public folder, phone performance.
   - More work than the version before: a Files page in the app itself (folders, search, add, rename, share, Bin), Getting started, and stopping a file that is moving.
 - Asked with it: opening at sign-in and staying awake are both **off** until the person switches them on.
+- **The loading screen (owner, 2026-12-24):** the same as the phone's and the web console's, "enablit" drawing itself in, then a short fade. One copy: `EnablitLoader.kt` in `:app`, through `sharedLook`.
+  It goes on for as long as Enablit is really opening (the Mac may be asking about the key), a click ends it early, and with "reduce motion" the word stands still. Started with the computer, without
+  its window, it is left out. What went wrong while opening can still be reported on top of it.
 
 ## The running cloud (`desktop/.../host/ComputerNode.kt`)
 

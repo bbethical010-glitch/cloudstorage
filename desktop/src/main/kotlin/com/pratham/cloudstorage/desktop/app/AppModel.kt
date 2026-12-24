@@ -110,6 +110,8 @@ class AppModel(
 
     fun open(atLogin: Boolean = false) {
         view.phase = Phase.OPENING
+        // Started with the computer, without its window: whoever opens it later has nothing to wait for.
+        if (atLogin) view.welcomed = true
         scope.launch {
             try {
                 val opened = withContext(Dispatchers.IO) {

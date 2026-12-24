@@ -87,6 +87,8 @@ data class About(val version: String, val ready: NewVersion? = null, val newest:
 /** Everything on the screen. [AppModel] writes it; screens only read it and call [Acts]. */
 class View {
     var phase by mutableStateOf(Phase.OPENING)
+    /** The loading screen has drawn its word once. It stays longer while Enablit is still opening. */
+    var welcomed by mutableStateOf(false)
     var broken by mutableStateOf<AppProblem?>(null)
     var brokenText by mutableStateOf("" to "")
     var stage by mutableStateOf<Stage>(Stage.Resting)
