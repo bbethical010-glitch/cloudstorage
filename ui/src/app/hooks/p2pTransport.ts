@@ -240,6 +240,7 @@ export class P2PTransport {
   private streamedReplies = new Map<string, StreamedReply>();
   /** Files being read over the direct link. Each has its own id, so several run side by side. */
   private directStreams = new Map<string, DirectStream>();
+  private linkHeardAt = 0;
   private _ready = false;
   private activeReceiver: P2PFileReceiver | null = null;
   // Deferred completion: stores sha256 when download_complete arrives before all bytes
@@ -572,6 +573,7 @@ export class P2PTransport {
       message => { if (control.readyState === 'open') control.send(JSON.stringify({ ...message, transferId: id })); },
       () => { this.directStreams.delete(id); },
       quietMs,
+      () => this.linkHeardAt,
     );
     this.directStreams.set(id, stream);
     const stop = () => stream.cancel();
@@ -820,6 +822,7 @@ export class P2PTransport {
 
     const direct = msgType === MSG_TYPE_DATA && data.byteLength >= 25 ? this.directStreams.get(transferId) : undefined;
     if (direct) {
+      this.linkHeardAt = Date.now();
       direct.data(Number(new DataView(data, 17, 8).getBigUint64(0, false)), bytes.subarray(25));
       return;
     }

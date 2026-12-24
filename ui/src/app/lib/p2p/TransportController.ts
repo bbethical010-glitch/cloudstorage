@@ -20,6 +20,8 @@ type P2PTransportLike = Pick<P2PTransport, 'ready' | 'fetch' | 'downloadFile'> &
 
 export interface BrowserTransportControllerOptions {
   getP2PTransport?: () => P2PTransportLike | null;
+  /** Whether the direct link is being set up right now. */
+  isConnecting?: () => boolean;
   httpFetch?: typeof fetch;
 }
 
@@ -38,6 +40,9 @@ function isFileRead(url: URL, method: string, options: ControllerFetchOptions): 
 
 /** Shorter than a person waits before they wonder. A folder's zip may need longer to list what is in it. */
 const FILE_QUIET_MS = 8_000;
+/** Right after sign-in the direct link needs about a second. A file opened then waits for it instead of using the relay. */
+const CONNECT_WAIT_MS = 4_000;
+const CONNECTING = ['connecting', 'signaling', 'ice-gathering', 'dc-opening'];
 const FOLDER_QUIET_MS = 30_000;
 
 const CONTROL_EXCLUSIONS = [
@@ -115,6 +120,7 @@ async function whenPhoneIsFree(send: () => Promise<Response>, options: RequestIn
 
 export class BrowserTransportController {
   private readonly getP2PTransport: () => P2PTransportLike | null;
+  private readonly isConnecting: () => boolean;
   private readonly httpFetch: typeof fetch;
   private currentMode: BrowserTransportMode = 'unknown';
   private readonly listeners = new Set<BrowserTransportListener>();
@@ -124,6 +130,7 @@ export class BrowserTransportController {
 
   constructor(options: BrowserTransportControllerOptions = {}) {
     this.getP2PTransport = options.getP2PTransport || (() => useWebRTCStore.getState().transport);
+    this.isConnecting = options.isConnecting || (() => CONNECTING.includes(useWebRTCStore.getState().connectionState));
     this.httpFetch = options.httpFetch || globalThis.fetch.bind(globalThis);
   }
 
@@ -205,7 +212,17 @@ export class BrowserTransportController {
     return !!p2p?.ready && !!p2p.openStream;
   }
 
-  private openFile(url: string | URL, parsed: URL, { directOnly, bypassP2P: _bypass, ...options }: ControllerFetchOptions): Promise<Response> {
+  /** Waits while the direct link is being set up, at most [ms]. False if there is none by then. */
+  async waitForDirect(ms: number, signal?: AbortSignal | null): Promise<boolean> {
+    const until = Date.now() + ms;
+    while (!this.directReady && this.isConnecting() && Date.now() < until) {
+      signal?.throwIfAborted();
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    return this.directReady;
+  }
+
+  private async openFile(url: string | URL, parsed: URL, { directOnly, bypassP2P: _bypass, ...options }: ControllerFetchOptions): Promise<Response> {
     const generation = this.generation;
     const resumable = parsed.pathname === '/api/file-content';
     const headersFrom = (offset: number) => {
@@ -213,6 +230,7 @@ export class BrowserTransportController {
       if (offset > 0) headers.set('Range', `bytes=${offset}-`);
       return headers;
     };
+    if (!(resumable && this.olderPhone)) await this.waitForDirect(CONNECT_WAIT_MS, options.signal);
     return openFileDownload({
       // Asked again for a large file, which can't come any other way, and the app may have been updated since.
       directReady: () => this.directReady && !(resumable && this.olderPhone && !directOnly),

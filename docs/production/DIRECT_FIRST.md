@@ -3,8 +3,8 @@
 **Owner's direction, 2026-12-24:** about 99% of the data goes straight between the devices and never touches Render. TURN is the
 second way, Render the last. A change of route must not be noticeable.
 
-The target is not reached or proven yet. Steps 1 and 2 are built on branch `feat/direct-first`; nothing is deployed, and no real
-phone has sent a file this way (H1 and H2 in the [ledger](DEVICE_TEST_LEDGER.md)). Don't advertise "direct" before those pass.
+The target is not reached yet. Steps 1 and 2 are built and passed on one phone, on Wi-Fi and on mobile data (H1 and H2 in the
+[ledger](DEVICE_TEST_LEDGER.md)). Nothing is deployed, and TURN is not tested. Don't advertise "direct" before it has worked on several networks.
 
 ## Steps
 
@@ -23,8 +23,10 @@ Until 3 to 6 are done, 99% is out of reach: all of those still use Render.
 
 1. `TransportController.fetch` recognises a whole file (`/api/file-content`) or folder (`/api/download-folder`) and hands it to
    `openFileDownload` (`ui/src/app/lib/p2p/fileDownload.ts`). The caller gets one ordinary `Response`.
-2. The direct link is used if it is up. WebRTC itself chooses between a truly direct path and TURN.
-3. If it breaks, or nothing arrives for 8 s (the longest pause a switch should cause), the relay is asked for the rest: `Range: bytes=<next>-`. The two parts are joined only if
+2. The direct link is used if it is up, for files of any size. While it is still being set up (about a second after sign-in), a file
+   waits for it for up to 4 s. Then the relay is used. WebRTC itself chooses between a truly direct path and TURN.
+3. If it breaks, or nothing arrives over it for 8 s (the longest pause a switch should cause; a file that only waits for its turn
+   among others gets up to 30 s), the relay is asked for the rest: `Range: bytes=<next>-`. The two parts are joined only if
    the total size and `X-File-Version` (size and time of the last change) are the same.
 4. While the relay helps, the direct link is asked in the background for a part 2 MiB ahead, and takes over when the relay gets
    there. If it doesn't answer, the relay goes on, and it is asked again later (after 2 s, then longer, at most 60 s). After three
@@ -78,4 +80,4 @@ The texts "What Enablit shares" in both apps say so. **The privacy policy must s
 ## Tests
 
 `direct-downloads.spec.ts` uses a real WebRTC connection inside one page, with a stand-in for the phone's side. `ComputerNodeTest` checks
-the version, the rest of a file and the counted bytes through the real relay. Neither replaces a phone on a real network.
+the version, the rest of a file and the counted bytes through the real relay. Neither replaces a phone on a real network; that is in the ledger.

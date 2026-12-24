@@ -25,6 +25,8 @@ export function safeHeaders(values: Record<string, unknown>): Headers {
 
 /** Bytes handed over at once. The phone has at most about 1 MB on its way, so this is also all that ever waits here. */
 const JOIN_BYTES = 1024 * 1024;
+/** The longest one file waits while others keep the link busy. */
+const TURN_WAIT_MS = 30_000;
 
 /**
  * A reply the phone streams over the direct link: `res-start`, data frames, then `download_complete` with the SHA-256.
@@ -49,6 +51,8 @@ export class DirectStream implements ByteSource {
     private readonly forget: () => void,
     /** How long nothing may arrive before the route counts as lost. */
     private readonly quietMs: number,
+    /** When anything last came over the link, for any file. Several files share it, and one may have to wait its turn. */
+    private readonly linkHeardAt: () => number = () => 0,
   ) {}
 
   // ---- What the phone sends ----
@@ -142,7 +146,15 @@ export class DirectStream implements ByteSource {
   /** Waits for the next thing to happen. Silence is a lost route: a dead connection can take half a minute to say so. */
   private news(): Promise<void> {
     return new Promise(resolve => {
-      const timer = setTimeout(() => this.fail(new RouteLostError('The direct connection went quiet.'), true), this.quietMs);
+      const since = Date.now();
+      let timer: ReturnType<typeof setTimeout>;
+      const check = () => {
+        const linkQuiet = Date.now() - Math.max(since, this.linkHeardAt());
+        if (linkQuiet >= this.quietMs || Date.now() - since >= Math.max(TURN_WAIT_MS, this.quietMs)) {
+          this.fail(new RouteLostError('The direct connection went quiet.'), true);
+        } else timer = setTimeout(check, this.quietMs - linkQuiet);
+      };
+      timer = setTimeout(check, this.quietMs);
       this.wake = () => { clearTimeout(timer); resolve(); };
     });
   }

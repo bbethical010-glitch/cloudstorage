@@ -44,6 +44,7 @@ export class DirectPhone {
   sentDirect = 0;
   version = 'v1';
   silent = false;
+  connecting = false;
   mostUnread = 0;
   private acked = new Map<string, number>();
   private dead = new Set<string>();
@@ -52,6 +53,7 @@ export class DirectPhone {
   constructor(private options: PhoneOptions) {
     this.controller = new BrowserTransportController({
       getP2PTransport: () => this.transport,
+      isConnecting: () => this.connecting,
       httpFetch: (async (url: string | URL, init?: RequestInit) => this.relay(new URL(String(url), location.href), init)) as typeof fetch,
     });
   }

@@ -1588,18 +1588,31 @@ How it works: [OTHER_DEVICES](OTHER_DEVICES.md). Needs a phone and a computer (a
 - [ ] This phone's cloud off, app in the background during a long save: note how long Android lets it run.
 - [ ] TalkBack on the device bar, the list and the sign-in page.
 
-## Direct first, branch `feat/direct-first` (2026-12-24): DEFERRED_TESTS
+## Direct first, branch `feat/direct-first`
 
-No phone was attached. How it works: [DIRECT_FIRST](DIRECT_FIRST.md). Needs a phone with the new app, a relay with the new console, and the
-browser's console open for the `[ROUTE]` lines.
+### 2026-12-24 (21:45-22:50): vivo V2238 (Android 14), USB
 
-- [ ] H1, same Wi-Fi: a 40 MB file arrives with a matching SHA-256; `[ROUTE]` says direct and 0 relay bytes.
-- [ ] H2, phone on mobile data: the same; note whether it was direct or TURN.
-- [ ] TURN on purpose (a network that blocks direct connections): the file arrives and the phone's log says `TURN`.
-- [ ] A 1 GB file in Chrome, Safari and Firefox: saved whole, memory stays low, the browser's private storage is empty some time later.
-- [ ] Five files at once. Cancel one: it stops on the phone too.
-- [ ] Turn the phone's Wi-Fi off halfway through a large file: no error, and the file is whole. Note the longest pause.
-- [ ] A folder: whole. Then again with the connection cut halfway.
-- [ ] A vault file and previews (photo, PDF, text).
-- [ ] An older app with the new console: files still arrive.
+- **Setup:** debug APK `9869ca31…` from the branch merged with `main`, installed over the old one, data kept. The new relay and console ran on the Mac and the
+  phone reached them over the cable, so the live service was not touched. Real console in headless Chrome on the Mac, signed in as a temporary Viewer.
+  Direct data went over the air. Every file was compared by SHA-256.
+- **PASS**
+  - H1, same Wi-Fi: 21 bytes, 40 MB and 70 MB arrive whole, 0 bytes through the relay, `[ROUTE]` says direct. The link is up 0.2-1.2 s after sign-in.
+  - Five 8 MB files at once: all whole. 40 of 42 MB direct; one file waited 30 s for its turn and got 2 MB through the relay.
+  - A folder of five files as a zip: whole, 0 through the relay. Cancel stops the download.
+  - **Wi-Fi switched off during a 40 MB file and on again 25 s later:** the relay went on from the next byte, the direct link took over again (15 MB relay, 27 MB direct),
+    file whole, no error, longest pause 8.8 s.
+  - H2, phone on mobile data, Mac on Wi-Fi: 8 MB direct (over IPv6), whole, 19 s, 0 through the relay.
+  - The phone counted direct and relay data. No crash.
+- **Found and fixed in the console:** a file opened in the first second went through the relay (it now waits for the link); with several files at once, one that
+  only waited its turn was taken for a dead link after 8 s.
+- **Open: slow on this Wi-Fi.** 100-700 KB/s direct, where a plain copy got 800-1 500 KB/s (2.4 GHz, 100 ms ping to a phone in the same room). A Wi-Fi lock on the
+  phone was tried and gave no clear gain (446 against 570 KB/s, ping unchanged), so it was left out. Measure on a good network before changing anything.
+- **Cleanup:** person and files removed, live relay address and settings restored, cloud off as before.
+
+### Still DEFERRED_TESTS
+
+- [ ] TURN (a network that blocks direct connections): needs the live relay with this version, the local one has no TURN.
+- [ ] The same over the live relay after its release, with a browser on another network.
+- [ ] A 1 GB file in Chrome, Safari and Firefox: whole, memory stays low, the browser's private storage is empty some time later.
+- [ ] A folder with the connection cut halfway; a vault file; photo and PDF previews; an older app with the new console.
 - [ ] 20 downloads over at least four networks: how many were direct, TURN, relay. Compare with the dashboard after the next check-in.

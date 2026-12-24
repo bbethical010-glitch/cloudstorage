@@ -106,6 +106,32 @@ test('a link that looks open but is dead costs one short pause, however large th
   expect(result.second).toBeLessThan(2_000);
 });
 
+test('a small file opened while the direct link is being set up waits for it, but not for long', async ({ page }) => {
+  await open(page);
+  const result = await page.evaluate(async () => {
+    const { DirectPhone, fileOf } = window.phones;
+    const phone = new DirectPhone({ files: { 'a.txt': fileOf(300) } });
+    phone.connecting = true;
+    const early = phone.get('a.txt');
+    await new Promise(resolve => setTimeout(resolve, 500));
+    await phone.connect(); phone.connecting = false;
+    const size = (await (await early).arrayBuffer()).byteLength;
+    const relayBefore = phone.relayRequests.length;
+    phone.hangUp(); phone.connecting = true; // Never gets there.
+    const started = performance.now();
+    await (await phone.get('a.txt')).arrayBuffer();
+    const waited = performance.now() - started;
+    phone.connecting = false;
+    const again = performance.now();
+    await (await phone.get('a.txt')).arrayBuffer();
+    return { size, relayBefore, waited, noLink: performance.now() - again, relay: phone.relayRequests.length };
+  });
+  expect(result).toMatchObject({ size: 300, relayBefore: 0, relay: 2 });
+  expect(result.waited).toBeGreaterThan(3_000);
+  expect(result.waited).toBeLessThan(6_000);
+  expect(result.noLink).toBeLessThan(1_000);
+});
+
 test('with neither route the download waits, and goes on when the relay is back', async ({ page }) => {
   await open(page);
   const result = await page.evaluate(async MB => {
@@ -168,6 +194,24 @@ test('five files at once all arrive whole', async ({ page }) => {
     return { same, relay: phone.relayRequests.length };
   }, MB);
   expect(result).toEqual({ same: [true, true, true, true, true], relay: 0 });
+});
+
+test('a file that waits its turn while another keeps the link busy stays on it', async ({ page }) => {
+  await open(page);
+  const result = await page.evaluate(async MB => {
+    const { DirectPhone, fileOf, sha } = window.phones;
+    const files = { 'waits.bin': fileOf(3 * MB, 1), 'busy.bin': fileOf(3 * MB, 2) };
+    let held = 0;
+    // On a slow phone's Wi-Fi one of five files got nothing for over 8 s while the others were arriving.
+    const phone = new DirectPhone({ files, beforePiece: async offset => {
+      if (offset === 65 * 16_348 && !held++) await new Promise(resolve => setTimeout(resolve, 12_000));
+      else if (offset > MB) await new Promise(resolve => setTimeout(resolve, 60));
+    } });
+    await phone.connect();
+    const same = await Promise.all(Object.entries(files).map(async ([name, file]) => await sha(new Uint8Array(await (await phone.get(name)).arrayBuffer())) === await sha(file)));
+    return { same, held: held > 0, relay: phone.relayRequests.length };
+  }, MB);
+  expect(result).toEqual({ same: [true, true], held: true, relay: 0 });
 });
 
 test('cancel stops both sides, on either route', async ({ page }) => {
