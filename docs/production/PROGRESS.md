@@ -4,6 +4,11 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-24 — New logo in the apps, and every version 1.0.0, branch `feat/new-logo-1.0.0` (owner request).** The "e" with the USB plug from the website replaces the sun and cloud: Android launcher (also themed icons), Play Store picture, Mac and Windows icons, the computer app's window, the web console's tab.
+  - **One source:** `scripts/launcher-icons.mjs` writes them all (`npm run icons:launcher`); `tokens:check` notices a stale one. The weather drawings inside the apps show the cloud's state and stay.
+  - **Versions:** app `1.18` to `1.0.0` (`versionCode` stays 18: Android and Play go by it, and it may never go down), computers `1.0.1` to `1.0.0`, `ui` and `backend` packages to `1.0.0`.
+  - **Before publishing the installers:** 1.0.0 and 1.0.1 with the old logo are already online, and `publish:desktop` never replaces a version. Windows doesn't install 1.0.0 over 1.0.1, and nobody on 1.0.1 is told about it.
+  - **Evidence:** app, node-core, relay build and desktop tests, 140 backend tests, debug and release APK and bundle, both lints, `tokens:check`, relay-auth, `check:artifacts`. The icon was drawn by Android's own code (Robolectric). Not run: a phone, the Mac and Windows installers (CI builds them), Windows' title bar.
 - **2026-12-24 — Direct first, steps 1 and 2, branch `feat/direct-first` (owner request).** Data is counted by route (direct, TURN, relay), and the web console's downloads go straight to the phone, with the relay taking over in the middle of a file when needed. How it works, limits, release order: [DIRECT_FIRST](DIRECT_FIRST.md).
   - **Now:** built and tested on a Mac. Tried on a real phone (V2238): on Wi-Fi, on mobile data, and with Wi-Fi cut during a file, every file whole ([ledger](DEVICE_TEST_LEDGER.md)). Nothing deployed.
   - **Next:** the release order, each step with approval; then TURN over the live relay; then uploads. **Open:** direct downloads are slow on weak Wi-Fi.

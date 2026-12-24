@@ -103,7 +103,7 @@ const xml = (t) => ['<?xml version="1.0" encoding="utf-8"?>', `<!-- ${HEADER} --
   // Launcher icon (owner choice B, G5): the weather mark in dark-theme colours on every theme. Written to the
   // light file only, so values-night never overrides it and the icon looks the same in light and dark mode.
   ...(t === 'light' ? [
-    `    <color name="graphite_icon_bg">${tokens.color.dark.surface}</color>`,
+    `    <color name="graphite_icon_bg">${tokens.color.light.primary}</color>`,
     `    <color name="graphite_icon_sun">${tokens.color.dark.secondary}</color>`,
     `    <color name="graphite_icon_line">${tokens.color.dark.text}</color>`] : []),
   '</resources>', ''].join('\n');
