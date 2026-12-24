@@ -42,7 +42,7 @@ Found on the way:
 **Also before the computer app is released:** the privacy page (`https://enablit.pages.dev/privacy/`, still a draft) speaks only of phones. It has to say what a computer sends.
 The computer app must not be released before the backend either: the live API refuses its check-ins (it would go on working, but unseen and without pause).
 
-- **On 2026-12-24 the live API was older than `main`:** `/v1/node/forget` answered 404. `0006` and `0007` may be waiting too; the same steps apply all of them.
+- **Done on 2026-12-24:** `0006`, `0007` and `0008` are applied, and the API and dashboard are released from `main`. All 9 live checks passed.
 - **`main`'s API did not start** in Cloudflare's local runtime: its main file exported a text (`FORGET_BODY`), which the runtime refuses. Tests and `--dry-run` don't start a Worker. Fixed here, with `entry-points.test.ts`.
   Don't deploy the API from a `main` without this fix.
 
