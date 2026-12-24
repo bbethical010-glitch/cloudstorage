@@ -16,13 +16,15 @@ npm run preview   # serve dist/ at http://localhost:4181, the way GitHub Pages w
 - **Skies** (`src/sky/`): the apps' nine weather states, each with its own colour field, moving canvas (`SkyCanvas`) and
   drawing (`WeatherSymbol`). Every page opens under one (`src/pages/PageSky.tsx`). They answer pointer, touch and keyboard, sleep
   off screen, and stand still under reduced motion.
-- **Home** (`src/home/`): `Hero` is the owner's ribbon template (`src/components/ui/helix-ribbon-hero.tsx`); `PlugIn` is the
+- **Home** (`src/home/`): `Hero` is the owner's ribbon template (`src/components/ui/helix-ribbon-hero.tsx`), which ends in
+  `AppShow`: the real app on a laptop and a phone, with buttons that work and a sky that follows its screen; `PlugIn` is the
   plug-a-drive-in toy; `WeatherBoard` explains the nine symbols and is also the help page's first answer.
 - **Loading screen** (`src/lib/boot.ts`, drawn in `index.html`): home page only, on arriving and on reload. It follows the fonts and
   ribbon pictures as they load, lifts after 3.5 s or so whatever happens, and any tap, key or scroll skips it. No storage is used.
 - **Smoothness:** the ribbon follows the scroll on a spring, skies blend into each other, blocks ease in once (`src/lib/reveal.ts`) and pages
   fade into each other where the browser can (`@view-transition`). All of it is off under reduced motion.
-- **Pictures:** `scripts/ribbon.mjs` draws the ribbon (six real app screens from `scripts/art/screens/`, with example files).
+- **Pictures:** `scripts/art/screens/` holds real screens of the apps, with example files. `scripts/screens.mjs` makes the ones on the
+  laptop and phone from them (and says how they were drawn); `scripts/ribbon.mjs` draws the ribbon with six of them.
   `scripts/brand.mjs` writes the favicon, icons and share picture from the mark in `src/brand/Mark.tsx`. Both are run by hand.
 - **The new mark is only on this website so far.** The apps still use the one from `scripts/launcher-icons.mjs`.
 
