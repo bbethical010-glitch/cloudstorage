@@ -2,6 +2,8 @@ package com.pratham.cloudstorage.desktop.app
 
 import kotlin.test.assertEquals
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.isRoot
@@ -43,7 +45,7 @@ class ScreensTest {
     private val problem = AppProblem("Couldn't show", "LOAD")
 
     private fun view(phase: Phase = Phase.ON, change: View.() -> Unit = {}) = View().apply {
-        this.phase = phase; owner = "maya"; link = "https://easy-storage-relay.onrender.com/node/5f1c0a77b2d94e6c8a135f1c0a77b2d9"; driveHere = true
+        this.phase = phase; welcomed = phase != Phase.OPENING; owner = "maya"; link = "https://easy-storage-relay.onrender.com/node/5f1c0a77b2d94e6c8a135f1c0a77b2d9"; driveHere = true
         drive = DriveCard("Samsung T7", 1_200_000_000_000, 2_000_000_000_000, canRemove = true)
         found = listOf(this@ScreensTest.drive); pickedDrive = "a"; counts = { folders.toMap()[it] }
         homeFolders = Loaded.Here(folders.map { HomeFolder(it.first, it.second) })
@@ -75,7 +77,7 @@ class ScreensTest {
         "files" to view { page = Page.FILES }, "files-inside" to view { page = Page.FILES; folder = "Movies"; files = Loaded.Here(Listing(this@ScreensTest.files, 700)) }, "files-empty" to view { page = Page.FILES; files = Loaded.Here(Listing(emptyList(), 0)) },
         "files-gone" to face(Face.DRIVE_AWAY).apply { page = Page.FILES }, "files-removed" to face(Face.REMOVED).apply { page = Page.FILES }, "files-nothing" to view { page = Page.FILES; words = "zzz"; files = Loaded.Here(Listing(emptyList(), 0)) }, "files-error" to view { page = Page.FILES; files = Loaded.Failed(problem) },
         "bin" to view { page = Page.BIN }, "activity" to view { page = Page.ACTIVITY; moving = this@ScreensTest.moving; notFinished = listOf(NotFinished("9", "Trip photos.zip", false)) }, "sharing" to view { page = Page.SHARING }, "more" to view { page = Page.MORE },
-        "broken" to view(Phase.BROKEN) { broken = problem; brokenText = "Enablit can’t read its settings" to "Your files on the drive are fine. Restart your computer and try again." },
+        "opening" to view(Phase.OPENING), "broken" to view(Phase.BROKEN) { broken = problem; brokenText = "Enablit can’t read its settings" to "Your files on the drive are fine. Restart your computer and try again." },
         "update" to view { update = new }, "update-note" to view { update = new; note = "Enablit online restarts tonight at 02:00 UTC, for about five minutes." }, "update-first" to view { update = new; showMissions = true; happened = emptyList() },
         "update-off" to off(Stage.Resting) { update = new }, "update-away" to off(Stage.DriveAway) { update = new }, "update-needed" to view { update = needed }, "update-needed-off" to off(Stage.Resting) { update = needed }, "update-needed-setup" to setup(SetupStep.WELCOME) { update = needed },
         "update-get" to asked(Ask.Updating), "ask-about" to asked(Ask.About, Page.MORE).apply { about = About("1.0.0", newest = true) }, "ask-about-new" to asked(Ask.About, Page.MORE).apply { about = About("1.0.0", new, false) },
@@ -150,6 +152,28 @@ class ScreensTest {
         view.ask = Ask.Look; mainClock.advanceTimeBy(600)
         onNodeWithText("Report this problem").performClick(); mainClock.advanceTimeBy(100)
         assertEquals(problem, reported)
+    }
+
+    /** The word is drawn once, and the screen stays as long as Enablit is still opening. A click ends it early, but not before that. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun `the loading screen shows until Enablit is open`() {
+        fun opens(after: Long, click: Boolean = false, check: (Long, Boolean) -> Unit) = runDesktopComposeUiTest(1080, 666) {
+            mainClock.autoAdvance = false
+            val view = off(Stage.Resting) { phase = Phase.OPENING; welcomed = false }
+            setContent { EnablitApp(view, NoActs) }
+            for (at in 0L..4_000L step 100) {
+                if (at == after) view.phase = Phase.OFF
+                val loading = onAllNodes(hasContentDescription("Enablit is starting")).fetchSemanticsNodes().isNotEmpty()
+                check(at, loading)
+                if (click && at == 200L) onNodeWithContentDescription("Enablit is starting").performClick()
+                mainClock.advanceTimeBy(100)
+            }
+            onNodeWithContentDescription("Turn on my cloud").assertExists()
+        }
+        opens(after = 100) { at, loading -> if (at <= 1_100) assertTrue(loading, "gone at $at") else if (at >= 1_800) assertTrue(!loading, "still there at $at") }
+        opens(after = 3_000) { at, loading -> if (at <= 3_000) assertTrue(loading, "gone at $at") else if (at >= 3_600) assertTrue(!loading, "still there at $at") }
+        opens(after = 100, click = true) { at, loading -> if (at >= 900) assertTrue(!loading, "still there at $at") }
+        opens(after = 2_000, click = true) { at, loading -> if (at <= 2_000) assertTrue(loading, "gone at $at") }
     }
 
     /** The message lies above the question, but must not catch the clicks that are meant for it. */

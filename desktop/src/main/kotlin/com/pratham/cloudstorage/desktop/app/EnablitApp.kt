@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.ui_v2.components.BootScreenV2
 import com.pratham.cloudstorage.ui_v2.components.weather.WeatherState
 import com.pratham.cloudstorage.ui_v2.components.weather.rememberReduceMotion
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
@@ -74,6 +75,8 @@ fun EnablitApp(view: View, acts: Acts, journey: Journey? = null) = EnablitDeskto
                     else if (view.phase == Phase.OFF || way.way == Way.ARRIVING && way.ms < Journey.FLIES_MS) StartScreen(view, acts)
                 }
             }
+            // Below what is said, so that a problem while opening can be reported.
+            BootScreenV2(visible = view.phase == Phase.OPENING || !view.welcomed, onDone = { view.welcomed = true })
             if (view.ask == null) Said(view, acts, Modifier.align(Alignment.BottomCenter))
         }
         Asked(view, acts)

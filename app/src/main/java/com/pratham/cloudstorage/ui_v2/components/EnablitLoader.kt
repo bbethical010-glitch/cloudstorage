@@ -213,8 +213,9 @@ fun EnablitLoader(
 
     Canvas(
         modifier
+            // The limit goes first, or the width above it would win: 80 % of the screen, and 340 dp at most.
+            .widthIn(max = 425.dp)
             .fillMaxWidth(0.8f)
-            .widthIn(max = 340.dp)
             .aspectRatio(WORD_WIDTH / WORD_HEIGHT)
     ) {
         val k = size.width / WORD_WIDTH

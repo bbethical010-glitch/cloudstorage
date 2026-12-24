@@ -141,6 +141,12 @@ class AppModelTest {
         app.goOn(); assertEquals(link, app.view.link)
     }
 
+    @Test fun `the loading screen is for whoever opens Enablit, not for a start with the computer`() {
+        val app = model("http://127.0.0.1:9"); app.waitFor("the welcome") { phase == Phase.SETUP }
+        assertFalse(app.view.welcomed) // The window says when the word is drawn.
+        app.on { open(atLogin = true) }; app.waitFor("the welcome again") { phase == Phase.SETUP }; assertTrue(app.view.welcomed)
+    }
+
     @Test fun `without internet it waits and goes on by itself`() {
         network = false
         val app = model(relay()); app.setUp(); app.on { turnOn() }

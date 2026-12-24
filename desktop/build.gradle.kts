@@ -38,13 +38,14 @@ require(Regex("[1-9]\\d{0,2}\\.\\d{1,3}\\.\\d{1,5}").matches(desktopVersion)) { 
 tasks.withType<Test>().configureEach { if (System.getenv("CI") == null) maxParallelForks = 3 }
 tasks.withType<Test>().configureEach { testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }
 
-// The look of the phone app: its colours, type, icons and the weather. One copy, in :app; these files use no Android.
+// The look of the phone app: its colours, type, icons, the weather and the loading screen. One copy, in :app; these files use no Android.
 // What needs the system (font files, "reduce motion") is written twice, under the same names.
 val sharedLook = tasks.register<Sync>("sharedLook") {
     from("../app/src/main/java") {
         val look = "com/pratham/cloudstorage/ui_v2"
         include("$look/theme/GraphiteTokens.kt", "$look/theme/GraphiteTheme.kt", "$look/theme/TypeV2.kt", "$look/theme/FileTypeColors.kt",
-            "$look/icons/LucideIcons.kt", "$look/components/weather/WeatherState.kt", "$look/components/weather/WeatherElement.kt")
+            "$look/icons/LucideIcons.kt", "$look/components/weather/WeatherState.kt", "$look/components/weather/WeatherElement.kt",
+            "$look/components/EnablitLoader.kt")
     }
     into(layout.buildDirectory.dir("generated/sharedLook"))
 }

@@ -20,6 +20,7 @@ class LicencesTest {
         val bundled = System.getProperty("enablit.bundled").split(","); assertTrue(bundled.size > 60, "found only $bundled")
         val missing = bundled.filter { jar -> named.entries.none { (start, name) -> jar.startsWith(start) && name in text } }
         assertTrue(missing.isEmpty(), "Add these to licences.txt, with their licence, and here: $missing")
+        for (author in listOf("SelfMadeSystem", "ZacharyCrespin")) assertTrue(author in text, author) // Copied into our own code, so no jar tells.
         for (title in listOf("APACHE LICENSE 2.0", "MIT LICENSE", "BSD LICENSE", "SIL OPEN FONT LICENSE 1.1", "LUCIDE ICONS")) assertTrue("$title\n\n" in text, title)
     }
 

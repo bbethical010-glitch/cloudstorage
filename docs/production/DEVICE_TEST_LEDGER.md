@@ -1526,6 +1526,7 @@ Needs the published download, a person who hasn't seen Enablit before and, for h
 - Update from one version to the next while Enablit runs, and after quitting it: same name, link, people and files. macOS asks for the key once; "Always Allow" settles it.
 - Raise "Newest" on the dashboard: the card shows within 6 hours, or after a restart. Raise the minimum: the update screen shows and the cloud goes on. Take both back: it ends by itself.
 - "Get it" opens the download page.
+- 1.0.1 on Windows: the loading screen moves smoothly and fades into the first screen; with "Animation effects" off the word stands still. Started with the computer, no loading screen shows when the window is opened later.
 
 ### 2026-12-24 (01:05-01:55) — vivo I2221, USB: problem reports, the Files tab and viewer, deleting the phone's record, console, sign-in limit
 
