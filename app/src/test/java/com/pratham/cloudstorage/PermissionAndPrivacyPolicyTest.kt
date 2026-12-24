@@ -18,6 +18,22 @@ class PermissionAndPrivacyPolicyTest {
             ?: throw IllegalStateException("Could not resolve project file: $relativePath in $candidates")
     }
 
+    /** Google Play takes nothing below Android 16 since 31 August 2026. */
+    @Test
+    fun theAppTargetsAndroid16() {
+        val build = resolveProjectFile("build.gradle.kts").readText().takeIf { "targetSdk" in it }
+            ?: resolveProjectFile("app/build.gradle.kts").readText()
+        val target = Regex("""targetSdk = (\d+)""").find(build)!!.groupValues[1].toInt()
+        assertTrue("targetSdk is $target", target >= 36)
+    }
+
+    /** Without it, Back on Android 16 skips an open menu or bottom sheet and leaves the app (docs/production/ANDROID_16.md). */
+    @Test
+    fun backStillClosesMenusAndSheetsOnAndroid16() {
+        val application = Regex("""<application\b[^>]*>""").find(resolveProjectFile("src/main/AndroidManifest.xml").readText())!!.value
+        assertTrue("Menus and sheets need the Back key until Compose is newer", """android:enableOnBackInvokedCallback="false"""" in application)
+    }
+
     @Test
     fun testUnjustifiedPermissionsRemovedFromManifest() {
         val manifestFile = resolveProjectFile("src/main/AndroidManifest.xml")

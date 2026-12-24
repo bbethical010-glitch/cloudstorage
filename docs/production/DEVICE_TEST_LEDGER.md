@@ -1,5 +1,15 @@
 # Deferred Android Verification Ledger
 
+## 2026-12-24, Android 16 as the target — DEFERRED_TESTS
+
+- **Why open:** no phone was connected, and the emulator image on the Mac is gone. Needs a phone with **Android 16** (the vivo I2221 has it), the APK of `feature/android-16-target`, and example files only. Never `connectedAndroidTest` on that phone. See [ANDROID_16](ANDROID_16.md).
+- [ ] **Back** closes only the thing on top, by gesture and by button: the sort menu in Files, a file's menu, "Invite someone", "Report this problem", a delete question, an opened file, a folder inside a folder, the QR scanner. On Home it leaves the app, and the cloud stays on.
+- [ ] **Edges:** nothing lies under the status bar or the navigation bar, light and dark, with gestures and with three buttons.
+- [ ] **The cloud:** turn on, notification with Stop, screen off for 15 minutes, open it from another network, turn off; restart the phone and see what the app says.
+- [ ] **Update over the installed app:** accounts, drive and link are still there.
+- [ ] **Folder sync** of a large folder while the cloud is on runs to its end, or goes on by itself later.
+- [ ] **A tablet with Android 16:** the QR scanner in both orientations.
+
 ## 2026-11-10 — physical-device evidence received, reconciliation in progress
 
 - **Source of evidence:** user-supplied root `DEVICE_TEST_LEDGER.md`, last updated **2026-11-04 19:54:00 UTC+05:30**. It reports a Realme RMX3998 running Android 16 and an installed debug host APK SHA-256 `017fd6f8243acb8b0528e1f79e0ad2d93440c9f0eb0e4f96cafe56c8ce4a49b3`, which matches the November 3 repair candidate. The matching instrumentation APK was unavailable and the browser/relay deployment revision was not recorded, so this is partial target evidence only.

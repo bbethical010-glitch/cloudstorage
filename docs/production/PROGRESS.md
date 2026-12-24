@@ -4,6 +4,13 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-24 — Android 16 as the target, branch `feature/android-16-target` (owner request).** Google Play takes nothing below it since 31 August 2026. What changes, limits, phone checks: [ANDROID_16](ANDROID_16.md).
+  - **Now:** built and tested on a Mac. Target and compile SDK 36, Android Gradle Plugin 8.9.1, Gradle 8.11.1; Back on menus and bottom sheets kept with Android's own temporary switch. No library, permission, service type or version number changed.
+  - **Next:** the [phone checks](DEVICE_TEST_LEDGER.md) on Android 16, before a release. Merging rebuilds the relay on Render with the new Gradle.
+  - **Evidence**, on `main` with the new phone layout (`941a6cc9`): 869 JVM tests passed, one skipped (app 585, node-core 51, relay 105, desktop 129), 124 screen tests with `-PgraphiteShots`, browser suite 410/410 (the console is the same there), both lints
+    without errors, release APK and bundle, `check:artifacts`, `check_secrets.py`. The built release APK says target 36, the Back switch and the same permissions as the debug one.
+  - **Fixed on the way:** a picture test still called the old Home screen and didn't compile, so "Canonical build and verification" failed on `main`. Its stored picture shows the old layout.
+  - **Not run here:** the relay's Docker image and the Mac and Windows installers with the new Gradle: on the pull request's CI. Nothing on Android 16.
 - **2026-12-24 — New layout of the phone app, features 1 to 6 (owner request, mock-up approved).** One job per tab; Recent, whole-drive search, Favorites, Bin and history instead of sections that only filled space. What goes where, how it works, limits: [PHONE_LAYOUT](PHONE_LAYOUT.md).
   - **Now:** built and tested on a Mac. Not on a phone yet. Branch `feat/phone-layout`, on top of `fix/file-picture-crash`. The console and the online service are unchanged.
   - **Next:** the phone checks in the [ledger](DEVICE_TEST_LEDGER.md), then features 7 to 10, one at a time.
