@@ -1,0 +1,77 @@
+# Enablit website
+
+The public site: marketing, setup guide, downloads, about, FAQ and the legal pages. Static and multi-page
+(every route is a real HTML file), built with Vite, React, Tailwind 4 and Motion on the Graphite Signal tokens
+(`src/styles/graphite-tokens.css` is a copy of the console's generated tokens).
+
+```bash
+npm install
+npm run dev       # http://localhost:4180
+npm run build     # typecheck, build, prerender every page, check dist/
+npm run preview   # serve dist/ at http://localhost:4181, the way GitHub Pages will
+```
+
+## How it is made
+
+- **Skies** (`src/sky/`): the apps' nine weather states, each with its own colour field, moving canvas (`SkyCanvas`) and
+  drawing (`WeatherSymbol`). Every page opens under one (`src/pages/PageSky.tsx`). They answer pointer, touch and keyboard, sleep
+  off screen, and stand still under reduced motion.
+- **Home** (`src/home/`): `Hero` is the owner's ribbon template (`src/components/ui/helix-ribbon-hero.tsx`); `PlugIn` is the
+  plug-a-drive-in toy; `WeatherBoard` explains the nine symbols and is also the help page's first answer.
+- **Loading screen** (`src/lib/boot.ts`, drawn in `index.html`): home page only, on arriving and on reload. It follows the fonts and
+  ribbon pictures as they load, lifts after 3.5 s or so whatever happens, and any tap, key or scroll skips it. No storage is used.
+- **Smoothness:** the ribbon follows the scroll on a spring, skies blend into each other, blocks ease in once (`src/lib/reveal.ts`) and pages
+  fade into each other where the browser can (`@view-transition`). All of it is off under reduced motion.
+- **Pictures:** `scripts/ribbon.mjs` draws the ribbon (six real app screens from `scripts/art/screens/`, with example files).
+  `scripts/brand.mjs` writes the favicon, icons and share picture from the mark in `src/brand/Mark.tsx`. Both are run by hand.
+- **The new mark is only on this website so far.** The apps still use the one from `scripts/launcher-icons.mjs`.
+
+## Before it goes public
+
+Everything the site states about stores, contact and legal details is in `src/config.ts`:
+
+- `CONTACT.email`, `CONTACT.publisher`, `CONTACT.jurisdiction`: placeholders today. Fill them in and set
+  `CONTACT.placeholder` to `false`, which removes the "Draft" notice from the legal pages.
+- `FOUNDER` (photo, story) and `SOCIALS`: `npm run dev` shows what is missing as dashed blanks, the built site leaves it out, and
+  `npm run build` lists it.
+- `REPORTS.problems`: problems and complaints from `/report/` open as an email until the control service answers browsers on
+  `POST /v1/public/problem-reports` (one `corsPublic(c)` line in `backend/src/api/index.ts`, a test, and a deploy). Then set it to `true`.
+  Reports about a shared link already go to the service. Don't test against the live one: set `VITE_CONTROL_API` to a local Worker.
+- `STORES.googlePlay.status`: set to `'live'` once the Play listing is public; the buttons then link to it.
+- Windows and Mac: `src/releases.ts`. `null` means "Coming soon". Fill in a release only when its installer is online and checked
+  (docs/production/DESKTOP_DT6_DOWNLOADS.md); the home page, the FAQ and `/download/` then change by themselves.
+- `LEGAL.updated`: the date shown on the legal pages; change it whenever their text changes.
+- `.well-known/assetlinks.json` still holds the **debug** signing fingerprint (copied from `github-pages/`).
+  Replace it with the release SHA-256 before Play launch, or App Links will not verify for release installs.
+
+## Routes kept from the old `github-pages/` site
+
+Play Console and the app may already point at these, so they keep the same paths:
+`/privacy/`, `/terms/` (Terms of Service), `/deletion/`, `/support/`, `/join` (App Links fallback) and
+`/.well-known/assetlinks.json`. New: `/about/`, `/founder/`, `/report/`, `/conditions/` (Terms & Conditions), `404.html`, and `/download/`, which Enablit for Mac and Windows opens when there is a
+newer version: **never move it.**
+
+## Publishing
+
+The site is live at **https://enablit.pages.dev** on Cloudflare Pages (project `enablit`), built at the root (`/`).
+Its source is the public repository **bbethical010-glitch/enablit-website**, which holds only this folder.
+
+- **From this machine:** `npm run build`, then
+  `npx wrangler pages deploy dist --project-name=enablit --branch=main` (wrangler is logged in through `backend/`).
+- **Automatically:** `.github/workflows/cloudflare.yml` in that repository builds and checks every push, and deploys
+  once the repository has the secrets `CLOUDFLARE_API_TOKEN` (Cloudflare Pages: Edit) and `CLOUDFLARE_ACCOUNT_ID`.
+- **Updating that repository from here:**
+  `git subtree split --prefix=website feature/website -b website-export` then
+  `git push https://github.com/bbethical010-glitch/enablit-website.git website-export:main`.
+- **When Enablit's domain is bought:** add it to the Pages project (Custom domains), set `SITE.origin` in
+  `src/config.ts`, and point the app's `APP_LINK_HOST` at it.
+- **Android App Links:** `/join` and `/.well-known/assetlinks.json` are served at the root, so they can work as soon as
+  `APP_LINK_HOST` points at this host and the release signing fingerprint is in `assetlinks.json`.
+
+GitHub Pages is not used: the account's user site has a custom domain (memecapsule.wtf, another project), so GitHub
+would serve this site under it. A sub-path build is still possible with `SITE_BASE=/path/ npm run build`.
+
+## Keeping copies in sync
+
+`src/styles/graphite-tokens.css` is written by `scripts/design-tokens.mjs` with the console's copy. The weather drawings in
+`src/sky/WeatherSymbol.tsx` and their timings in `src/styles/brand.css` follow the console's by hand.

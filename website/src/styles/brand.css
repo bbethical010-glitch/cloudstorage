@@ -1,0 +1,98 @@
+/* Tailwind colour roles and the Weather element's motion, copied from ui/src/app-v2/styles/v2-theme.css so the
+   site and the console read one Graphite Signal palette (tokens: graphite-tokens.css, generated from design/tokens). */
+
+@theme inline {
+  --color-gs-primary: var(--gs-primary);
+  --color-gs-primary-hover: var(--gs-primary-hover);
+  --color-gs-primary-pressed: var(--gs-primary-pressed);
+  --color-gs-primary-subtle: var(--gs-primary-subtle);
+  --color-gs-primary-text: var(--gs-primary-text);
+  --color-gs-on-primary: var(--gs-on-primary);
+  --color-gs-secondary: var(--gs-secondary);
+  --color-gs-secondary-hover: var(--gs-secondary-hover);
+  --color-gs-on-secondary: var(--gs-on-secondary);
+  --color-gs-folder-ink: var(--gs-folder-ink);
+  --color-gs-bg: var(--gs-bg);
+  --color-gs-surface: var(--gs-surface);
+  --color-gs-surface-2: var(--gs-surface-2);
+  --color-gs-surface-3: var(--gs-surface-3);
+  --color-gs-surface-raised: var(--gs-surface-raised);
+  --color-gs-text: var(--gs-text);
+  --color-gs-text-2: var(--gs-text-2);
+  --color-gs-text-3: var(--gs-text-3);
+  --color-gs-text-disabled: var(--gs-text-disabled);
+  --color-gs-border: var(--gs-border);
+  --color-gs-border-strong: var(--gs-border-strong);
+  --color-gs-divider: var(--gs-divider);
+  --color-gs-control-border: var(--gs-control-border);
+  --color-gs-overlay: var(--gs-overlay);
+  --color-gs-focus: var(--gs-focus);
+  --color-gs-success: var(--gs-success);
+  --color-gs-success-bg: var(--gs-success-bg);
+  --color-gs-warning: var(--gs-warning);
+  --color-gs-warning-bg: var(--gs-warning-bg);
+  --color-gs-error: var(--gs-error);
+  --color-gs-error-fill: var(--gs-error-fill);
+  --color-gs-error-fill-hover: var(--gs-error-fill-hover);
+  --color-gs-error-bg: var(--gs-error-bg);
+  --color-gs-on-error: var(--gs-on-error);
+  --color-gs-info: var(--gs-info);
+  --color-gs-info-bg: var(--gs-info-bg);
+  --color-gs-neutral: var(--gs-neutral);
+  --color-gs-ft-pdf: var(--gs-ft-pdf);
+  --color-gs-ft-image: var(--gs-ft-image);
+  --color-gs-ft-video: var(--gs-ft-video);
+  --color-gs-ft-audio: var(--gs-ft-audio);
+  --color-gs-ft-archive: var(--gs-ft-archive);
+  --color-gs-ft-document: var(--gs-ft-document);
+  --color-gs-ft-code: var(--gs-ft-code);
+  --color-gs-ft-folder: var(--gs-ft-folder);
+  --color-gs-outline: var(--gs-outline);
+  --color-gs-hard-shadow: var(--gs-hard-shadow);
+  --color-gs-tint-red: var(--gs-tint-red);
+  --color-gs-tint-mustard: var(--gs-tint-mustard);
+  --color-gs-tint-blue: var(--gs-tint-blue);
+  --color-gs-tint-green: var(--gs-tint-green);
+  --color-gs-tint-violet: var(--gs-tint-violet);
+  --color-gs-scrim-shadow: var(--gs-scrim-shadow);
+  --radius-gs-button: var(--gs-radius-button);
+  --radius-gs-input: var(--gs-radius-input);
+  --radius-gs-card: var(--gs-radius-card);
+  --radius-gs-dialog: var(--gs-radius-dialog);
+  --radius-gs-sheet: var(--gs-radius-sheet);
+}
+
+
+
+/* ---- Weather core element (G2): timings match docs/design/redesign/v2/element.js; 0% is the rest pose ---- */
+.gs-weather * { transform-box: view-box; }
+@keyframes gs-w-drift { 0%,100% { transform: translateX(0); } 25% { transform: translateX(6px); } 75% { transform: translateX(-6px); } }
+@keyframes gs-w-turn { to { transform: rotate(360deg); } }
+@keyframes gs-w-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+@keyframes gs-w-rain { 0% { transform: translateY(0); opacity: .9; } 100% { transform: translateY(44px); opacity: 0; } }
+@keyframes gs-w-snow-l { 0% { transform: translate(0,0); opacity: .9; } 50% { transform: translate(8px,24px); } 100% { transform: translate(0,48px); opacity: 0; } }
+@keyframes gs-w-snow-r { 0% { transform: translate(0,0); opacity: .9; } 50% { transform: translate(-8px,24px); } 100% { transform: translate(0,48px); opacity: 0; } }
+@keyframes gs-w-flash { 0%,20% { opacity: 1; } 22%,56% { opacity: .15; } 58%,66% { opacity: 1; } 68%,96% { opacity: .15; } 100% { opacity: 1; } }
+@keyframes gs-w-wind { 0% { stroke-dashoffset: 0; } 35% { stroke-dashoffset: -1; } 35.1% { stroke-dashoffset: 1; } 100% { stroke-dashoffset: 0; } }
+@keyframes gs-w-fog { 0%,100% { transform: translateX(0); opacity: .9; } 50% { transform: translateX(12px); opacity: .35; } }
+@keyframes gs-w-twinkle { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.6); opacity: .3; } }
+@keyframes gs-w-rise { 0% { transform: translateY(30px); } 100% { transform: translateY(0); } }
+@keyframes gs-w-arrow { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes gs-w-hop { 0%,100% { transform: translateY(0); } 40% { transform: translateY(-8px); } 60% { transform: translateY(0); } }
+.gs-w-drift { animation: gs-w-drift 6s ease-in-out infinite; }
+.gs-w-turn { animation: gs-w-turn 48s linear infinite; }
+.gs-w-pulse { animation: gs-w-pulse 3s ease-in-out infinite; }
+.gs-w-rain { animation: gs-w-rain .8s ease-in infinite both; }
+.gs-w-snow-l { animation: gs-w-snow-l 2.2s ease-in infinite both; }
+.gs-w-snow-r { animation: gs-w-snow-r 2.2s ease-in infinite both; }
+.gs-w-flash { animation: gs-w-flash 3s linear infinite; }
+.gs-w-wind { animation: gs-w-wind 2.4s ease-in-out infinite; }
+.gs-w-fog { animation: gs-w-fog 3.4s ease-in-out infinite; }
+.gs-w-twinkle { animation: gs-w-twinkle 2s ease-in-out infinite; }
+.gs-w-rise { animation: gs-w-rise 3s ease-in-out infinite alternate; }
+.gs-w-arrow { animation: gs-w-arrow 2s ease-in-out infinite; }
+.gs-w-hop { animation: gs-w-hop 2.2s ease-in-out infinite; }
+/* Still and reduced motion: no animation, and no start delays, so every item sits at its rest pose. */
+.gs-weather-still *, .gs-weather-still { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .gs-weather * { animation: none !important; } }
+

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" data-page="index">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Enablit: your drive, everywhere</title>
+    <meta name="description" content="Put your pen drive, SSD, hard drive or SD card online with a phone or computer you already have, and open your files from anywhere." />
+    <meta name="theme-color" content="#C9362B" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Enablit" />
+    <meta property="og:title" content="Enablit: your drive, everywhere" />
+    <meta property="og:description" content="Put your pen drive, SSD, hard drive or SD card online with a phone or computer you already have, and open your files from anywhere." />
+    <meta property="og:url" content="https://enablit.pages.dev/" />
+    <meta property="og:image" content="https://enablit.pages.dev/brand/share.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/brand/icon-192.png" />
+    <script>
+      // The saved theme, before first paint, so a dark-mode visitor never sees a light flash.
+      try { var t = localStorage.getItem('enablit-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
+    <script>
+      // The loading screen plays on arriving and on reload, not when coming from another page of this site.
+      (function () {
+        var nav = performance.getEntriesByType('navigation')[0]; var type = nav ? nav.type : 'navigate'; var here = document.referrer.indexOf(location.origin + '/') === 0;
+        if (location.hash || matchMedia('(prefers-reduced-motion: reduce)').matches || type === 'back_forward' || (here && type !== 'reload')) return;
+        var c = document.documentElement.classList; c.add('booting');
+        // If the page's own script never arrives, the page still opens.
+        setTimeout(function () { if (c.contains('booting')) { c.remove('booting'); var b = document.getElementById('en-boot'); if (b) b.remove(); var s = document.createElement('style'); s.id = 'en-bare'; s.textContent = document.querySelector('head noscript').textContent.replace(/<[^>]+>/g, ''); document.head.append(s); } }, 9000);
+      })();
+    </script>
+    <style>
+      #en-boot { display: none; }
+      .booting #en-boot, #en-boot[data-on] { display: block; }
+      #en-boot { position: fixed; inset: 0; z-index: 200; overflow: hidden; color: #F0F0ED; }
+      .booting #root { visibility: hidden; }
+      /* The mark is on its way there. */
+      #en-boot[data-on] ~ #root .en-nav .en-mark-logo { opacity: 0; }
+      #en-boot > div { position: absolute; inset: 0; } #en-boot [data-b=night] { background: #151719; } #en-boot [data-b=red] { background: #C9362B; clip-path: circle(0px at 50% 50%); }
+      #en-boot svg[data-b=mark] { position: absolute; left: 0; right: 0; top: 0; bottom: 8vh; margin: auto; width: min(44vw, 270px); height: auto; aspect-ratio: 68 / 54; overflow: visible; transform-origin: 0 0; will-change: transform; }
+      #en-boot p { position: absolute; left: 0; right: 0; top: calc(50% + min(22vw, 132px)); margin: 0; text-align: center; font: 700 18px "Space Grotesk", system-ui, sans-serif; letter-spacing: -.01em; }
+      #en-boot .b-star { fill: #E9BE4C; animation: b-star 2.4s ease-in-out infinite alternate; } #en-boot .b-star:nth-child(2n) { animation-delay: -1.3s; } #en-boot .b-star:nth-child(3n) { animation-delay: -.6s; }
+      @keyframes b-star { from { opacity: .15; } to { opacity: .95; } }
+    </style>
+    <noscript><style>.hrh-root{height:auto!important}.hrh-stage{height:auto!important;padding:120px max(16px,calc((100% - 1240px)/2)) 40px}.hrh-foot{padding:20px 0 0!important}.hrh-view,.hrh-count,.hrh-foot,.hrh-scene,.hrh-line{position:static!important;visibility:visible!important;width:auto!important;height:auto!important;white-space:normal!important}.hrh-line{font-size:14vw!important}.hrh-count,.hrh-slot,.hrh-group,.hrh-grid{display:none!important}</style></noscript>
+  </head>
+  <body>
+    <div id="en-boot" role="status" aria-label="Enablit is loading">
+      <div data-b="night"><svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden="true"><path class="b-star" d="M683 162l5.0 12 -5.0 12 -5.0-12z"/><path class="b-star" d="M1353 64l2.1 5 -2.1 5 -2.1-5z"/><path class="b-star" d="M1117 107l3.8 9 -3.8 9 -3.8-9z"/><path class="b-star" d="M1213 72l2.9 7 -2.9 7 -2.9-7z"/><path class="b-star" d="M96 96l5.0 12 -5.0 12 -5.0-12z"/><path class="b-star" d="M876 84l2.9 7 -2.9 7 -2.9-7z"/><path class="b-star" d="M205 572l5.0 12 -5.0 12 -5.0-12z"/><path class="b-star" d="M141 861l2.1 5 -2.1 5 -2.1-5z"/><path class="b-star" d="M477 660l2.1 5 -2.1 5 -2.1-5z"/><path class="b-star" d="M1201 607l5.0 12 -5.0 12 -5.0-12z"/><path class="b-star" d="M121 241l2.1 5 -2.1 5 -2.1-5z"/><path class="b-star" d="M1160 147l3.8 9 -3.8 9 -3.8-9z"/><path class="b-star" d="M878 162l2.1 5 -2.1 5 -2.1-5z"/><path class="b-star" d="M1189 328l2.9 7 -2.9 7 -2.9-7z"/><path class="b-star" d="M231 608l2.9 7 -2.9 7 -2.9-7z"/><path class="b-star" d="M782 114l2.1 5 -2.1 5 -2.1-5z"/><path class="b-star" d="M1175 74l2.9 7 -2.9 7 -2.9-7z"/><path class="b-star" d="M1036 704l5.0 12 -5.0 12 -5.0-12z"/><path class="b-star" d="M388 728l2.9 7 -2.9 7 -2.9-7z"/><path class="b-star" d="M187 599l3.8 9 -3.8 9 -3.8-9z"/><path class="b-star" d="M1095 517l3.8 9 -3.8 9 -3.8-9z"/><path class="b-star" d="M261 532l5.0 12 -5.0 12 -5.0-12z"/><path class="b-star" d="M357 786l3.8 9 -3.8 9 -3.8-9z"/><path class="b-star" d="M331 508l5.0 12 -5.0 12 -5.0-12z"/><path class="b-star" d="M100 699l2.1 5 -2.1 5 -2.1-5z"/><path class="b-star" d="M1162 597l3.8 9 -3.8 9 -3.8-9z"/><path class="b-star" d="M716 722l3.8 9 -3.8 9 -3.8-9z"/><path class="b-star" d="M1237 516l5.0 12 -5.0 12 -5.0-12z"/><path class="b-star" d="M160 875l2.1 5 -2.1 5 -2.1-5z"/><path class="b-star" d="M144 759l3.8 9 -3.8 9 -3.8-9z"/></svg></div>
+      <div data-b="red"></div>
+      <!-- The mark from src/brand/Mark.tsx, first unlit, then lit on top. src/lib/boot.ts moves it. -->
+      <svg data-b="mark" viewBox="20 27 68 54" fill="none" aria-hidden="true">
+        <clipPath id="b-up"><rect x="20" y="20" width="60" height="34" /></clipPath>
+        <g clip-path="url(#b-up)"><path data-b="sun" d="M27 54a22 22 0 0 1 44 0z" fill="#E9BE4C" style="transform:translateY(25px)" /></g>
+        <g stroke="#3B4247" stroke-width="8.5"><path d="M71 54A22 22 0 1 0 63.72 70.35" /><path d="M27 54H76" /></g>
+        <g stroke="#F0F0ED" stroke-width="8.5" stroke-dasharray="1 1.1"><path data-b="ring" d="M71 54A22 22 0 1 0 63.72 70.35" pathLength="1" stroke-dashoffset="1" style="opacity:0" /><path data-b="bar" d="M76 54H27" pathLength="1" stroke-dashoffset="1" style="opacity:0" /></g>
+        <path d="M75 46.5H86V61.5H75zM80 49.6V52.6H83V49.6zM80 55.4V58.4H83V55.4z" fill="#F0F0ED" fill-rule="evenodd" />
+        <g data-b="drive" style="transform:translateX(170px)"><rect x="79" y="39" width="300" height="30" rx="5" fill="#315F9E" stroke="#F0F0ED" stroke-width="2" /><circle cx="90" cy="54" r="2.4" fill="#E9BE4C" /><path d="M98 48h26M98 54h18" stroke="#F0F0ED" stroke-width="2.4" stroke-linecap="round" /></g>
+      </svg>
+      <p data-b="words">Plugging in</p>
+    </div>
+    <div id="root"><!--app--></div>
+    <script type="module" src="/src/entry-client.tsx"></script>
+  </body>
+</html>

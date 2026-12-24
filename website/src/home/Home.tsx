@@ -1,0 +1,65 @@
+import { Plus } from 'lucide-react';
+import { Devices } from '../components/Devices';
+import { link } from '../lib/paths';
+import { SkyCanvas } from '../sky/SkyCanvas';
+import { SKIES, skyVars } from '../sky/skies';
+import { WeatherBoard } from '../sky/WeatherBoard';
+import { WeatherSymbol } from '../sky/WeatherSymbol';
+import { Hero } from './Hero';
+import { PlugIn } from './PlugIn';
+
+const FAQ: [string, string][] = [
+  ['Do I need to know about computers?', 'No. You plug in the drive, choose a name and a password, and tap once to turn it on. The app says every step in plain words.'],
+  ['Where are my files kept?', 'On your drive, where they already are. Enablit doesn’t copy them to us. When you open one from far away, it travels through our service to you and isn’t kept there.'],
+  ['Does the phone or computer have to stay on?', 'Yes. It is what keeps your drive online, so it needs power and internet. An old phone on a charger is perfect for this.'],
+  ['What do other people need to open my files?', 'Only a browser and your link. They don’t need the app, and you decide who can look, who can add files, and for how long.'],
+  ['What happens if I pull out the drive?', 'It goes offline and the app shows thunder. Plug it back in and it carries on. A file that was on its way may have to be sent again.'],
+  ['Is it finished?', 'Not quite. The Mac and Windows versions are test versions, and Android is on its way to Google Play. Keep a second copy of anything you can’t afford to lose.'],
+];
+
+export function Home() {
+  return (<>
+    <Hero />
+    <section id="how" className="en-frame en-section scroll-mt-0"><div className="en-container">
+      <h2 className="en-poster en-poster-lg max-w-[11em]">Go on, plug one in</h2>
+      <p className="en-lede mt-5 mb-10 max-w-[36em] text-gs-text-2">This is all there is to it. The drive goes into a phone or computer that stays at home. You take the link with you.</p>
+      <PlugIn />
+    </div></section>
+
+    <section className="en-frame en-section border-t-2 border-gs-outline bg-gs-surface-2"><div className="en-container">
+      <h2 className="en-poster en-poster-lg max-w-[12em]">If you can read the sky, you can use Enablit</h2>
+      <p className="en-lede mt-5 mb-10 max-w-[36em] text-gs-text-2">No warning lights and no codes. The app shows how your drive is doing as weather. Sun is good. Thunder means look at the plug.</p>
+      <WeatherBoard />
+    </div></section>
+
+    <section className="en-sky en-frame en-section border-t-2 border-gs-outline" data-sky="" style={skyVars({ ...SKIES.busy, field: '#7552A3', soft: '#8A68B6' })}>
+      <SkyCanvas scene="umbrella" sky={SKIES.busy} rest={[.27, .86]} />
+      <div className="en-container grid items-center gap-12 lg:grid-cols-2">
+        <h2 className="en-poster en-poster-lg">Yours stays yours</h2>
+        <div><dl className="grid gap-7">
+          {[['We don’t keep your files', 'They live on your drive. We only pass them along when you or your people open them.'], ['No account with us', 'Your name and password are made on your own phone or computer, and checked there.'], ['No ads, no tracking', 'Not in the app, and not on this page.']].map(([t, d]) => <div key={t}><dt className="en-h3">{t}</dt><dd className="en-lede mt-1">{d}</dd></div>)}
+        </dl>
+          <a href={link('/privacy/')} className="en-btn mt-7">Read the privacy promise</a></div>
+      </div>
+    </section>
+
+    <section id="download" className="en-frame en-section border-t-2 border-gs-outline"><div className="en-container">
+      <h2 className="en-poster en-poster-lg">Pick yours</h2>
+      <p className="en-lede mt-5 mb-10 max-w-[36em] text-gs-text-2">You need Enablit only on the phone or computer the drive is plugged into. Everywhere else, a browser is enough.</p>
+      <Devices />
+    </div></section>
+
+    <section id="faq" className="en-frame en-section border-t-2 border-gs-outline"><div className="en-container grid gap-10 lg:grid-cols-[1fr_1.5fr] lg:gap-16">
+      <h2 className="en-poster en-poster-lg">Good questions</h2>
+      <div className="en-card divide-y-2 divide-gs-outline overflow-hidden">{FAQ.map(([q, a]) => <details key={q} name="faq" className="en-faq"><summary>{q}<Plus aria-hidden className="size-6" /></summary><p className="max-w-[40em] px-5 pb-6 text-[17px] leading-relaxed">{a}</p></details>)}</div>
+    </div></section>
+
+    <section className="en-sky en-frame en-section border-t-2 border-gs-outline" data-sky="" style={skyVars(SKIES.on)}>
+      <SkyCanvas scene="on" sky={SKIES.on} />
+      <div className="en-container grid items-center gap-8 md:grid-cols-[1.6fr_1fr]">
+        <div><h2 className="en-poster en-poster-xl !text-[clamp(3rem,7.4vw,7.5rem)]">There’s a drive in your drawer</h2><p className="mt-7 flex flex-wrap gap-3"><a href={link('/download/')} className="en-btn en-btn-sun">Put it online</a></p></div>
+        <div className="mx-auto w-[min(360px,70%)] md:w-full"><WeatherSymbol state="on" /></div>
+      </div>
+    </section>
+  </>);
+}

@@ -12,6 +12,7 @@ const OUT = {
   kotlin: 'app/src/main/java/com/pratham/cloudstorage/ui_v2/theme/GraphiteTokens.kt',
   kotlinTest: 'app/src/test/java/com/pratham/cloudstorage/ui_v2/theme/GraphiteContrastPairs.kt',
   css: 'ui/src/app-v2/styles/graphite-tokens.css',
+  websiteCss: 'website/src/styles/graphite-tokens.css',
   xmlLight: 'app/src/main/res/values/colors_graphite.xml',
   xmlDark: 'app/src/main/res/values-night/colors_graphite.xml',
 };
@@ -107,7 +108,7 @@ const xml = (t) => ['<?xml version="1.0" encoding="utf-8"?>', `<!-- ${HEADER} --
     `    <color name="graphite_icon_line">${tokens.color.dark.text}</color>`] : []),
   '</resources>', ''].join('\n');
 
-const files = { [OUT.kotlin]: kotlin, [OUT.kotlinTest]: kotlinTest, [OUT.css]: css, [OUT.xmlLight]: xml('light'), [OUT.xmlDark]: xml('dark') };
+const files = { [OUT.kotlin]: kotlin, [OUT.kotlinTest]: kotlinTest, [OUT.css]: css, [OUT.websiteCss]: css, [OUT.xmlLight]: xml('light'), [OUT.xmlDark]: xml('dark') };
 const check = process.argv.includes('--check');
 // The browser-chrome colours in ui/index.html must equal the bg tokens.
 const html = readFileSync(join(root, 'ui/index.html'), 'utf8');
