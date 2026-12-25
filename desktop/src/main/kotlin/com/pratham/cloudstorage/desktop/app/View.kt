@@ -22,9 +22,10 @@ enum class SetupStep { WELCOME, DRIVE, FOLDER, ACCOUNT }
 /** The drive as its card shows it. */
 data class DriveCard(val name: String, val free: Long? = null, val total: Long? = null, val canRemove: Boolean = false, val smallFilesOnly: Boolean = false, val folder: Boolean = false)
 data class HomeFolder(val name: String, val files: Int?)
-data class Moving(val id: String, val name: String, val percent: Int?, val leaving: Boolean, val left: String, val canStop: Boolean)
+/** One row that moves. [size]: "62 MB of 140 MB". [files]: how many files it stands for. */
+data class Moving(val id: String, val name: String, val percent: Int?, val leaving: Boolean, val left: String, val canStop: Boolean, val size: String = "", val speed: Long = 0, val files: Int = 1)
 data class NotFinished(val id: String, val name: String, val leaving: Boolean)
-data class Happened(val icon: ImageVector, val tint: Int, val text: String, val at: Long)
+data class Happened(val icon: ImageVector, val tint: Int, val text: String, val at: Long, val place: String? = null)
 data class Person(val id: String, val name: String, val right: Int, val you: Boolean, val signedIn: Boolean)
 /** Something that is loading, here, or didn't come. */
 sealed interface Loaded<out T> {
@@ -125,6 +126,8 @@ class View {
     var homeFolders by mutableStateOf<Loaded<List<HomeFolder>>>(Loaded.Loading)
     var moving by mutableStateOf<List<Moving>>(emptyList())
     var notFinished by mutableStateOf<List<NotFinished>>(emptyList())
+    /** Files on their way, counted one by one. */
+    val movingFiles get() = moving.sumOf { it.files }
     var happened by mutableStateOf<List<Happened>>(emptyList())
     var missions by mutableStateOf<Set<Mission>>(emptySet())
     var showMissions by mutableStateOf(false)

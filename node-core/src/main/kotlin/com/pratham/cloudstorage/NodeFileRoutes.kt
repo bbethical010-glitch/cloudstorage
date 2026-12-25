@@ -12,7 +12,6 @@ import io.ktor.server.request.receiveText
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
-import io.ktor.server.response.respondBytesWriter
 import io.ktor.server.response.respondOutputStream
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
@@ -20,11 +19,11 @@ import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
-import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
@@ -226,7 +225,7 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
                 // The first request of a download that changed its route ended early, so it isn't in the history yet. A player never uses the direct link.
                 if (goesOn || (part != null && direct != null)) AuditLogger.played(contentPath, reader, fileSize)
             } else {
-                // respondBytesWriter sends the type and the length; setting them here too sent them twice, and a
+                // respondStreamOrFail sends the type and the length; setting them here too sent them twice, and a
                 // browser reading "14, 14" as the length refused the file.
                 call.response.header(HttpHeaders.AcceptRanges, "bytes")
                 call.response.header(
@@ -234,28 +233,30 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
                     "$disposition; filename=\"${targetFile.name ?: "file"}\""
                 )
 
-                call.respondBytesWriter(
-                    contentType = ContentType.parse(mimeType),
-                    status = HttpStatusCode.OK,
-                    contentLength = fileSize
-                ) {
-                    targetFile.input()?.use { input ->
-                        val buffer = ByteArray(bufferSize())
-                        var bytesRead: Int
-                        while (true) {
-                            call.requireCurrentStorage(contentPath)
-                            bytesRead = input.read(buffer)
-                            call.requireCurrentStorage(contentPath)
-                            if (bytesRead == -1) break
-                            writeFully(buffer, 0, bytesRead)
+                val name = targetFile.name ?: "file"
+                call.respondStreamOrFail(ContentType.parse(mimeType), HttpStatusCode.OK, fileSize) {
+                    fun send(output: java.io.OutputStream) {
+                        (targetFile.input() ?: throw java.io.IOException("The file can't be opened")).use { input ->
+                            val buffer = ByteArray(bufferSize())
+                            while (true) {
+                                call.requireCurrentStorage(contentPath)
+                                val read = input.read(buffer)
+                                call.requireCurrentStorage(contentPath)
+                                if (read == -1) break
+                                output.write(buffer, 0, read)
+                            }
                         }
                     }
+                    // The direct link keeps its own entry in Activity. An empty file has nothing to follow.
+                    if (direct != null || fileSize <= 0) send(this)
+                    else sendPart(part ?: FilePart("once:${java.util.UUID.randomUUID()}", 0, fileSize), name, HttpStatusCode.OK, this) { send(it) }
                 }
                 AuditLogger.done(AuditAction.FILE_DOWNLOAD, contentPath, reader, fileSize)
             }
         } catch (e: Exception) {
             if (e is StorageNotAnsweringException) throw e
             NodeLog.e("FileContent", "Error serving file", e)
+            if (call.response.isCommitted) return@get // It broke off halfway or was stopped: nothing can be said any more.
             call.respond(
                 HttpStatusCode.InternalServerError,
                 mapOf("error" to "${e::class.simpleName}: ${e.message}")
@@ -769,23 +770,26 @@ private suspend fun serveRangeRequest(
                 AuthorizedStorageIo.copy(input, output, path, allowed, contentLength)
             }
         }
-        if (rest == null) send(this) else sendRest(rest, file.name ?: "file", this) { send(it) }
+        if (rest == null) send(this) else sendPart(rest, file.name ?: "file", HttpStatusCode.PartialContent, this) { send(it) }
     }
 }
 
-/** Counts what the relay sends of a download that began over the direct link, so the two stay one entry in Activity. */
-private suspend fun sendRest(rest: FilePart, name: String, to: java.io.OutputStream, send: suspend (java.io.OutputStream) -> Unit) {
-    val id = "rest:${java.util.UUID.randomUUID()}"
+/**
+ * Counts what the relay sends of a file, so that Activity shows it, the computer stays awake and quitting asks first.
+ * The rest of a download that began over the direct link stays one entry with its beginning.
+ */
+private suspend fun sendPart(rest: FilePart, name: String, status: HttpStatusCode, to: java.io.OutputStream, send: suspend (java.io.OutputStream) -> Unit) {
+    val id = "sent:${java.util.UUID.randomUUID()}"
     val job = currentCoroutineContext()[Job]
     TransferManager.startPart(id, rest, name, TransferSource.HOST_API) { job?.cancel(CancellationException("Local cancellation requested")) }
     var count = 0L
     try {
         send(object : java.io.FilterOutputStream(to) {
-            override fun write(bytes: ByteArray, offset: Int, length: Int) { out.write(bytes, offset, length); count += length; TransferManager.updateProgress(id, count) }
+            override fun write(bytes: ByteArray, offset: Int, length: Int) { job?.ensureActive(); out.write(bytes, offset, length); count += length; TransferManager.updateProgress(id, count) }
             override fun write(value: Int) = write(byteArrayOf(value.toByte()), 0, 1)
         })
         to.flush()
-        if (count == rest.total - rest.from) TransferManager.completeTransferVerified(id, HttpStatusCode.PartialContent.value, count, null)
+        if (count == rest.total - rest.from) TransferManager.completeTransferVerified(id, status.value, count, null)
         else TransferManager.finish(id, TransferStatus.INTERRUPTED)
     } catch (failure: Throwable) {
         TransferManager.finish(id, TransferStatus.INTERRUPTED)

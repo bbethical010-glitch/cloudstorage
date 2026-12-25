@@ -1703,3 +1703,14 @@ How it works: [PHONE_LAYOUT](PHONE_LAYOUT.md). Test files only in an own subfold
 - [ ] Mac: the same from a phone on mobile data. The console's `[ROUTE]` line says which way it took.
 - [ ] Windows: both of the above. Does the firewall ask, and does a download still arrive after "Cancel"?
 - [ ] Phone as the host, after the move of its code: H1 and H2 once more.
+
+## Activity on a computer (2026-12-26, DEFERRED_TESTS)
+
+Needs the installed app, a real drive and a browser on another device.
+
+- A1: download a file under 64 MB with the direct connection off (or blocked): it shows in Activity with percent, speed and time left, and in the history afterwards.
+- A2: the computer doesn't go to sleep during A1 with a long download, and quitting asks first.
+- A3: drop 40 files on the window: one row, the total only grows, Stop keeps what has arrived.
+- A4: quit and open Enablit: the history is still there. "Remove Enablit's data": it is gone.
+- A5: ordinary Chrome profile, several files at once: Chrome's own question about several downloads is answered with "Allow", and all of them arrive.
+- A6: on the phone, a file opened over the relay and closed halfway: "Didn't finish" is said at most once for it.

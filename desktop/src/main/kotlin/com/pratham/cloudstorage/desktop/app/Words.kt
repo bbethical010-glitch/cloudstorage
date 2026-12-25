@@ -29,6 +29,11 @@ object Words {
     fun time(at: Long, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): String =
         day(at, now, zone).let { if (it == "Today") Instant.ofEpochMilli(at).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm")) else it }
 
+    /** "62 MB of 140 MB". A folder is packed on the way, so its size isn't known. */
+    fun sizeOf(done: Long, all: Long): String = if (all < 0) size(done) else "${size(done)} of ${size(all)}"
+
+    fun clock(at: Long, zone: ZoneId = ZoneId.systemDefault()): String = Instant.ofEpochMilli(at).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm"))
+
     /** "2 minutes left"; nothing until there is a speed to go by. */
     fun left(bytes: Long, perSecond: Long): String {
         if (perSecond <= 0 || bytes < 0) return ""

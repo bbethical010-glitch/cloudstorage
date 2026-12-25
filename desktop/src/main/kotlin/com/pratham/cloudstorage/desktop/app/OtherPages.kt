@@ -25,7 +25,7 @@ import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
 @Composable
 fun ActivityPage(view: View, acts: Acts) = PageBody {
     val c = GraphiteTheme.colors
-    PageHead("Activity", "What’s moving now, and what happened since Enablit last started.")
+    PageHead("Activity", "What’s moving now, and who did what on your drive.")
     if (view.notFinished.isNotEmpty()) Column {
         PartHead("Needs a look")
         Rows(view.notFinished.map { item -> { ListRow {
@@ -33,9 +33,9 @@ fun ActivityPage(view: View, acts: Acts) = PageBody {
             ReportLink(acts, AppProblem("A file didn't finish", "TRANSFER_NOT_FINISHED", screen = "activity")); IconBtn(Lucide.X, "Hide ${item.name}", { acts.forgetNotFinished(item.id) })
         } } })
     }
-    if (view.moving.isNotEmpty()) Column { PartHead("Moving now"); Rows(view.moving.map { item -> { MovingRow(item) { acts.ask(Ask.StopFile(item)) } } }) }
-    if (view.happened.isNotEmpty()) Column { PartHead("Earlier"); Rows(view.happened.map { { EventRow(it) } }) }
-    if (view.notFinished.isEmpty() && view.moving.isEmpty() && view.happened.isEmpty()) Nothing(Lucide.ArrowUpDown, "Nothing yet", "Files people add, download or delete show up here.")
+    if (view.moving.isNotEmpty()) Column { PartHead("Moving now") { if (view.movingFiles > 1) Say("${Words.files(view.movingFiles)} left" + (view.moving.sumOf { it.speed }.takeIf { it > 0 }?.let { " · ${Words.size(it)}/s" } ?: ""), 14.5f) }; Rows(view.moving.map { item -> { MovingRow(item) { acts.ask(Ask.StopFile(item)) } } }) }
+    view.happened.groupBy { Words.day(it.at) }.forEach { (day, rows) -> Column { PartHead(day); Rows(rows.map { { DayRow(it) } }) } }
+    if (view.notFinished.isEmpty() && view.moving.isEmpty() && view.happened.isEmpty()) Nothing(Lucide.ArrowUpDown, "Nothing yet", "Files show up here while they move. After that you see who added, opened or changed what.")
 }
 
 private val CAN = listOf("Can look and download", "Can look, download and add files", "Can look, download, add, change and delete")

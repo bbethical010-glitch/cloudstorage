@@ -95,8 +95,8 @@ fun Asked(view: View, acts: Acts) {
             { ListRow { Tile(Lucide.Link, c.tintBlue); TwoLines("You get a private link", "Only people with a name and password can open it.") } },
             { ListRow { Tile(Lucide.ExternalLink, c.tintGreen); TwoLines("Open it anywhere", "While this computer is on, online and has the drive plugged in.") } })) }
 
-        Ask.TurnOffMoving -> Question("A file is still moving", "If you turn your cloud off now, ${stops(view)}.", acts, end = { Btn("Turn off anyway", { acts.turnOff(true) }); Yes("Keep going", onClick = no) })
-        Ask.QuitMoving -> Question("A file is still moving", "If you quit now, ${stops(view)} and your drive goes offline.", acts, end = { Btn("Quit anyway", { acts.quit(true) }); Yes("Keep going", onClick = no) })
+        Ask.TurnOffMoving -> Question(if (view.movingFiles == 1) "A file is still moving" else "Files are still moving", "If you turn your cloud off now, ${stops(view)}.", acts, end = { Btn("Turn off anyway", { acts.turnOff(true) }); Yes("Keep going", onClick = no) })
+        Ask.QuitMoving -> Question(if (view.movingFiles == 1) "A file is still moving" else "Files are still moving", "If you quit now, ${stops(view)} and your drive goes offline.", acts, end = { Btn("Quit anyway", { acts.quit(true) }); Yes("Keep going", onClick = no) })
         Ask.FirstClose -> Question("Your cloud stays on", if (view.mac) "Enablit keeps running in the menu bar at the top of your screen." else "Enablit keeps running. You find it next to the clock.", acts,
             end = { Btn("Quit instead", { acts.quit() }); Yes("OK") { acts.closeWindow() } })
 
@@ -120,7 +120,9 @@ fun Asked(view: View, acts: Acts) {
             Question("Share ${ask.file.name}", "Anyone with the link can open this ${if (ask.file.isFolder) "folder" else "file"}, and nothing else.", acts,
                 end = { Btn("Cancel", no); Yes("Make a link", !busy) { acts.share(ask.file, listOf(1, 24, 168)[long]) } }) {
                 Head("How long does the link work?", 16f); Segments(listOf("1 hour", "1 day", "7 days"), long, Modifier.fillMaxWidth(), even = true) { long = it } } }
-        is Ask.StopFile -> Question("Stop sending “${ask.item.name}”?", if (ask.item.leaving) "The part that already left can’t be used. It can be downloaded again later." else "The part that already arrived is thrown away. You can send it again later.", acts,
+        is Ask.StopFile -> if (ask.item.id == Adding.ID) Question("Stop adding files?", "What’s already on your drive stays there. The rest isn’t added.", acts,
+            end = { Btn("Stop", { acts.stopMoving(ask.item.id) }); Yes("Keep going", onClick = no) })
+        else Question("Stop sending “${ask.item.name}”?", if (ask.item.leaving) "The part that already left can’t be used. It can be downloaded again later." else "The part that already arrived is thrown away. You can send it again later.", acts,
             end = { Btn("Stop", { acts.stopMoving(ask.item.id) }); Yes("Keep going", onClick = no) })
 
         Ask.Invite -> { var name by remember { mutableStateOf("") }; var right by remember { mutableStateOf(0) }; val next = { if (!busy) acts.invite(name, right) }
@@ -188,7 +190,7 @@ fun Asked(view: View, acts: Acts) {
     } }
 }
 
-private fun stops(view: View): String = when (view.moving.size) { 1 -> view.moving[0].let { "${it.name} stops" + (it.percent?.let { p -> " at $p%" } ?: "") }; else -> "${view.moving.size} files stop" }
+private fun stops(view: View): String = when (view.movingFiles) { 1 -> view.moving[0].let { "${it.name} stops" + (it.percent?.let { p -> " at $p%" } ?: "") }; else -> "${view.movingFiles} files stop" }
 
 @Composable
 private fun Typing(title: String, label: String, start: String, yes: String, view: View, acts: Acts, done: (String) -> Unit) {

@@ -80,7 +80,7 @@ private fun List<AuditEvent>.row(owner: String?): HistoryRow {
         AuditAction.SHARE_REVOKED -> Lucide.Link2Off to "stopped a share link"
     }
     val who = when {
-        newest.actor == owner -> "You"
+        newest.actor.equals(owner, ignoreCase = true) -> "You"
         newest.actor.isBlank() -> AuditLogger.LINK_VISITOR
         else -> newest.actor
     }

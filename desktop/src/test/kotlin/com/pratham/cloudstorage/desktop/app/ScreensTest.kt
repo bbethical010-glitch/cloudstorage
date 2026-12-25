@@ -50,14 +50,15 @@ class ScreensTest {
         found = listOf(this@ScreensTest.drive); pickedDrive = "a"; counts = { folders.toMap()[it] }
         homeFolders = Loaded.Here(folders.map { HomeFolder(it.first, it.second) })
         this.files = Loaded.Here(Listing(folders.map { CloudFile(it.first, it.first, true, 0, now) } + this@ScreensTest.files, 12))
-        happened = listOf(Happened(Lucide.ArrowUp, 2, "Asha added Beach 014.jpg", now), Happened(Lucide.ArrowDown, 1, "You downloaded Tax 2025.pdf", now), Happened(Lucide.User, 3, "Dev signed in", now),
-            Happened(Lucide.Trash2, 0, "You deleted Old notes.txt", now), Happened(Lucide.Folder, 4, "You made the folder Recipes", now - day), Happened(Lucide.ArrowUp, 2, "You added Budget.xlsx", now - 5 * day))
+        happened = listOf(Happened(Lucide.Upload, 2, "Asha added 12 files", now, "In Photos"), Happened(Lucide.Eye, 1, "You opened Tax 2025.pdf", now, "In Work"), Happened(Lucide.User, 3, "Dev signed in", now, "From a browser or another device"),
+            Happened(Lucide.Trash2, 0, "You deleted Old notes.txt", now), Happened(Lucide.FolderPlus, 4, "You made the folder Recipes", now - day), Happened(Lucide.Upload, 2, "You added Budget.xlsx", now - 5 * day))
         people = listOf(Person("1", "Maya", 0, true, true), Person("2", "Asha", 1, false, true), Person("3", "Dev", 0, false, true), Person("4", "Priya", 0, false, false))
         shared = Loaded.Here(listOf(SharedFile("t", "Movies/Holiday film.mp4", false, now + 6 * day, "")))
         bin = Loaded.Here(listOf(BinnedFile("1", "Old notes.txt", "Work", false, now + 30 * day), BinnedFile("2", "Drafts", "School", true, now + 24 * day)))
         change()
     }
-    private val moving = listOf(Moving("1", "Holiday film.mp4", 64, false, "2 minutes left", true), Moving("2", "Tax 2025.pdf", 38, true, "a few seconds left", true))
+    private val moving = listOf(Moving("1", "Holiday film.mp4", 64, false, "2 minutes left", true, "1.2 GB of 1.9 GB", 6_100_000), Moving("2", "Tax 2025.pdf", 38, true, "a few seconds left", true, "456 KB of 1.2 MB", 240_000))
+    private val adding = Moving(Adding.ID, "Adding 40 files", 30, false, "3 minutes left", true, "12 of 40 files · 1.2 GB of 4 GB", 15_000_000, 28)
     private fun off(stage: Stage, change: View.() -> Unit = {}) = view(Phase.OFF) { this.stage = stage; change() }
     private fun setup(step: SetupStep, change: View.() -> Unit = {}) = view(Phase.SETUP) { this.step = step; change() }
     private fun face(face: Face) = view { this.face = face; driveHere = face.driveHere }
@@ -76,7 +77,7 @@ class ScreensTest {
         *Face.entries.filter { it != Face.ON && it != Face.MOVING }.map { "home-${it.name.lowercase()}" to face(it) }.toTypedArray(),
         "files" to view { page = Page.FILES }, "files-inside" to view { page = Page.FILES; folder = "Movies"; files = Loaded.Here(Listing(this@ScreensTest.files, 700)) }, "files-empty" to view { page = Page.FILES; files = Loaded.Here(Listing(emptyList(), 0)) },
         "files-gone" to face(Face.DRIVE_AWAY).apply { page = Page.FILES }, "files-removed" to face(Face.REMOVED).apply { page = Page.FILES }, "files-nothing" to view { page = Page.FILES; words = "zzz"; files = Loaded.Here(Listing(emptyList(), 0)) }, "files-error" to view { page = Page.FILES; files = Loaded.Failed(problem) },
-        "bin" to view { page = Page.BIN }, "activity" to view { page = Page.ACTIVITY; moving = this@ScreensTest.moving; notFinished = listOf(NotFinished("9", "Trip photos.zip", false)) }, "sharing" to view { page = Page.SHARING }, "more" to view { page = Page.MORE },
+        "bin" to view { page = Page.BIN }, "activity" to view { page = Page.ACTIVITY; moving = this@ScreensTest.moving; notFinished = listOf(NotFinished("9", "Trip photos.zip", false)) }, "activity-adding" to view { page = Page.ACTIVITY; moving = listOf(adding) + this@ScreensTest.moving }, "home-adding" to view { face = Face.MOVING; moving = listOf(adding) }, "ask-stop-adding" to asked(Ask.StopFile(adding)), "sharing" to view { page = Page.SHARING }, "more" to view { page = Page.MORE },
         "opening" to view(Phase.OPENING), "broken" to view(Phase.BROKEN) { broken = problem; brokenText = "Enablit can’t read its settings" to "Your files on the drive are fine. Restart your computer and try again." },
         "update" to view { update = new }, "update-note" to view { update = new; note = "Enablit online restarts tonight at 02:00 UTC, for about five minutes." }, "update-first" to view { update = new; showMissions = true; happened = emptyList() },
         "update-off" to off(Stage.Resting) { update = new }, "update-away" to off(Stage.DriveAway) { update = new }, "update-needed" to view { update = needed }, "update-needed-off" to off(Stage.Resting) { update = needed }, "update-needed-setup" to setup(SetupStep.WELCOME) { update = needed },

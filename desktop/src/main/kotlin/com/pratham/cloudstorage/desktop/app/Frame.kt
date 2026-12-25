@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -201,6 +202,19 @@ fun EventRow(event: Happened) {
     ListRow(46.dp, 14.dp, 11.dp) { Tile(event.icon, c.tint(event.tint), 31.dp); Say(event.text, 16f, Modifier.weight(1f), c.text, maxLines = 1); Say(Words.time(event.at), 14.5f) }
 }
 
+/** The same in the list of one day, with the folder and always the time of day. */
+@Composable
+fun DayRow(event: Happened) {
+    val c = GraphiteTheme.colors
+    ListRow(46.dp, 14.dp, 11.dp) {
+        Tile(event.icon, c.tint(event.tint), 31.dp); Say(event.text, 16f, Modifier.weight(1f), c.text, maxLines = 1)
+        event.place?.takeIf { it.startsWith("In ") }?.let { Say(it, 14.5f, Modifier.widthIn(max = 260.dp), maxLines = 1) }
+        Say(Words.clock(event.at), 14.5f)
+    }
+}
+
+private fun line(vararg parts: String) = parts.filter { it.isNotEmpty() }.joinToString(" · ")
+
 @Composable
 fun MovingRow(item: Moving, onStop: (() -> Unit)?) {
     val c = GraphiteTheme.colors
@@ -209,9 +223,11 @@ fun MovingRow(item: Moving, onStop: (() -> Unit)?) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Head(item.name, 17f, Modifier.weight(1f), maxLines = 1)
-                Say(listOf(if (onStop == null) "" else if (item.leaving) "Leaving" else "Arriving", item.left).filter { it.isNotEmpty() }.joinToString(" · "), 14.5f)
+                val percent = item.percent?.let { "$it%" }.orEmpty()
+                Say(if (onStop == null) item.left.ifEmpty { percent } else percent, 14.5f, color = if (onStop == null) quiet else c.text)
             }
             Fill((item.percent ?: 0) / 100f, color = if (item.leaving) c.info else c.primary)
+            if (onStop != null) Say(line(if (item.leaving) "Leaving" else "Arriving", item.size, if (item.speed > 0) "${Words.size(item.speed)}/s" else "", item.left), 14.5f, maxLines = 1)
         }
         if (onStop != null && item.canStop) IconBtn(Lucide.X, "Stop ${item.name}", onStop)
     }

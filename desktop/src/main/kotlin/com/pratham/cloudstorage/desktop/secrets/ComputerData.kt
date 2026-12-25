@@ -52,6 +52,8 @@ class ComputerData private constructor(
     val cache: Path get() = work("cache")
     /** The list of recent transfers. */
     val transfers: Path get() = work("transfers")
+    /** Who did what on the drive. It names files, so it never goes into a report. */
+    val history: Path get() = work("history")
     /** What Enablit notes about each drive it had online: the Bin's index, unfinished files. */
     val driveNotes: Path get() = work("drives")
     private fun work(name: String) = folder.resolve(name).also(PrivateFiles::folder)
@@ -77,7 +79,7 @@ class ComputerData private constructor(
         part { traffic.forget(); trafficFile.clear() }
         part { accountsFile.clear(); NodeSecurity.resetLocalOwner(accountsFile) }
         part { PrivateFiles.removeLeftovers(folder) }
-        for (name in listOf("uploads", "cache", "transfers", "drives")) part { deleteTree(folder.resolve(name)) }
+        for (name in listOf("uploads", "cache", "transfers", "history", "drives")) part { deleteTree(folder.resolve(name)) }
         if (problems.isNotEmpty()) throw ForgetIncomplete(problems.distinctBy { it.message })
     }
 

@@ -22,7 +22,7 @@ Owner's report, 2026-12-25: of a folder with 61 files (7 to 8 GB) on a computer,
 - **Phone app**, saving from another device (`SavedFiles` in node-core): remembers where the copy is and looks whether it is still there, whole. If so, it asks before saving a second one.
 - **Computer app:** its files are downloaded with this same console. It doesn't open other devices yet; when it does, it uses `SavedFiles` too.
 
-Limits: a page can't look into the Downloads folder, so a copy that was deleted there still counts as downloaded until "Download all again". Another browser, cleared browser data, or files saved before this version are not known. Folders downloaded as a zip and files without a time are never skipped.
+Limits: a file counts as downloaded once the page has handed it to the browser. If the person then refuses the browser's own question about several files at once, or cancels there, the page doesn't hear of it; "Download all again" gets them. A page can't look into the Downloads folder, so a copy that was deleted there still counts as downloaded until "Download all again". Another browser, cleared browser data, or files saved before this version are not known. Folders downloaded as a zip and files without a time are never skipped.
 
 ## Tests
 
