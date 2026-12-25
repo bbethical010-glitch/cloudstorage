@@ -1,5 +1,5 @@
 import { NODE_NOT_FOUND, readUploadErrorCode } from '../upload/uploadErrors';
-import { RouteLostError, type ByteSource } from './directStream';
+import { DOWNLOAD_STOPPED, RouteLostError, stoppedError, type ByteSource } from './directStream';
 
 /**
  * A file read as one body, whichever way its bytes come. The direct link is used while there is one. When it breaks or
@@ -88,6 +88,7 @@ async function refusal(source: ByteSource, asked: { offset: number; total: numbe
     return new Error('The file changed while it was downloading. Nothing was saved. Try again.');
   }
   if (status === 401 || status === 410) return new Error('Your sign-in ended. Please sign in again.');
+  if (status === 403 && await sourceErrorCode(source) === DOWNLOAD_STOPPED) return stoppedError();
   if (status === 403) return new Error('You may no longer open this file. Nothing was saved.');
   if (status === 404) return new Error('The file is no longer there. Nothing was saved.');
   if (status === 200 || status === 400 || status === 416) return new Error('The file changed while it was downloading. Nothing was saved. Try again.');

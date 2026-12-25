@@ -241,6 +241,35 @@ test('cancel stops both sides, on either route', async ({ page }) => {
   expect(result.sent).toBeLessThan(10 * MB);
 });
 
+test('Stop on the phone ends the download, on either route, and says so', async ({ page }) => {
+  await open(page);
+  const result = await page.evaluate(async MB => {
+    const { DirectPhone, fileOf, whyItFailed } = window.phones;
+    const run = async (when: 'told' | 'silent' | 'relay', folder = false) => {
+      let done = false;
+      const phone: InstanceType<typeof DirectPhone> = new DirectPhone({ files: { 'a.bin': fileOf(12 * MB) }, beforePiece: offset => {
+        if (done || offset < 4 * MB) return;
+        done = true;
+        if (when === 'relay') phone.hangUp(); else phone.pressStop(when === 'told');
+      } });
+      await phone.connect();
+      if (when === 'relay') phone.relayAnswer = (bytes, start) => {
+        let at = start;
+        return new Response(new ReadableStream({ pull(c) { if (at > 6 * MB) { phone.pressStop(false); c.error(new TypeError('network error')); return; } c.enqueue(bytes.slice(at, at + 65536)); at += 65536; } }),
+          { status: 206, headers: { 'Content-Range': `bytes ${start}-${bytes.byteLength - 1}/${bytes.byteLength}`, 'X-File-Version': phone.version } });
+      };
+      const error = await whyItFailed(await (folder ? phone.controller.fetch(`${location.origin}/api/download-folder?path=a.bin`) : phone.get('a.bin')));
+      return { name: error?.name, message: error?.message, asked: phone.directRequests.length + phone.relayRequests.length };
+    };
+    return { told: await run('told'), silent: await run('silent'), relay: await run('relay'), folder: await run('told', true) };
+  }, MB);
+  const stopped = { name: 'Error', message: 'This download was stopped on the device it came from. Nothing was saved.' };
+  expect(result.told).toEqual({ ...stopped, asked: 1 }); // Nobody asks for the rest.
+  expect(result.silent).toEqual({ ...stopped, asked: 2 });
+  expect(result.relay).toEqual({ ...stopped, asked: 3 });
+  expect(result.folder).toEqual({ ...stopped, asked: 1 }); // Not a RouteLostError, which would begin the zip again.
+});
+
 test('a folder that loses the direct link says so, because its zip can only start again', async ({ page }) => {
   await open(page);
   const result = await page.evaluate(async MB => {

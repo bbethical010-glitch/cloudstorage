@@ -8,6 +8,7 @@ import { uuidToBytes } from '../../src/app/lib/p2p/uuidUtils';
  * frames of 16-byte id + type 0 + 8-byte offset, and `download_complete` with the SHA-256 after the last acknowledgement.
  */
 const PIECE = 16_348;
+const STOPPED = '{"error":"DOWNLOAD_STOPPED"}';
 const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 export const sha = async (bytes: Uint8Array) => hex(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>));
 /** Why reading failed. Read as the console does: `arrayBuffer()` would replace the reason with "Failed to fetch". */
@@ -46,6 +47,9 @@ export class DirectPhone {
   silent = false;
   connecting = false;
   mostUnread = 0;
+  private refusesRest = false;
+  private sending = new Set<string>();
+  private control: RTCDataChannel | null = null;
   private acked = new Map<string, number>();
   private dead = new Set<string>();
   private ends: RTCPeerConnection[] = [];
@@ -92,6 +96,7 @@ export class DirectPhone {
     if (message.type === 'download_error') { this.stopped++; this.dead.add(message.transferId); return; }
     if (message.type !== 'req') return;
     const { id } = message;
+    this.control = control;
     const range: string | null = message.headers.range ?? null;
     const path = `${message.path}?${message.query}`;
     this.directRequests.push({ path, range });
@@ -100,6 +105,7 @@ export class DirectPhone {
     const bytes = this.options.files[new URLSearchParams(message.query).get('path')!];
     if (!bytes) { control.send(JSON.stringify({ type: 'res', id, status: 404, headers: { 'Content-Type': 'application/json' }, body: btoa('{"error":"file_not_found"}') })); return; }
     const start = range ? Number(/^bytes=(\d+)-$/.exec(range)![1]) : 0;
+    if (start && this.refusesRest) { control.send(JSON.stringify({ type: 'res', id, status: 403, headers: { 'Content-Type': 'application/json' }, body: btoa(STOPPED) })); return; }
     const part = bytes.subarray(start);
     const headers = this.headers(bytes, start);
     if (folder) delete headers['Content-Length'];
@@ -108,7 +114,7 @@ export class DirectPhone {
       return;
     }
     control.send(JSON.stringify({ type: 'res-start', id, status: start ? 206 : 200, headers, size: folder ? -1 : part.byteLength }));
-    this.acked.set(id, 0);
+    this.acked.set(id, 0); this.sending.add(id);
     for (let at = 0; at < part.byteLength; at += PIECE) {
       while (at - this.acked.get(id)! >= 64 * PIECE && !this.dead.has(id)) await pause(1);
       await this.options.beforePiece?.(start + at, this);
@@ -124,6 +130,13 @@ export class DirectPhone {
     if (!this.dead.has(id)) control.send(JSON.stringify({ type: 'download_complete', transferId: id, sha256: await sha(part) }));
   }
 
+  /** Stop is pressed on the phone. An app that doesn't [tell] the browser just stops sending. */
+  pressStop(tell: boolean): void {
+    this.refusesRest = true;
+    for (const id of this.sending) { this.dead.add(id); if (tell) this.control!.send(JSON.stringify({ type: 'download_error', transferId: id, error: 'DOWNLOAD_STOPPED' })); }
+    this.sending.clear();
+  }
+
   /** What the relay answers; tests replace it to make it fail too. */
   relayAnswer: (bytes: Uint8Array, start: number) => Response | Promise<Response> = (bytes, start) =>
     new Response(bytes.slice(start) as Uint8Array<ArrayBuffer>, { status: start ? 206 : 200, headers: this.headers(bytes, start) });
@@ -131,6 +144,7 @@ export class DirectPhone {
   private async relay(url: URL, init?: RequestInit): Promise<Response> {
     init?.signal?.throwIfAborted();
     const range = new Headers(init?.headers).get('Range');
+    if (range && this.refusesRest) { this.relayRequests.push({ path: url.pathname + url.search, range }); return new Response(STOPPED, { status: 403, headers: { 'Content-Type': 'application/json' } }); }
     this.relayRequests.push({ path: url.pathname + url.search, range });
     return this.relayAnswer(this.options.files[url.searchParams.get('path')!], range ? Number(/^bytes=(\d+)-$/.exec(range)![1]) : 0);
   }

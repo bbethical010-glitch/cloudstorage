@@ -16,6 +16,7 @@ import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.content.ByteArrayContent
+import io.ktor.http.parseQueryString
 import io.ktor.utils.io.readAvailable
 import org.webrtc.*
 import java.nio.ByteBuffer
@@ -56,6 +57,13 @@ private const val TAG = "WebRTCPeer"
  */
 internal fun isUserFileTransfer(path: String): Boolean =
     path.startsWith("/api/download") || path.startsWith("/api/file-content") || path.startsWith("/api/stream")
+
+/** What Activity calls a file sent over the direct link: the file's own name, not the last part of the address. */
+internal fun sentFileName(path: String, query: String, headers: Headers): String =
+    (if (path.substringBefore('?') == "/api/file-content") {
+        val asked = parseQueryString(query.ifEmpty { path.substringAfter('?', "") })
+        (asked["path"] ?: asked["relativePath"])?.trimEnd('/')?.substringAfterLast('/')?.ifBlank { null }
+    } else null) ?: ContentDispositionHeader.fileName(headers[HttpHeaders.ContentDisposition]) ?: "File"
 
 /**
  * The headers a browser gets over the direct link: all but the two that are about this phone's own connection. A download
@@ -637,9 +645,9 @@ class WebRTCPeer(
                     if (totalLength >= 0) totalLength + offset else -1L,
                     isDownload = true,
                     source = TransferSource.HOST_WEBRTC,
-                    cancel = { session.cancel() }
+                    cancel = { session.stop() }
                 )
-                TransferManager.bindCancellation(transferId.toString()) { session.cancel() }
+                TransferManager.bindCancellation(transferId.toString()) { session.stop() }
 
                 session.start()
             }
@@ -858,12 +866,7 @@ class WebRTCPeer(
                     val channel = statement.bodyAsChannel()
                     val requestId = try { java.util.UUID.fromString(reqId) } catch (e: Exception) { null }
                     
-                    var fileName = "Downloading file..."
-                    responseHeaders["Content-Disposition"]?.let { disp ->
-                        ContentDispositionHeader.fileName(disp)?.let { fileName = it }
-                    } ?: run {
-                        fileName = path.substringAfterLast("/")
-                    }
+                    val fileName = sentFileName(path, query, statement.headers)
                     
                     val filesDc = dataChannels[browserId] ?: dc
 
@@ -898,7 +901,7 @@ class WebRTCPeer(
                         )
                         downloadSessions[requestId] = session
                         if (userTransfer) TransferManager.startTransfer(reqId, fileName, contentLength, isDownload = true,
-                            source = TransferSource.HOST_WEBRTC, cancel = { session.cancel() })
+                            source = TransferSource.HOST_WEBRTC, cancel = { session.stop() })
                         session.start()
                     } else {
                         // Fallback logic for legacy string IDs (non-UUID)
@@ -1313,6 +1316,12 @@ class StreamingDownloadSession(
         } catch (e: Exception) {}
         channel.cancel(kotlinx.coroutines.CancellationException("Streaming finished or stopped"))
         scope.cancel()
+    }
+
+    /** Stopped by the person here. Without a word the browser would take the silence for a broken link and ask for the rest. */
+    fun stop() {
+        handleError(TransferTracker.STOPPED)
+        cancel()
     }
 
     fun cancel(report: Boolean = true) {

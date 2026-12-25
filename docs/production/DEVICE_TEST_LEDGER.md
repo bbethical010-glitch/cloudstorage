@@ -1645,18 +1645,45 @@ How it works: [PHONE_LAYOUT](PHONE_LAYOUT.md). Test files only in an own subfold
   - Back closes the sort menu, a file's menu, an opened picture, the keyboard and then the search, and each folder, one at a time. From Recent it goes to All, then out of the app.
   - Smoothness (debug build): Home scrolled while the drive was read, 2 of 178 frames late; Files 14 of 116. No crash, no ANR.
 - **Measured:** the newest files show up 35-50 s after a cold start, because the index is only in memory; files copied in from outside 25 s after coming back to the app. Cold start 4.6 s (debug).
-- **Found, and fixed on `fix/phone-test-findings` (not tried on a phone yet)**
+- **Found, and fixed (PR #69; tried on a phone on 2026-12-25, below)**
   - **Activity said "Didn't finish" about files that did arrive.** When a download changes its route, the browser asks for the rest in a new request; the phone kept the first one as failed.
     Seen in what the direct-first tests left behind: four 8 MB downloads marked interrupted, where the bytes sent, one 2 MB relay piece and a later finished 206 request make exactly the whole file.
     Now they are one entry ([DIRECT_FIRST](DIRECT_FIRST.md)). The other old rows can't be told apart from what the phone kept, so they stay until the list is cleared.
   - **"Didn't finish" had no limit.** 23 such downloads and one upload cancelled on 12-22 filled more than two screens before the history began. Now three and "Show all".
   - **No newest files for 35-50 s after a start.** The last list is kept now, and shown while the drive is read.
   - The name field in Rename and New folder had no focus. Emptying the Bin was not in the history.
-- **Found, open:** Stop on the phone ends only the direct request; the browser then takes the rest over the relay (read in the code, not tried).
+- **Found, fixed later:** Stop on the phone ended only the direct request; the browser then asked for the rest (confirmed on 2026-12-25, below).
+
+### 2026-12-25 (22:05-22:35): vivo I2221 (Android 16), USB: the fixes
+
+- **Setup:** debug APK `db66825d…` (the code of `main` after PR #69) installed over 1.18; then `5f324167…` with the keyboard fix below. About 3,300 files on the phone's own storage. Own test files only, erased afterwards.
+- **PASS**
+  - Install over: everything saved is unchanged; the cloud came back on when the app was opened. First cold start 1.3 s. No crash.
+  - Rename opens with the keyboard and the name selected without its ending. Back closes only the keyboard.
+  - Move to the Bin and Empty; "You emptied the Bin" is in Activity, next to the rename and the delete.
+  - The newest file was seen within 9 s of a full stop, with and without a saved list, 2-3 s of it from measuring. This folder is read too fast to show what the saved list saves.
+- **Found and fixed (`fix/new-folder-keyboard`):** New folder chose the field but the keyboard stayed away: the window came to the front after the field had been chosen. `GTextField` asks for the keyboard now.
+  3 of 3 times on the phone, and a folder was made that way. Robolectric gives a dialog no window focus, so only a phone shows this.
+
+### 2026-12-25 (22:33-22:40): vivo I2221, downloads that change route
+
+- **Setup:** APK `5f324167…`, the live relay and console, the owner signed in in Claude's browser on the Mac, same Wi-Fi. Own files of 24 MB, each compared by SHA-256 in the page. The direct link was cut by closing its channel in the page.
+- **PASS**
+  - Direct from start to end (24 s, about 1 MB/s), 0 bytes over the relay: whole, one line in the history.
+  - **Cut after 9 MB:** 5.2 MB over the relay, then direct again (20 MB). Activity went on from 57 to 99 % in one entry, which ended as finished, with one line in the history. Never "Didn't finish".
+  - Begun over the relay, twice: whole, one line each, nothing left in Activity. The direct link was back after 6 s the second time, but the relay (1.7 MB/s) sent all of it.
+  - No crash.
+- **Found, and fixed on `fix/new-folder-keyboard` (not tried on a phone yet)**
+  - **Activity called every direct download "file-content"**, also in the question before Stop. `WebRTCPeer` took the last part of the address; the file's name is in its query.
+  - **Stop on the phone didn't stop a direct download.** The entry went to "Didn't finish", 10 s later a second one read "Downloading", and the browser got the whole file (23 MB direct, 2 MB relay).
+    The browser took the stop for a broken link and asked for the rest. Now the phone tells it, and refuses the rest ([DIRECT_FIRST](DIRECT_FIRST.md)).
 
 ### Still open
 
-- [ ] The fixes above: a download with Wi-Fi switched off halfway is one entry that ends in the history; the time to the newest files after a full stop, from the second start on; Rename opens with the keyboard and the name selected.
+- [ ] Stop on the phone ends a download for good, with the page of today and with an older open tab; a direct download has its own name in Activity.
+- [ ] A download that begins over the relay and is taken over by the direct link in the middle.
+- [ ] A long "Didn't finish" list shows three entries and "Show all". The I2221 had none.
+- [ ] The time to the newest files after a full stop with a large or slow drive, from the second start on (35-50 s before, with 8,900 files).
 - [ ] Home with a real pen drive: its name and room are right. Pull it out: "Can't find your drive"; plug it in and tap Look again.
 - [ ] Recent, search and Favorites on a pen drive with thousands of files: how long the first reading takes there.
 - [ ] Install over the current app: favorites made in a browser are still there. This phone had none.

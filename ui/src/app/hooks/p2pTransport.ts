@@ -5,7 +5,7 @@
 
 import { uuidToBytes, bytesToUuid } from '../lib/p2p/uuidUtils';
 import { encryptChunk, decryptChunk, getVaultKey, getVaultKeyId, encryptFilename } from '../lib/crypto';
-import { DirectStream, RouteLostError, type ByteSource } from '../lib/p2p/directStream';
+import { DirectStream, DOWNLOAD_STOPPED, RouteLostError, stoppedError, type ByteSource } from '../lib/p2p/directStream';
 import { assertVersionedUploadPath } from '../lib/upload/uploadContract';
 import { sha256 as nobleSha256 } from '@noble/hashes/sha2.js';
 
@@ -660,7 +660,7 @@ export class P2PTransport {
         if (msg.type === 'res-start') direct.start(msg.status || 200, msg.headers || {}, msg.size);
         else if (msg.type === 'res') direct.whole(msg.status || 200, msg.headers || {}, msg.body ? base64ToUint8Array(msg.body) : new Uint8Array(0));
         else if (msg.type === 'download_complete') direct.complete(typeof msg.sha256 === 'string' ? msg.sha256 : '');
-        else if (msg.type === 'download_error') direct.fail(new RouteLostError(`The phone stopped sending (${msg.error || 'error'}).`), false);
+        else if (msg.type === 'download_error') direct.fail(msg.error === DOWNLOAD_STOPPED ? stoppedError() : new RouteLostError(`The phone stopped sending (${msg.error || 'error'}).`), false);
         return;
       }
       if (msg.type === 'res-start' && typeof msg.id === 'string' && this.pending.has(msg.id)) {

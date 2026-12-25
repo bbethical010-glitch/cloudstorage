@@ -388,6 +388,23 @@ class NodeServerOnAComputerTest {
         } finally { TransferManager.clear(); AuditLogger.forget() }
     }
 
+    @Test fun aStoppedDownloadGetsNoMoreOnEitherRoute() = computer { token ->
+        TransferManager.clear()
+        try {
+            suspend fun ask(range: String?, direct: String?) = client.get("/api/file-content?path=Photos/beach.txt") {
+                header("X-Session-Token", token); range?.let { header(HttpHeaders.Range, it) }; direct?.let { header(LocalForwardingPolicy.DIRECT_REQUEST, it) }
+            }
+            ask(null, "direct-1")
+            TransferManager.startTransfer("direct-1", "beach.txt", 11, true, TransferSource.HOST_WEBRTC, cancel = { TransferManager.finish("direct-1", TransferStatus.CANCELLED) })
+            TransferManager.requestCancellation("direct-1")
+            for (direct in listOf(null, "direct-2")) ask("bytes=4-", direct).let {
+                assertEquals(HttpStatusCode.Forbidden, it.status); assertTrue(TransferTracker.STOPPED in it.bodyAsText())
+            }
+            assertEquals(TransferStatus.CANCELLED, TransferManager.snapshot.value.items.single().status)
+            assertEquals("sun and sea", ask(null, null).bodyAsText()); assertEquals("and sea", ask("bytes=4-", null).bodyAsText())
+        } finally { TransferManager.clear() }
+    }
+
     @Test fun nothingIsServedWithoutSigningInOrOutsideTheDrive() = computer { token ->
         assertEquals(HttpStatusCode.Unauthorized, client.get("/api/files").status)
         File(drive.parentFile, "outside.txt").writeText("not on the drive")

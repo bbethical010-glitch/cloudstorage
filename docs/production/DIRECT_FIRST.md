@@ -60,7 +60,11 @@ the direct link carries `X-Enablit-Direct`, which is taken out of every request 
 If the last request breaks, the entry goes on reading "Downloading" for 15 s, and says "Didn't finish" only if nobody asked for the rest. Someone who asks
 within two and a half minutes brings the same entry back. The file is in the history once. After a restart of the app a rest is a new entry.
 A download that began over the relay is listed from where the direct link takes over. If that ends early, the entry goes away without a word: the phone can't know how the file ended.
-Not solved: **Stop** on the phone ends the direct request only, and the browser then takes the rest over the relay.
+
+**Stop on the phone** is not a lost link, so the browser must not repair it. The phone says `download_error` with `DOWNLOAD_STOPPED`, and the page ends the download with
+"This download was stopped on the device it came from." A browser that asks for the rest all the same (an open tab from before this change, or a stop while the relay was sending) gets 403 with
+the same code, on either route, for two and a half minutes (`TransferTracker.wasStopped`). Asking from the beginning is a new download and lifts it. Until then a video of the same file, already playing for that person, may not be able to jump.
+The phone lists no folder it sends over the relay, so there is nothing to stop there.
 
 ## Counting (step 1)
 
