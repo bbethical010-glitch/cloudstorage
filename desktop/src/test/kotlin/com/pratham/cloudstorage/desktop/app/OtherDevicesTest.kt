@@ -181,11 +181,19 @@ class OtherDevicesTest {
         app.on { ask(FarAsk.Delete(device, listOf(CloudFile("Trips", "Trips", true, 0, 0)))); farDelete(view.ask as FarAsk.Delete) }; app.waitFor("it to be gone") { far.folder == "" && here == listOf("Movies", "Work", "Contract.pdf") }; assertFalse(File(far, "Trips").exists())
         val gone = CloudFile("gone.txt", "gone.txt", false, 5, 5)
         app.on { save(device, gone) }; app.waitFor("a no that can be reported") { toast?.problem != null }
+        // One that can't go doesn't keep the others, and is said.
+        for (n in 1..3) File(far, "Work/m$n.txt").writeText("m$n"); File(far, "Movies/m2.txt").writeText("another"); File(far, "Work/words.txt").writeText("looked at"); app.on { ask(null); farFolder("Work") }; app.waitFor("the three") { here?.containsAll(listOf("m1.txt", "m2.txt", "m3.txt")) == true }
+        val three = app.on { (view.far.files as FarFiles.Here).files.filter { it.name.startsWith("m") } }
+        app.on { chooseAll(three); ask(FarAsk.Move(device, three)); farMove(view.ask as FarAsk.Move, "Movies") }; app.waitFor("two to go") { toast?.text?.startsWith("2 of 3 moved. That folder already") == true && toast?.problem != null && ask == null && !choosing }
+        assertEquals("m2", File(far, "Work/m2.txt").readText()); assertEquals("another", File(far, "Movies/m2.txt").readText()); assertEquals("m3", File(far, "Movies/m3.txt").readText())
+        val left = listOf(three[0], three[1]) // The first is gone from there.
+        app.on { view.toast = null; ask(FarAsk.Delete(device, left)); farDelete(view.ask as FarAsk.Delete) }; app.waitFor("the other to go") { toast?.text?.startsWith("1 of 2 moved.") == true && toast?.problem != null }; assertFalse(File(far, "Work/m2.txt").exists())
+        for (n in 1..3) File(far, "Movies/m$n.txt").delete()
         // Several at once; what is here already is not fetched again, and small things can be looked at without keeping them.
-        app.on { ask(null); farFolder("Movies"); view.toast = null }; app.waitFor("the film") { here == listOf("film.mp4") }
-        app.on { chooseAll((view.far.files as FarFiles.Here).files); saveAll(device, view.chosen) }; app.waitFor("it to be saved") { toast?.text == "Saved in Downloads: 1 file" && !choosing }
-        app.on { saveAll(device, (view.far.files as FarFiles.Here).files) }; app.waitFor("not again") { toast?.text == "These are in your Downloads folder already" }; assertEquals(1, downloads.list()!!.size)
-        File(far, "Work/words.txt").writeText("looked at"); app.on { farFolder("Work") }; app.waitFor("the text") { here?.contains("words.txt") == true }; val words = app.file("words.txt")
+        app.on { ask(null); farFolder("Movies"); view.toast = null }; app.waitFor("the film") { here?.contains("film.mp4") == true }
+        app.on { chooseAll((view.far.files as FarFiles.Here).files.filter { it.name == "film.mp4" }); saveAll(device, view.chosen) }; app.waitFor("it to be saved") { toast?.text == "Saved in Downloads: 1 file" && !choosing }
+        app.on { saveAll(device, (view.far.files as FarFiles.Here).files.filter { it.name == "film.mp4" }) }; app.waitFor("not again") { toast?.text == "These are in your Downloads folder already" }; assertEquals(1, downloads.list()!!.size)
+        app.on { farFolder("Work") }; app.waitFor("the text") { here?.contains("words.txt") == true }; val words = app.file("words.txt")
         app.on { open(words, listOf(words), device) }; assertIs<Ask.Show>(app.view.ask); assertEquals(listOf("looked at"), assertIs<Shown.Text>(runBlocking { app.look(words, device) }).lines); assertEquals(1, downloads.list()!!.size)
         app.on { ask(null); view.toast = null; save(device, gone) }; app.waitFor("the no again") { toast?.problem != null }
         // Nobody's file or device in what goes to us.

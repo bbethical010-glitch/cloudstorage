@@ -30,6 +30,7 @@ The owner's list for computers, items 7 to 15 without 13. The screens follow the
 
 - HEIC, AVIF, SVG and raw photos keep their icon and open in the usual program, videos too. A phone makes small pictures of its own HEIC files and videos.
 - A file changed in Finder or Explorer shows in Recent and search after the drive was read again, as before.
+- A scanned PDF whose pages are JPEG 2000 pictures shows white pages; the usual program opens it. JBIG2, the common one, is read.
 - The first PDF after installing takes a few seconds: the list of fonts is made then.
 
 ## Tests

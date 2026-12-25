@@ -17,6 +17,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.7.3")
     // Draws PDFs in the window, in plain Java. Nothing of it is on the way of anything else.
     implementation("org.apache.pdfbox:pdfbox:3.0.8")
+    // Many scanners pack their pages this way; without it such a page stays white.
+    runtimeOnly("org.apache.pdfbox:jbig2-imageio:3.0.4")
     // Win32 volume calls (drive letters, volume GUIDs, drive types), DPAPI and the macOS Keychain.
     implementation("net.java.dev.jna:jna-platform:5.14.0")
 

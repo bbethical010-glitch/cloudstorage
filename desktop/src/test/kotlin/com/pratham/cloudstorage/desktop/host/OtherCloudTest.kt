@@ -98,7 +98,7 @@ class OtherCloudTest {
         assertEquals(1_203, other.list(path("Many")).map { it.path }.toSet().size)
         assertEquals("note 0007.txt", other.find(path("Many"), "NOTE 0007.txt")?.name)
         assertEquals(Kind.GONE, problem { other.list(path("Nowhere")) })
-        assertFalse(other.drive()!!.makesPictures)
+        assertTrue(other.drive()!!.makesPictures)
         assertNull(runBlocking { other.picture("Photos/beach 1.txt", 160) })
         assertEquals("sun", String(runBlocking { other.beginning("Photos/beach 1.txt", 11, 3) }))
         assertEquals("sun and sea", String(runBlocking { other.beginning("Photos/beach 1.txt", 11, 5_000) }))

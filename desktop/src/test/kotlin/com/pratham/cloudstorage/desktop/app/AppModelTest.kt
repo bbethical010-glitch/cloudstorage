@@ -239,6 +239,9 @@ class AppModelTest {
         tells.moving(listOf(item("a", TransferStatus.ACTIVE))); clock += 2_000; tells.moving(listOf(item("a", TransferStatus.COMPLETED))); delay(60); assertEquals(emptyList(), said) // Took a moment only.
         tells.moving(listOf(item("a", TransferStatus.COMPLETED), item("b", TransferStatus.ACTIVE))); clock += 6_000; tells.moving(listOf(item("b", TransferStatus.COMPLETED))); clock += 1; tells.moving(listOf(item("b", TransferStatus.COMPLETED), item("c", TransferStatus.ACTIVE)))
         clock += 6_000; tells.moving(listOf(item("b", TransferStatus.COMPLETED), item("c", TransferStatus.COMPLETED))); delay(60); assertEquals(listOf("All done: 2 files have finished."), said); said.clear()
+        // Too quick to be seen moving, but part of it.
+        val quick = (1..40).map { item("q$it", TransferStatus.COMPLETED) }
+        tells.moving(listOf(item("b", TransferStatus.COMPLETED), item("c", TransferStatus.COMPLETED), item("q1", TransferStatus.ACTIVE))); clock += 12_000; tells.moving(quick + item("b", TransferStatus.COMPLETED) + item("c", TransferStatus.COMPLETED)); delay(60); assertEquals(listOf("All done: 40 files have finished."), said); said.clear()
         // A visitor who stops a download is no news; a file that doesn't arrive is, however short it took.
         tells.moving(listOf(item("d", TransferStatus.ACTIVE, true))); clock += 20_000; tells.moving(listOf(item("d", TransferStatus.INTERRUPTED, true))); delay(60); assertEquals(emptyList(), said)
         tells.moving(listOf(item("e", TransferStatus.ACTIVE))); tells.moving(listOf(item("e", TransferStatus.FAILED))); delay(60); assertEquals(listOf("A file didn’t finish: Open Enablit to see what to do."), said); said.clear()

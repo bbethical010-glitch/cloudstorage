@@ -19,24 +19,28 @@ class TellTimes(val longMs: Long = 10_000, val quietMs: Long = 3_000, val goneMs
  * is back. One message for everything that moved together, none for what took a moment, and none for what the owner did.
  */
 internal class Tells(private val scope: CoroutineScope, private val now: () -> Long, private val times: TellTimes, private val tell: (title: String, line: String) -> Unit) {
-    private var since = 0L; private val moved = LinkedHashSet<String>(); private var ending: Job? = null; private var last: List<TransferItem> = emptyList()
+    private var since = 0L; private var underway = false; private var ending: Job? = null
+    /** What had ended before these began. Everything else that ends belongs to them, also what was too quick to be seen moving. */
+    private var before: Set<String>? = null; private var last: List<TransferItem> = emptyList()
 
     fun moving(items: List<TransferItem>) {
+        val earlier = if (before == null) items else last
         last = items
-        val active = items.filter { !it.status.terminal }
-        if (active.isNotEmpty()) {
-            if (moved.isEmpty()) since = now()
+        if (items.any { !it.status.terminal }) {
+            if (!underway) { since = now(); underway = true; before = ended(earlier) }
             ending?.cancel(); ending = null
-            active.mapTo(moved) { it.id }
-        } else if (moved.isNotEmpty() && ending == null) { val until = now(); ending = scope.launch { delay(times.quietMs); finished(until) } }
+        } else if (underway) { if (ending == null) { val until = now(); ending = scope.launch { delay(times.quietMs); finished(until) } } }
+        else before = ended(items)
     }
+    private fun ended(items: List<TransferItem>) = items.filter { it.status.terminal }.mapTo(HashSet()) { it.id }
 
     private fun finished(until: Long) {
-        val all = last.filter { it.id in moved }; val long = until - since >= times.longMs
-        moved.clear(); ending = null
+        val all = last.filter { it.status.terminal && it.id !in before.orEmpty() }; val long = until - since >= times.longMs
+        underway = false; ending = null; before = ended(last)
         val failed = all.filter { it.needsALook() }; val done = all.filter { it.status == TransferStatus.COMPLETED }
         if (failed.isNotEmpty()) tell(if (failed.size == 1) "A file didn’t finish" else "${failed.size} files didn’t finish", "Open Enablit to see what to do.")
-        else if (long && done.isNotEmpty()) tell("All done", done.singleOrNull()?.let { "“${it.filename}” has finished." } ?: "${Words.files(done.size)} have finished.")
+        // Only the last hundred are remembered.
+        else if (long && done.isNotEmpty()) tell("All done", if (done.size >= 90) "Your files have finished." else done.singleOrNull()?.let { "“${it.filename}” has finished." } ?: "${Words.files(done.size)} have finished.")
     }
 
     private var stopped = false; private var waiting: Job? = null; private var wasAway = false

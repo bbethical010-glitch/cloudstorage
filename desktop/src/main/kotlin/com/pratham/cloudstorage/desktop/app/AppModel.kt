@@ -10,6 +10,7 @@ import com.pratham.cloudstorage.DebugEventLogger
 import com.pratham.cloudstorage.KeyValueStore
 import com.pratham.cloudstorage.ListOrder
 import com.pratham.cloudstorage.NodeSecurity
+import com.pratham.cloudstorage.OtherCloudProblem
 import com.pratham.cloudstorage.StorageRefusal
 import com.pratham.cloudstorage.TransferItem
 import com.pratham.cloudstorage.TransferManager
@@ -660,7 +661,12 @@ class AppModel(
         cloud!!.makeFolder(folder, name.trim())
     } }
     override fun toBin(file: CloudFile) = carryOut("FILE_DELETE", "This wasn’t moved to the Bin", "Moved to the Bin") { cloud!!.moveToBin(file); if (file.path == view.folder) openFolder(LocalCloud.parentOf(file.path)) }
-    override fun toBin(files: List<CloudFile>) = carryOut("FILE_DELETE", "Not everything was moved to the Bin", "Moved to the Bin") { files.forEach { cloud!!.moveToBin(it) }; choosing(false) }
+    override fun toBin(files: List<CloudFile>) = carryOut("FILE_DELETE", "Not everything was moved to the Bin", "Moved to the Bin") {
+        // One that can't go doesn't keep the others.
+        var no: Exception? = null
+        for (file in files) try { cloud!!.moveToBin(file) } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { DebugEventLogger.failure("FILE_DELETE", failure); no = failure }
+        choosing(false); no?.let { throw it }
+    }
     private var lookingFor: Job? = null
     override fun folders(folder: String) {
         val cloud = cloud ?: return
@@ -711,8 +717,13 @@ class AppModel(
     override fun farMakeFolder(to: FarAsk.NewFolder, name: String) = carryOut("OTHER_DEVICE_FOLDER", "The folder wasn’t made") { far.makeFolder(to, name) }
     override fun farRename(what: FarAsk.Rename, name: String) = carryOut("OTHER_DEVICE_RENAME", "The name didn’t change") { far.rename(what, name) }
     override fun farFolders(device: DeviceCard, folder: String) = far.folders(device, folder)
-    override fun farMove(what: FarAsk.Move, folder: String) = carryOut("OTHER_DEVICE_MOVE", "This wasn’t moved", "Moved") { far.move(what, folder); choosing(false) }
-    override fun farDelete(what: FarAsk.Delete) = carryOut("OTHER_DEVICE_DELETE", "This wasn’t moved to the Bin", "Moved to the Bin of ${what.device.name}") { far.delete(what); choosing(false) }
+    override fun farMove(what: FarAsk.Move, folder: String) = carryOut("OTHER_DEVICE_MOVE", "This wasn’t moved") { val stayed = far.move(what, folder); choosing(false); went(what.files.size, stayed, "Moved", "OTHER_DEVICE_MOVE") }
+    override fun farDelete(what: FarAsk.Delete) = carryOut("OTHER_DEVICE_DELETE", "This wasn’t moved to the Bin") { val stayed = far.delete(what); choosing(false); went(what.files.size, stayed, "Moved to the Bin of ${what.device.name}", "OTHER_DEVICE_DELETE") }
+    private fun went(all: Int, stayed: List<FarProblem>, said: String, code: String) {
+        if (stayed.isEmpty()) { view.toast = Toast(said); return }
+        val why = stayed.first(); DebugEventLogger.log("$code stayed=${stayed.size} of $all ${stayed.map { it.code }.distinct()}")
+        view.toast = Toast("${if (stayed.size == all) "None" else "${all - stayed.size}"} of $all moved. " + if (stayed.all { it.of.kind == OtherCloudProblem.Kind.NAME_TAKEN }) "That folder already has something with the names of the others." else "${why.says.title}.", problem("Some files of another device weren't moved", "$code ${why.code}"))
+    }
     override fun save(device: DeviceCard, file: CloudFile, again: Boolean) { view.ask = null; far.save(device, file, again) }
     override fun saveAll(device: DeviceCard, files: List<CloudFile>) { choosing(false); far.saveAll(device, files) }
     override fun openCopy(device: DeviceCard, file: CloudFile) = carryOut("COPY_OPEN", "This file didn’t open") { val copy = far.copy(device, file); withContext(Dispatchers.IO) { ThisComputer.open(copy) } }

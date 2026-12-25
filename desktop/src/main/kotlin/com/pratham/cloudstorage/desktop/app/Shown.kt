@@ -122,6 +122,7 @@ internal class SmallImages {
 internal object LookCheck {
     fun run(): String {
         if (System.getProperty("pdfbox.fontcache") == null) System.setProperty("pdfbox.fontcache", System.getProperty("java.io.tmpdir"))
+        check(ImageIO.getImageReadersByFormatName("JBIG2").hasNext()) { "Scanned pages can't be read" }
         val photo = ByteArrayOutputStream().also { ImageIO.write(BufferedImage(640, 480, BufferedImage.TYPE_INT_RGB), "jpg", it) }.toByteArray()
         val small = Pictures.jpeg(Pictures.read("a.jpg", photo.inputStream(), 160))
         val pdf = PDDocument().use { pdf ->

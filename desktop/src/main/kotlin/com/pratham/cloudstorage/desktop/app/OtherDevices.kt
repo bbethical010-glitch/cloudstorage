@@ -315,14 +315,26 @@ internal class OtherDevices(
         change(ask.device) { it.rename(path(LocalCloud.parentOf(ask.file.path)), ask.file.name, new) }
         if (inside) openFolder(LocalCloud.parentOf(ask.file.path))
     }
-    suspend fun move(ask: FarAsk.Move, to: String) { left(ask.device, ask.files) { cloud, file -> cloud.move(path(file.path), path(to)) } }
-    suspend fun delete(ask: FarAsk.Delete) { left(ask.device, ask.files) { cloud, file -> cloud.delete(path(file.path)) } }
+    /** Gives why some stayed where they were. One alone that can't go fails instead, so that it is said where it was asked. */
+    suspend fun move(ask: FarAsk.Move, to: String): List<FarProblem> = left(ask.device, ask.files) { cloud, file -> cloud.move(path(file.path), path(to)) }
+    suspend fun delete(ask: FarAsk.Delete): List<FarProblem> = left(ask.device, ask.files) { cloud, file -> cloud.delete(path(file.path)) }
     /** The [files] are no longer where they were. A folder that is open then gives way to the one it was in. */
-    private suspend fun left(device: DeviceCard, files: List<CloudFile>, work: (OtherCloud, CloudFile) -> Unit) {
+    private suspend fun left(device: DeviceCard, files: List<CloudFile>, work: (OtherCloud, CloudFile) -> Unit): List<FarProblem> {
         val inside = files.firstOrNull { far.open == device.id && far.folder == it.path }
-        change(device) { cloud -> files.forEach { work(cloud, it) } }
-        if (inside != null) openFolder(LocalCloud.parentOf(inside.path))
+        val stayed = mutableListOf<FarProblem>()
+        change(device) { cloud ->
+            if (files.size == 1) work(cloud, files[0])
+            else for ((n, file) in files.withIndex()) try { work(cloud, file) } catch (no: OtherCloudProblem) {
+                // About this one only: the others can still go. Anything else would stop them all, after a wait for each.
+                if (no.kind in ABOUT_ONE) stayed += FarProblem(no, device.name)
+                else if (n == 0) throw no
+                else { repeat(files.size - n) { stayed += FarProblem(no, device.name) }; break }
+            }
+        }
+        if (inside != null && stayed.isEmpty()) openFolder(LocalCloud.parentOf(inside.path))
+        return stayed
     }
+    private val ABOUT_ONE = setOf(OtherCloudProblem.Kind.NAME_TAKEN, OtherCloudProblem.Kind.NAME_NOT_ALLOWED, OtherCloudProblem.Kind.INTO_ITSELF, OtherCloudProblem.Kind.GONE, OtherCloudProblem.Kind.NOT_ALLOWED, OtherCloudProblem.Kind.REFUSED)
 
     private var choosing: Job? = null
     /** The folders in [folder], to move something into. */

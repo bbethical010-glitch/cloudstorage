@@ -11,7 +11,7 @@ class LicencesTest {
     private val text = LicencesTest::class.java.getResource("/licences.txt")!!.readText()
     private val named = mapOf(
         "alpn-api" to "ALPN API", "annotation" to "AndroidX", "collection" to "AndroidX", "animation" to "Compose Multiplatform", "foundation" to "Compose Multiplatform", "material" to "Compose Multiplatform", "runtime" to "Compose Multiplatform",
-        "ui-" to "Compose Multiplatform", "desktop" to "Compose Multiplatform", "atomicfu" to "AtomicFU", "pdfbox" to "Apache PDFBox", "fontbox" to "FontBox", "commons-logging" to "Logging", "commons-codec" to "Apache Commons Codec", "commons-compress" to "Compress", "commons-io" to "IO", "commons-lang3" to "Lang", "config" to "Typesafe Config",
+        "ui-" to "Compose Multiplatform", "desktop" to "Compose Multiplatform", "atomicfu" to "AtomicFU", "pdfbox" to "Apache PDFBox", "fontbox" to "FontBox", "jbig2" to "JBIG2", "commons-logging" to "Logging", "commons-codec" to "Apache Commons Codec", "commons-compress" to "Compress", "commons-io" to "IO", "commons-lang3" to "Lang", "config" to "Typesafe Config",
         "core-3" to "ZXing", "gson" to "Gson", "jansi" to "Jansi", "jna" to "Java Native Access", "kotlin-" to "Kotlin", "kotlinx-coroutines" to "kotlinx.coroutines", "kotlinx-datetime" to "kotlinx-datetime", "ktor-" to "Ktor",
         "netty-" to "Netty", "okhttp" to "OkHttp", "okio" to "Okio", "skiko" to "Skia", "slf4j" to "SLF4J", "webrtc-java" to "webrtc-java", "node-core" to "Enablit",
     )

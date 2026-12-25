@@ -72,7 +72,11 @@ class RealVolumeTest {
             run("hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", place.path, image.path); at = place
             return place
         }
-        override fun pull() { run("hdiutil", "detach", "-quiet", "-force", at!!.path); at = null }
+        override fun pull() {
+            // Even with "force", a busy Mac now and then refuses at first.
+            for (n in 1..4) if (SystemCommand.run(60, "hdiutil", "detach", "-quiet", "-force", at!!.path).exit == 0) { at = null; return } else Thread.sleep(1_000)
+            run("hdiutil", "detach", "-force", at!!.path); at = null
+        }
         override fun close() { if (at != null) pull() }
     }
 
