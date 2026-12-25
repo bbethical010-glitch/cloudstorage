@@ -3,6 +3,7 @@ package com.pratham.cloudstorage.desktop.host
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.pratham.cloudstorage.DataRoute
+import com.pratham.cloudstorage.DebugEventLogger
 import com.pratham.cloudstorage.NodeSecurity
 import com.pratham.cloudstorage.TunnelStatus
 import com.pratham.cloudstorage.desktop.LocalRelay
@@ -32,6 +33,8 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.net.http.HttpTimeoutException
+import java.time.Duration
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlin.test.Test
@@ -84,12 +87,19 @@ class ComputerNodeTest {
     /** A browser: at the relay's address with the node's, or at this computer's own. */
     private inner class Browser(val base: String, val node: String? = null) {
         var token: String? = null
-        fun send(method: String, path: String, body: ByteArray = ByteArray(0), vararg headers: Pair<String, String>): HttpResponse<ByteArray> = http.send(
-            HttpRequest.newBuilder(URI(base + path)).apply {
+        fun send(method: String, path: String, body: ByteArray = ByteArray(0), vararg headers: Pair<String, String>): HttpResponse<ByteArray> {
+            fun ask(within: Duration) = http.send(HttpRequest.newBuilder(URI(base + path)).timeout(within).apply {
                 method(method, HttpRequest.BodyPublishers.ofByteArray(body))
                 node?.let { header("X-Node-Id", it) }; token?.let { header("X-Session-Token", it) }
                 headers.forEach { (name, value) -> header(name, value) }
             }.build(), HttpResponse.BodyHandlers.ofByteArray())
+            return try { ask(ANSWER_WITHIN) } catch (late: HttpTimeoutException) {
+                // Seen once, on 2026-12-24, and not explained: the threads alone didn't show it. New here is whether the server still answers, and the log.
+                val again = runCatching { ask(Duration.ofSeconds(10)).statusCode() }
+                val threads = Thread.getAllStackTraces().entries.joinToString("\n") { (thread, stack) -> "${thread.name} ${thread.state}\n" + stack.take(20).joinToString("\n") { "    $it" } }
+                throw AssertionError("$method $path wasn't answered in $ANSWER_WITHIN. The same once more: $again. The log ends:\n${DebugEventLogger.events.value.takeLast(30).joinToString("\n")}\nThe threads:\n$threads", late)
+            }
+        }
         fun get(path: String) = send("GET", path)
         fun json(answer: HttpResponse<ByteArray>): JsonObject = JsonParser.parseString(String(answer.body())).asJsonObject
         fun signIn(password: String = PASSWORD): Int = send("POST", "/api/auth/login", """{"username":"owner","password":"$password"}""".toByteArray(), "Content-Type" to "application/json")
@@ -178,11 +188,11 @@ class ComputerNodeTest {
         assertTrue("<div id=\"root\"" in String(near.get("/").body()), "the console is built in")
         assertEquals(200, near.signIn()); assertEquals(setOf("Photos"), near.names())
         // As a page from there asks, and not one from anywhere else.
-        http.send(HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/files?path=")).header("Origin", "http://127.0.0.1:$port").header("X-Session-Token", near.token).build(), HttpResponse.BodyHandlers.ofString()).let { assertEquals(200, it.statusCode()) }
-        http.send(HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/files?path=")).header("Origin", "https://evil.example").header("X-Session-Token", near.token).build(), HttpResponse.BodyHandlers.ofString()).let { assertEquals(403, it.statusCode()) }
+        http.send(HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/files?path=")).timeout(ANSWER_WITHIN).header("Origin", "http://127.0.0.1:$port").header("X-Session-Token", near.token).build(), HttpResponse.BodyHandlers.ofString()).let { assertEquals(200, it.statusCode()) }
+        http.send(HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/files?path=")).timeout(ANSWER_WITHIN).header("Origin", "https://evil.example").header("X-Session-Token", near.token).build(), HttpResponse.BodyHandlers.ofString()).let { assertEquals(403, it.statusCode()) }
         // Nor a page of whatever program has the phone's port on this computer.
         for (page in listOf("http://localhost:8080", "http://127.0.0.1:8080", "http://127.0.0.1")) {
-            http.send(HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/files?path=")).header("Origin", page).header("X-Session-Token", near.token).build(), HttpResponse.BodyHandlers.ofString()).let { assertEquals(403, it.statusCode(), page) }
+            http.send(HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/files?path=")).timeout(ANSWER_WITHIN).header("Origin", page).header("X-Session-Token", near.token).build(), HttpResponse.BodyHandlers.ofString()).let { assertEquals(403, it.statusCode(), page) }
         }
         // Only on this computer: not at its address on the network.
         java.net.NetworkInterface.getNetworkInterfaces().asSequence().filter { it.isUp && !it.isLoopback }.flatMap { it.inetAddresses.asSequence() }.filterIsInstance<java.net.Inet4Address>().firstOrNull()?.let { outside ->
@@ -264,6 +274,8 @@ class ComputerNodeTest {
 
     private companion object {
         const val PASSWORD = "synthetic owner password"
+        /** A request that is never answered fails its test instead of holding up all of them. */
+        val ANSWER_WITHIN: Duration = Duration.ofSeconds(60)
         /** A relay that isn't there: nothing in these tests may reach the live one. */
         const val NOWHERE = "http://127.0.0.1:9"
     }

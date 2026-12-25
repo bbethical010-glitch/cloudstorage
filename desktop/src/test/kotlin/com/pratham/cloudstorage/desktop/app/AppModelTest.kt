@@ -23,6 +23,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Duration
 import java.util.concurrent.Executors
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -77,7 +78,7 @@ class AppModelTest {
     /** As the page at the relay does it, saying where it comes from. */
     private fun signIn(link: String, name: String, password: String): Int {
         val base = link.substringBefore("/node/")
-        return http.send(HttpRequest.newBuilder(URI("$base/api/auth/login")).header("Origin", base).header("X-Node-Id", link.substringAfter("/node/")).header("Content-Type", "application/json")
+        return http.send(HttpRequest.newBuilder(URI("$base/api/auth/login")).timeout(Duration.ofSeconds(60)).header("Origin", base).header("X-Node-Id", link.substringAfter("/node/")).header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString("""{"username":"$name","password":"$password"}""")).build(), HttpResponse.BodyHandlers.ofString()).statusCode()
     }
     private val http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
@@ -187,12 +188,15 @@ class AppModelTest {
         val service = ControlService().also { closing += it::close }
         val app = model(relay(), control = service.url); app.setUp(); app.goOn(); app.waitFor("the check-in") { service.sent.size == 1 }; val first = service.sent.single().nodeId
         app.on { ask(Ask.Shares); deleteRecord() }; app.waitFor("it to be deleted") { forgotten && ask == null }; assertEquals("/v1/node/forget" to first, service.sent.last().let { it.path to it.nodeId })
-        later += 24 * 3_600_000; Thread.sleep(500); assertEquals(2, service.sent.size)
-        app.on { shareAgain() }; app.waitFor("sharing") { !forgotten && service.sent.size == 3 }
+        later += 24 * 3_600_000; Thread.sleep(500); assertEquals(2, service.sent.size) // Not one message while it is deleted.
+        app.on { shareAgain() }; app.waitFor("sharing") { !forgotten && service.sent.drop(2).any { it.path == "/v1/node/checkin" && it.nodeId == first } }
 
-        app.on { newLink() }; app.waitFor("the new link") { !working && service.sent.size == 5 }
-        val (goodbye, hello) = service.sent.takeLast(2).sortedBy { it.path != "/v1/node/forget" }
-        assertEquals("/v1/node/forget" to first, goodbye.path to goodbye.nodeId); assertEquals("/v1/node/checkin", hello.path); assertNotEquals(first, hello.nodeId); assertTrue(app.view.link!!.endsWith(hello.nodeId))
+        // The old record's goodbye and the new address's first check-in, in either order.
+        val before = service.sent.size; fun since() = service.sent.drop(before)
+        app.on { newLink() }; app.waitFor("the new link") { !working && since().any { it.path == "/v1/node/forget" } && since().any { it.path == "/v1/node/checkin" && it.nodeId != first } }
+        assertEquals(listOf(first), since().filter { it.path == "/v1/node/forget" }.map { it.nodeId })
+        assertTrue(since().dropWhile { it.path != "/v1/node/forget" }.none { it.path == "/v1/node/checkin" && it.nodeId == first }) // Nothing makes the old record again.
+        val hello = since().first { it.path == "/v1/node/checkin" && it.nodeId != first }; assertTrue(app.view.link!!.endsWith(hello.nodeId))
 
         service.up = false; app.on { ask(Ask.Shares); deleteRecord() }; app.waitFor("why not") { toast?.problem != null }; assertFalse(app.view.forgotten); service.up = true // Never said to be deleted when it wasn't.
         app.on { removeData() }; app.waitFor("the start") { phase == Phase.SETUP }; app.waitFor("the last goodbye") { service.sent.last().let { it.path == "/v1/node/forget" && it.nodeId == hello.nodeId } }

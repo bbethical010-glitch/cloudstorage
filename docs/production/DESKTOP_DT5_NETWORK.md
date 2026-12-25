@@ -51,6 +51,7 @@ The computer app must not be released before the backend either: the live API re
 - `computers.test.ts` (backend): both kinds side by side, old phones untouched, Android fields from a computer dropped, an unknown system refused, the minimum version not for computers. `ControlPlaneTest` pins the computer's JSON to the same text.
 - `AppModelTest` against a stand-in that checks the signatures (`ControlService.kt`): check in, delete, share again; pause, block, note and their end, also when the record is deleted; a service that never answers. Found there: a check-in waiting its turn ran after
   "Remove Enablit's data" and would have made a new key and record.
+- `CheckInsTest`: sharing again is one check-in, also when a regular one is due at that moment.
 - `ScreensTest`: the new screens in light and dark; a question can be answered while a message shows.
 - `files-everyday.spec.ts`: the drive has its own name, and nothing assumes that the cloud is a phone.
 - **Tried for real** (macOS, practice, local Workers): one `macos` row with the right version and empty Android fields; delete left no row; share again brought it back; pause with a note, then block; the link closed during the pause;
