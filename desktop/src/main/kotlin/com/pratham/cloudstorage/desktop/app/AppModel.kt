@@ -10,6 +10,7 @@ import com.pratham.cloudstorage.DebugEventLogger
 import com.pratham.cloudstorage.KeyValueStore
 import com.pratham.cloudstorage.NodeSecurity
 import com.pratham.cloudstorage.StorageRefusal
+import com.pratham.cloudstorage.TransferItem
 import com.pratham.cloudstorage.TransferManager
 import com.pratham.cloudstorage.TransferSource
 import com.pratham.cloudstorage.TransferStatus
@@ -30,6 +31,7 @@ import com.pratham.cloudstorage.desktop.secrets.AlreadyRunning
 import com.pratham.cloudstorage.desktop.secrets.ComputerData
 import com.pratham.cloudstorage.desktop.secrets.KeyUnavailable
 import com.pratham.cloudstorage.desktop.secrets.StoreDamaged
+import com.pratham.cloudstorage.ui_v2.copy.deviceRows
 import com.pratham.cloudstorage.ui_v2.copy.historyRows
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.FileTypeClass
@@ -53,6 +55,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
@@ -86,7 +89,7 @@ class AppModel(
     /** The least time each step of waking up stays readable, and "Your cloud is on!" before Home arrives. */
     private val readMs: Long = 450, private val awakeMs: Long = 1_150, private val giveUpMs: Long = 90_000,
     /** How often it looks whether a check-in is due, and by which clock. */
-    private val checkMs: Long = 60_000, private val version: String = Reports.VERSION, private val clock: () -> Long = System::currentTimeMillis,
+    private val checkMs: Long = 60_000, private val watchMs: Long = 10_000, private val version: String = Reports.VERSION, private val clock: () -> Long = System::currentTimeMillis,
 ) : Acts {
     val view = View().apply { mac = ThisComputer.mac }
     private val scope = CoroutineScope(SupervisorJob() + ui)
@@ -95,6 +98,7 @@ class AppModel(
     private var data: ComputerData? = null
     private var node: ComputerNode? = null
     private var cloud: LocalCloud? = null
+    private val far = OtherDevices(view, scope, mode.relay, mode.downloads, { data!! }, say = ::say)
     private var checkIns: CheckIns? = null
     private var updates: Updates? = null
     private val service = MutableStateFlow(Service.OPEN)
@@ -121,7 +125,7 @@ class AppModel(
             try {
                 val opened = withContext(Dispatchers.IO) {
                     // One place for everything that can be damaged or taken: the data, the accounts, the chosen drive.
-                    val data = this@AppModel.data ?: ComputerData.open(mode.folder, mode.key).also { this@AppModel.data = it }
+                    val data = this@AppModel.data ?: ComputerData.open(mode.folder, mode.devicesKey, mode.key).also { this@AppModel.data = it }
                     data.accounts; data.settings
                     val node = node ?: ComputerNode(data, scope, mode.relay) { choice, folder, drives, files ->
                         DriveHosting(choice, folder, drives, files, mode.drives, mode.ejector)
@@ -139,6 +143,7 @@ class AppModel(
                 view.owner = opened.third.orEmpty()
                 view.forgotten = checkIns!!.forgotten
                 showUpdate()
+                far.begin()
                 watch()
                 if (opened.first && opened.second) {
                     view.phase = Phase.OFF
@@ -199,6 +204,7 @@ class AppModel(
             launch { TransferManager.snapshot.sample(300).collect { show(it.items) } }
             // Without news for a while the speed and the time left are no longer true.
             launch { while (isActive) { delay(1000); if (movingNow.value) show(TransferManager.snapshot.value.items) } }
+            launch { far.watch(watchMs) }
             launch { node.activity.events.collect { happened(it) } }
             launch { AuditLogger.history.sample(300).collect { showHistory() } }
             launch { node.filesChanged.sample(400).collect { if (view.phase == Phase.ON) refreshFiles() } }
@@ -360,7 +366,8 @@ class AppModel(
         view.ask = null; view.restSettings = false
         rest(); view.phase = Phase.OFF
         turningOff = scope.launch {
-            try { node.stop() } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { say("Your cloud didn’t turn off properly", "TURN_OFF", failure) }
+            // Nothing goes on that nobody sees any more.
+            try { far.stopAll(); node.stop() } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { say("Your cloud didn’t turn off properly", "TURN_OFF", failure) }
             keepAwake()
         }
     }
@@ -467,10 +474,12 @@ class AppModel(
     // ---- Pages ----
 
     override fun go(page: Page) {
+        val was = view.page
         view.ask = null; view.page = page
         when (page) {
             Page.HOME -> loadHomeNow()
-            Page.FILES -> openFolder("")
+            // Coming back from another page, the device that was open still is. A second click leads home.
+            Page.FILES -> if (view.far.open != null && was != Page.FILES) far.comeBack() else { openFolder(""); far.look() }
             Page.BIN -> loadBin()
             Page.SHARING -> { loadPeople(); loadShared() }
             Page.ACTIVITY, Page.MORE -> Unit
@@ -509,7 +518,7 @@ class AppModel(
 
     private var listing: Job? = null
     private var limit = PAGE
-    override fun openFolder(path: String) { view.page = Page.FILES; view.folder = path; view.words = ""; view.kind = Kind.ALL; limit = PAGE; view.files = Loaded.Loading; loadFiles() }
+    override fun openFolder(path: String) { far.choose(null); view.page = Page.FILES; view.folder = path; view.words = ""; view.kind = Kind.ALL; limit = PAGE; view.files = Loaded.Loading; loadFiles() }
     override fun search(words: String) { view.words = words; limit = PAGE; loadFiles(quietly = true, after = 200) }
     override fun filter(kind: Kind) { view.kind = kind; limit = PAGE; view.files = Loaded.Loading; loadFiles() }
     override fun more() { limit = (limit + PAGE).coerceAtMost(MOST); loadFiles(quietly = true) }
@@ -568,12 +577,11 @@ class AppModel(
             try { act(); if (view.ask === asked) view.ask = then; if (done != null) view.toast = Toast(done) }
             catch (stopped: CancellationException) { throw stopped }
             catch (typed: Typed) { view.askProblem = typed.message }
+            catch (no: FarProblem) { if (no.typed) view.askProblem = "${no.says.title}. ${no.says.why}" else { if (view.ask === asked && asked !is FarAsk.SignIn && asked != FarAsk.Add) view.ask = null; far.saidNo(no, "", code, failed.replace("’", "'")) } }
             catch (failure: Exception) { if (view.ask === asked) view.ask = null; say(failed, code, failure) }
             finally { view.working = false }
         }
     }
-    /** Not an error: something typed that can't be taken, said where it was typed. */
-    private class Typed(message: String) : Exception(message)
 
     private fun checkName(name: String, folder: String) {
         if (name.isBlank()) throw Typed("Type a name first.")
@@ -613,8 +621,28 @@ class AppModel(
     } }
     override fun emptyBin() = carryOut("BIN_EMPTY", "The Bin wasn’t emptied", "The Bin is empty") { cloud!!.emptyBin(); loadBin() }
 
+    // ---- Other devices ----
+
+    override fun openDevice(id: String?) { if (id == null) openFolder("") else { view.ask = null; far.choose(id) } }
+    override fun findDevice(link: String) = carryOut("OTHER_DEVICE_FIND", "This device wasn’t added") { val next = far.find(link); if (view.ask == FarAsk.Add) view.ask = next }
+    override fun signInDevice(to: FarAsk.SignIn, name: String, password: String, called: String) = carryOut("OTHER_DEVICE_SIGN_IN", "This computer couldn’t keep the sign-in") { far.signIn(to, name, password, called) }
+    override fun signInAgain() = far.signInAgain()
+    override fun nameDevice(device: DeviceCard, name: String) = carryOut("OTHER_DEVICE_NAME", "The name didn’t change") { far.name(device, name) }
+    override fun removeDevice(device: DeviceCard) = carryOut("OTHER_DEVICE_REMOVE", "This device wasn’t removed") { far.remove(device) }
+    override fun farFolder(path: String) { view.ask = null; far.openFolder(path) }
+    override fun farReload() { view.ask = null; far.reload() }
+    override fun farMakeFolder(to: FarAsk.NewFolder, name: String) = carryOut("OTHER_DEVICE_FOLDER", "The folder wasn’t made") { far.makeFolder(to, name) }
+    override fun farRename(what: FarAsk.Rename, name: String) = carryOut("OTHER_DEVICE_RENAME", "The name didn’t change") { far.rename(what, name) }
+    override fun farFolders(device: DeviceCard, folder: String) = far.folders(device, folder)
+    override fun farMove(what: FarAsk.Move, folder: String) = carryOut("OTHER_DEVICE_MOVE", "This wasn’t moved", "Moved") { far.move(what, folder) }
+    override fun farDelete(what: FarAsk.Delete) = carryOut("OTHER_DEVICE_DELETE", "This wasn’t moved to the Bin", "Moved to the Bin of ${what.device.name}") { far.delete(what) }
+    override fun save(device: DeviceCard, file: CloudFile, again: Boolean) { view.ask = null; far.save(device, file, again) }
+    override fun openCopy(device: DeviceCard, file: CloudFile) = carryOut("COPY_OPEN", "This file didn’t open") { val copy = far.copy(device, file); withContext(Dispatchers.IO) { ThisComputer.open(copy) } }
+    override fun showCopy(device: DeviceCard, file: CloudFile) = carryOut("COPY_SHOW", "The folder didn’t open") { val copy = far.copy(device, file); withContext(Dispatchers.IO) { ThisComputer.show(copy) } }
+
     override fun pickFiles() = window.pickFiles { addFiles(it) }
     override fun addFiles(files: List<Path>) {
+        if (view.page == Page.FILES && view.far.open != null) { view.far.device?.let { far.send(it, view.far.folder, files) }; return }
         val node = node ?: return
         if (files.isEmpty() || !view.driveHere || view.phase != Phase.ON) return
         val folder = if (view.page == Page.FILES) view.folder else ""
@@ -670,29 +698,44 @@ class AppModel(
     /** In the order they began, so that rows keep their place while they move. */
     private var order = emptyList<String>()
 
-    private fun show(items: List<com.pratham.cloudstorage.TransferItem>) {
+    /** Files of other devices: a row for each that moves, and one for all that wait behind them. */
+    private fun withOther(items: List<TransferItem>, row: (TransferItem) -> Moving): List<Moving> = items.groupBy { it.scope.device to it.isDownload }.flatMap { (to, all) ->
+        val (wait, go) = all.partition { it.bytesTransferred == 0L }
+        if (wait.size <= 3) all.map(row)
+        else go.map(row) + Moving(waitingId(to.first, to.second), "${wait.size} more files", null, !to.second, "Waiting", true, "", 0, wait.size, to.first)
+    }
+    private fun waitingId(device: String?, saving: Boolean) = "waiting:$saving:$device"
+    private var savedOrSent = emptyList<String>()
+
+    private fun show(items: List<TransferItem>) {
         val at = System.currentTimeMillis()
         val together = adding.many
         val now = items.filter { !it.status.terminal && !(together && it.source == TransferSource.LOCAL) }.associateBy { it.id }
         order = order.filter { it in now } + now.values.filter { it.id !in order }.sortedBy { it.lastUpdateMs }.map { it.id }
-        val one = order.map { now.getValue(it) }.map {
+        fun row(it: TransferItem): Moving {
             val speed = it.recentSpeed(at)
-            Moving(it.id, it.filename, it.percent, it.isDownload, when (it.status) {
+            val other = it.source == TransferSource.OTHER_DEVICE
+            // What another device sends comes in, and what this computer's own cloud sends goes out.
+            return Moving(it.id, it.filename, it.percent, if (other) !it.isDownload else it.isDownload, when (it.status) {
                 TransferStatus.WAITING -> "Waiting"; TransferStatus.VERIFYING -> "Almost done"; TransferStatus.CANCEL_REQUESTED -> "Stopping"
                 else -> if (it.totalBytes < 0) "" else Words.left(it.totalBytes - it.bytesTransferred, speed)
-            }, it.canCancel && it.status != TransferStatus.CANCEL_REQUESTED, Words.sizeOf(it.bytesTransferred, it.totalBytes), speed)
+            }, it.canCancel && it.status != TransferStatus.CANCEL_REQUESTED, Words.sizeOf(it.bytesTransferred, it.totalBytes), speed, other = if (other) it.scope.device ?: "another device" else null)
         }
+        val (others, own) = order.map { now.getValue(it) }.partition { it.source == TransferSource.OTHER_DEVICE }
+        val one = withOther(others, ::row) + own.map(::row)
         view.moving = if (together) listOf(adding.row(items.filter { it.source == TransferSource.LOCAL && !it.status.terminal }.sumOf { it.bytesTransferred }, at)) + one else one
         movingNow.value = view.moving.isNotEmpty()
-        view.notFinished = items.filter { it.status in setOf(TransferStatus.FAILED, TransferStatus.INTERRUPTED, TransferStatus.NEEDS_REVIEW, TransferStatus.PAUSED) && !it.isDownload && it.id !in dismissed }
-            .sortedByDescending { it.lastUpdateMs }.take(3).map { NotFinished(it.id, it.filename, it.isDownload) }
+        view.notFinished = items.filter { it.status in setOf(TransferStatus.FAILED, TransferStatus.INTERRUPTED, TransferStatus.NEEDS_REVIEW, TransferStatus.PAUSED) && (!it.isDownload || it.source == TransferSource.OTHER_DEVICE) && it.id !in dismissed }
+            .sortedByDescending { it.lastUpdateMs }.take(3).map { NotFinished(it.id, it.filename, !it.isDownload, it.scope.device) }
+        items.filter { it.source == TransferSource.OTHER_DEVICE && it.status == TransferStatus.COMPLETED }.map { it.id }.let { if (it != savedOrSent) { savedOrSent = it; showHistory() } }
         keepAwake()
     }
     private val dismissed = HashSet<String>()
     override fun forgetNotFinished(id: String) { dismissed += id; view.notFinished = view.notFinished.filter { it.id != id } }
     override fun stopMoving(id: String) {
         view.ask = null
-        val ids = if (id != Adding.ID) listOf(id) else { adding.stop(); TransferManager.snapshot.value.active.filter { it.source == TransferSource.LOCAL }.map { it.id } }
+        val ids = if (id.startsWith("waiting:")) TransferManager.snapshot.value.active.filter { it.source == TransferSource.OTHER_DEVICE && it.bytesTransferred == 0L && waitingId(it.scope.device, it.isDownload) == id }.map { it.id }
+            else if (id != Adding.ID) listOf(id) else { adding.stop(); TransferManager.snapshot.value.active.filter { it.source == TransferSource.LOCAL }.map { it.id } }
         scope.launch(Dispatchers.IO) { ids.forEach(TransferManager::requestCancellation) }
     }
 
@@ -707,7 +750,7 @@ class AppModel(
         if (event.action == "delete" || event.action.startsWith("bin_")) if (view.page == Page.BIN) loadBin()
     }
     /** The phone's words, from the one file that has them. */
-    private fun showHistory() { view.happened = historyRows(AuditLogger.history.value, view.owner).map { Happened(it.icon, tintOf(it.icon), it.title, it.at, it.place) } }
+    private fun showHistory() { view.happened = (historyRows(AuditLogger.history.value, view.owner) + deviceRows(TransferManager.snapshot.value.items, "this computer")).sortedByDescending { it.at }.map { Happened(it.icon, tintOf(it.icon), it.title, it.at, it.place) } }
     private fun tintOf(icon: ImageVector) = when (icon) {
         Lucide.Upload, Lucide.Link -> 2
         Lucide.User, Lucide.Users -> 3
@@ -808,7 +851,9 @@ class AppModel(
             try {
                 if (!mode.practice && view.atLogin) withContext(Dispatchers.IO) { ThisComputer.startAtLogin(false, "") }
                 wanted = false; waking?.cancel(); waking = null
+                far.stopAll()
                 checkIns!!.changingKey(scope) { node!!.forget() }
+                far.forgotten()
                 view.ask = null; view.restSettings = false; view.link = null; view.atLogin = false; view.stayAwake = false; view.look = ThemeMode.SYSTEM
                 view.happened = emptyList(); view.missions = emptySet(); view.owner = ""; view.driveHere = false; view.forgotten = false; trouble = null; justSetUp = false
                 view.step = SetupStep.WELCOME; view.phase = Phase.SETUP; watchDrivesForSetup()
@@ -826,6 +871,7 @@ class AppModel(
     private fun page() = when (view.phase) { Phase.ON -> view.page.name.lowercase(); Phase.SETUP -> "setup ${view.step.name.lowercase()}"; Phase.OFF -> if (view.restSettings) "settings" else "start"; else -> view.phase.name.lowercase() }
     private fun problem(title: String, code: String) = AppProblem(title, code, happenedAt = System.currentTimeMillis(), screen = page())
     private fun reason(failure: Exception) = (failure as? CloudSaidNo)?.reason ?: failure::class.simpleName.orEmpty()
+    private fun say(text: String, code: String, failure: Exception, title: String) { DebugEventLogger.failure(code, failure); view.toast = Toast(text, problem(title, "$code ${reason(failure)}")) }
     private fun say(text: String, code: String, failure: Exception) {
         DebugEventLogger.failure(code, failure)
         view.toast = Toast(text, problem(text.replace("’", "'").replace(Regex("^.* wasn't (invited|removed)$"), "A person wasn't $1"), "$code ${reason(failure)}"))
@@ -863,6 +909,8 @@ class AppModel(
         if (over) return
         over = true
         waking?.cancel(); wanted = false
+        // What is half saved goes away with it, here and on the other device.
+        runCatching { runBlocking { withTimeoutOrNull(5_000) { far.stopAll() } } }.onFailure { DebugEventLogger.failure("STOP_COPIES", it) }
         runCatching { cloud?.signOut() }.onFailure { DebugEventLogger.failure("SIGN_OUT", it) }
         runCatching { node?.stopAndWait() }.onFailure { DebugEventLogger.failure("STOP", it) }
         runCatching { if (awakeAsked) ThisComputer.stayAwake(false) }.onFailure { DebugEventLogger.failure("STAY_AWAKE", it) }

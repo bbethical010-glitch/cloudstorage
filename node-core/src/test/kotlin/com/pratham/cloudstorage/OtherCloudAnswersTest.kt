@@ -3,6 +3,10 @@ package com.pratham.cloudstorage
 import com.pratham.cloudstorage.OtherCloudProblem.Kind
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import java.net.InetAddress
@@ -106,5 +110,19 @@ class OtherCloudAnswersTest {
         problem { cloud().list(path()) }.let { assertEquals("NONE_500", it.code); assertTrue("secret" !in it.toString()) }
         cloud().let { assertTrue("the-sign-in" !in it.mediaAddress("A b/c&d.mp4")); assertEquals("Bearer the-sign-in", it.mediaHeaders()["Authorization"]) }
         assertFailsWith<IllegalArgumentException> { OtherCloud("http://example.com", "AB".repeat(32)) }
+    }
+
+    /** Else the other device would go on waiting for a file that nobody sends. */
+    @Test fun aStopWhileTheFileIsAnnouncedTakesItBack() = runBlocking {
+        val id = "ab".repeat(32); val announced = CompletableDeferred<Unit>()
+        answer = { what, _ -> when {
+            what == "GET /api/uploads/v1/context" -> 200 to """{"storageId":"s"}"""
+            what == "POST /api/uploads/v1/init" -> { announced.complete(Unit); Thread.sleep(300); 200 to """{"uploadId":"$id"}""" }
+            what.startsWith("DELETE") -> 200 to "{}"
+            else -> folder()
+        } }
+        val sending = launch(Dispatchers.Default) { cloud().upload(object : FileToSend { override val name = "a.txt"; override fun open() = "a".byteInputStream() }, path()) }
+        announced.await(); sending.cancelAndJoin()
+        assertEquals("DELETE /api/uploads/v1/$id", asked.last()); assertTrue(asked.none { "chunk" in it })
     }
 }

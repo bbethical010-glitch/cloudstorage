@@ -108,8 +108,10 @@ compose.desktop {
                 // What macOS shows when it asks for the owner's permission; without a text it may refuse without asking.
                 infoPlist {
                     val why = "Enablit puts the drive or folder you choose online for the people you allow."
-                    extraKeysRawXml = listOf("RemovableVolumes", "NetworkVolumes", "DesktopFolder", "DocumentsFolder", "DownloadsFolder")
+                    extraKeysRawXml = listOf("RemovableVolumes", "NetworkVolumes", "DesktopFolder", "DocumentsFolder")
                         .joinToString("\n") { "<key>NS${it}UsageDescription</key><string>$why</string>" } +
+                        // Asked at the first file saved from another device.
+                        "\n<key>NSDownloadsFolderUsageDescription</key><string>Enablit saves files from your other devices here, and puts this folder online only if you choose it.</string>" +
                         // Asked when a browser on the same network is about to connect directly.
                         "\n<key>NSLocalNetworkUsageDescription</key><string>Enablit sends files straight to your other devices on this network, which is faster.</string>"
                 }

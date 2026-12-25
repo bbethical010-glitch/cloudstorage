@@ -43,7 +43,7 @@ import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 
 /** One row of a long outlined list that is only made while it is on screen. */
 @Composable
-private fun Slice(first: Boolean, last: Boolean, content: @Composable () -> Unit) {
+internal fun Slice(first: Boolean, last: Boolean, content: @Composable () -> Unit) {
     val c = GraphiteTheme.colors
     val r = 8.dp
     val shape = RoundedCornerShape(if (first) r else 0.dp, if (first) r else 0.dp, if (last) r else 0.dp, if (last) r else 0.dp)
@@ -57,10 +57,10 @@ private fun Slice(first: Boolean, last: Boolean, content: @Composable () -> Unit
     }) { content() }
 }
 
-private fun LazyGridScope.wide(key: String, content: @Composable () -> Unit) = item(key, span = { GridItemSpan(maxLineSpan) }) { content() }
+internal fun LazyGridScope.wide(key: String, content: @Composable () -> Unit) = item(key, span = { GridItemSpan(maxLineSpan) }) { content() }
 
 @Composable
-fun FilesPage(view: View, acts: Acts) = PageBody(scroll = false) {
+fun FilesPage(view: View, acts: Acts) = if (view.far.device != null) DevicePage(view, acts) else PageBody(scroll = false) {
     val c = GraphiteTheme.colors
     val here = view.face.driveHere
     val inside = view.folder.isNotEmpty()
@@ -72,6 +72,7 @@ fun FilesPage(view: View, acts: Acts) = PageBody(scroll = false) {
         inside -> listOfNotNull(view.counts(view.folder)?.let(Words::files), "in " + LocalCloud.parentOf(view.folder).ifEmpty { "Files" }.replace("/", " / ")).joinToString(" · ")
         else -> "Drop files anywhere here to add them."
     }, if (inside && here) ({ acts.openFolder(LocalCloud.parentOf(view.folder)) }) else null) {
+        if (view.far.devices.isEmpty() && !inside) Btn("Open another device", { acts.ask(FarAsk.Add) }, icon = Lucide.Laptop)
         if (here) {
             if (!inside) Btn("Bin", { acts.go(Page.BIN) }, icon = Lucide.Trash2)
             Btn("New folder", { acts.ask(Ask.NewFolder) }, icon = Lucide.FolderPlus)
@@ -79,6 +80,7 @@ fun FilesPage(view: View, acts: Acts) = PageBody(scroll = false) {
             if (inside) IconBtn(Lucide.EllipsisVertical, "More for $name", { acts.ask(Ask.FileMenu(CloudFile(name, view.folder, true, 0, 0))) })
         }
     }
+    if (!inside && view.far.devices.isNotEmpty()) Places(view, acts)
     if (!here) { Gone(view, acts); return@PageBody }
     if (listing != null && listing.files.isEmpty() && !looking) { EmptyFolder(inside, acts); return@PageBody }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {

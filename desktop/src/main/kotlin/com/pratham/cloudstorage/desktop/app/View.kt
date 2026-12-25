@@ -22,9 +22,9 @@ enum class SetupStep { WELCOME, DRIVE, FOLDER, ACCOUNT }
 /** The drive as its card shows it. */
 data class DriveCard(val name: String, val free: Long? = null, val total: Long? = null, val canRemove: Boolean = false, val smallFilesOnly: Boolean = false, val folder: Boolean = false)
 data class HomeFolder(val name: String, val files: Int?)
-/** One row that moves. [size]: "62 MB of 140 MB". [files]: how many files it stands for. */
-data class Moving(val id: String, val name: String, val percent: Int?, val leaving: Boolean, val left: String, val canStop: Boolean, val size: String = "", val speed: Long = 0, val files: Int = 1)
-data class NotFinished(val id: String, val name: String, val leaving: Boolean)
+/** One row that moves. [size]: "62 MB of 140 MB". [files]: how many files it stands for. [other]: the other device it comes from or goes to. */
+data class Moving(val id: String, val name: String, val percent: Int?, val leaving: Boolean, val left: String, val canStop: Boolean, val size: String = "", val speed: Long = 0, val files: Int = 1, val other: String? = null)
+data class NotFinished(val id: String, val name: String, val leaving: Boolean, val other: String? = null)
 data class Happened(val icon: ImageVector, val tint: Int, val text: String, val at: Long, val place: String? = null)
 data class Person(val id: String, val name: String, val right: Int, val you: Boolean, val signedIn: Boolean)
 /** Something that is loading, here, or didn't come. */
@@ -79,8 +79,8 @@ sealed interface Ask {
     data class ReportDone(val outcome: Reports.Outcome, val reference: String) : Ask
 }
 
-/** Said at the bottom of the window for a moment. With a [problem] it stays longer and can be reported. */
-data class Toast(val text: String, val problem: AppProblem? = null)
+/** Said at the bottom of the window for a moment. With a [problem] it stays longer and can be reported. [act]: something to do about it. */
+data class Toast(val text: String, val problem: AppProblem? = null, val act: Pair<String, () -> Unit>? = null)
 
 /** [newest]: null when that isn't known. */
 data class About(val version: String, val ready: NewVersion? = null, val newest: Boolean? = null)
@@ -137,6 +137,10 @@ class View {
     var words by mutableStateOf("")
     var kind by mutableStateOf(Kind.ALL)
     var counts by mutableStateOf<(String) -> Int?>({ null })
+    /** The files of other devices. */
+    val far = FarView()
+    /** Files can be dropped now: on this computer's drive, or on the device that is open. */
+    val takesFiles get() = phase == Phase.ON && ask == null && (driveHere || page == Page.FILES && far.open != null)
     var bin by mutableStateOf<Loaded<List<BinnedFile>>>(Loaded.Loading)
     var people by mutableStateOf<List<Person>>(emptyList())
     var shared by mutableStateOf<Loaded<List<SharedFile>>>(Loaded.Loading)
@@ -186,6 +190,26 @@ interface Acts {
     fun putBack(file: BinnedFile) {}
     fun emptyBin() {}
     fun stopMoving(id: String) {}
+
+    /** Null is this computer. */
+    fun openDevice(id: String?) {}
+    fun findDevice(link: String) {}
+    fun signInDevice(to: FarAsk.SignIn, name: String, password: String, called: String) {}
+    fun signInAgain() {}
+    fun nameDevice(device: DeviceCard, name: String) {}
+    fun removeDevice(device: DeviceCard) {}
+    fun farFolder(path: String) {}
+    fun farReload() {}
+    fun farMakeFolder(to: FarAsk.NewFolder, name: String) {}
+    fun farRename(what: FarAsk.Rename, name: String) {}
+    /** The folders to choose from, for moving something. */
+    fun farFolders(device: DeviceCard, folder: String) {}
+    fun farMove(what: FarAsk.Move, folder: String) {}
+    fun farDelete(what: FarAsk.Delete) {}
+    /** [again]: also when it was saved before. */
+    fun save(device: DeviceCard, file: CloudFile, again: Boolean = false) {}
+    fun openCopy(device: DeviceCard, file: CloudFile) {}
+    fun showCopy(device: DeviceCard, file: CloudFile) {}
     fun forgetNotFinished(id: String) {}
 
     fun invite(name: String, right: Int) {}

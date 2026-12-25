@@ -144,7 +144,7 @@ fun runEnablit(atLogin: Boolean) {
             LaunchedEffect(dark) { ThisComputer.dress(dark) }
             var over by remember { mutableStateOf(false) }
             CompositionLocalProvider(LocalReduceMotion provides lessMotion.value) {
-                Box(Modifier.fillMaxSize().onExternalDrag(enabled = view.phase == Phase.ON && view.driveHere && view.ask == null, onDragStart = { over = true }, onDragExit = { over = false }, onDrop = { drop ->
+                Box(Modifier.fillMaxSize().onExternalDrag(enabled = view.takesFiles, onDragStart = { over = true }, onDragExit = { over = false }, onDrop = { drop ->
                     over = false
                     (drop.dragData as? DragData.FilesList)?.readFiles()?.map { Paths.get(URI(it)) }?.let(model::addFiles)
                 })) {

@@ -89,10 +89,11 @@ fun EnablitApp(view: View, acts: Acts, journey: Journey? = null) = EnablitDeskto
 private fun Said(view: View, acts: Acts, modifier: Modifier = Modifier) {
     val c = GraphiteTheme.colors
     val toast = view.toast ?: return
-    LaunchedEffect(toast) { delay(if (toast.problem == null) 2_400 else 15_000); if (view.toast === toast) view.toast = null }
+    LaunchedEffect(toast) { delay(when { toast.problem != null -> 15_000L; toast.act != null -> 6_000L; else -> 2_400L }); if (view.toast === toast) view.toast = null }
     Row(modifier.padding(24.dp, 22.dp).rises(toast, 14f, 260).clip(RoundedCornerShape(6.dp)).background(c.text).padding(20.dp, 11.dp).semantics { liveRegion = LiveRegionMode.Polite },
         Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Say(toast.text, 16f, Modifier.widthIn(max = 560.dp), c.bg, FontWeight.Medium)
+        toast.act?.let { (what, go) -> Say(what, 15.5f, Modifier.clickable(role = Role.Button) { view.toast = null; go() }, c.bg, FontWeight.Medium, underline = true) }
         toast.problem?.let { problem ->
             Say("Report this problem", 15.5f, Modifier.clickable(role = Role.Button) { view.toast = null; acts.problem(problem) }, c.bg, FontWeight.Medium, underline = true)
             androidx.compose.material3.Icon(Lucide.X, "Close", Modifier.clickable(remember { MutableInteractionSource() }, null, role = Role.Button) { view.toast = null }, c.bg)

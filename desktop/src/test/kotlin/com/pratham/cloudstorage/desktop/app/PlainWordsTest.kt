@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 /** The phone's rule (`P1WordingGuardTest`) for the computer: what people read uses everyday words, and its own, not the phone's. */
 class PlainWordsTest {
     private val app = File("src/main/kotlin/com/pratham/cloudstorage/desktop/app")
-    private val screens = listOf("StartScreen", "SetupScreen", "HomePage", "FilesPage", "OtherPages", "Dialogs", "Frame", "EnablitApp", "Window", "AppModel")
+    private val screens = listOf("StartScreen", "SetupScreen", "HomePage", "FilesPage", "OtherPages", "Dialogs", "Frame", "EnablitApp", "Window", "AppModel", "DevicePage", "DeviceDialogs", "OtherDevices")
     private val banned = Regex("\\b(node|host|server|relay|tunnel|endpoint|peer|console|credentials?|authenticate|volume|mount(ed)?|eject(ed)?|exFAT|NTFS|P2P|URI|tap)\\b", RegexOption.IGNORE_CASE)
     /** Said to the system or written in the log, or "tap" about the phone in the person's hand. */
     private val notRead = Regex("^[A-Z_]+\\b.*=|^[A-Z_]+ |apple\\.awt|tap the link")

@@ -5,6 +5,8 @@ import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.NativeLibrary
 import com.sun.jna.platform.win32.Advapi32Util
+import com.sun.jna.platform.win32.KnownFolders
+import com.sun.jna.platform.win32.Shell32Util
 import com.sun.jna.platform.win32.WinReg
 import com.sun.jna.ptr.IntByReference
 import java.awt.Desktop
@@ -30,6 +32,13 @@ object ThisComputer {
             net.isUp && !net.isLoopback && net.inetAddresses.asSequence().any { !it.isLinkLocalAddress && !it.isLoopbackAddress && (it is Inet4Address || !it.isSiteLocalAddress) }
         }
     } catch (unknown: Exception) { DebugEventLogger.failure("ASK_NETWORK", unknown); true }
+
+    /** The owner may have moved it on Windows, for example to another disk. A Mac's is always in the same place. */
+    fun downloads(): Path {
+        if (windows) try { return Paths.get(Shell32Util.getKnownFolderPath(KnownFolders.FOLDERID_Downloads)) }
+            catch (failure: Exception) { DebugEventLogger.failure("ASK_DOWNLOADS", failure) } catch (failure: LinkageError) { DebugEventLogger.failure("ASK_DOWNLOADS", failure) }
+        return Paths.get(System.getProperty("user.home"), "Downloads")
+    }
 
     fun open(file: Path) = Desktop.getDesktop().open(file.toFile())
     fun browse(address: String) = Desktop.getDesktop().browse(URI(address))

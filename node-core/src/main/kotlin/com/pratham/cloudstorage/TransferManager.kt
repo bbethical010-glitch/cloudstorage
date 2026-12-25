@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
 
 enum class TransferSource {
     LOCAL, WEBRTC, RELAY, HOST_API, HOST_WEBRTC,
-    /** Between this phone and another device that is open in its Files screen: a download is saved here, an upload goes there. */
+    /** Between this device and another one that is open in its Files screen: a download is saved here, an upload goes there. */
     OTHER_DEVICE
 }
 enum class TransferStatus(val terminal: Boolean, val label: String) {
@@ -45,12 +45,15 @@ enum class TransferLifecycleState {
 data class TransferScope(
     val hostId: String? = null,
     val sessionScope: String? = null,
-    val destination: String? = null
+    val destination: String? = null,
+    /** What the other device is called here, for a file that comes from it or goes to it. */
+    val device: String? = null
 ) {
     init {
         require(hostId == null || hostId.length <= 256)
         require(sessionScope == null || sessionScope.length <= 256)
         require(destination == null || destination.length <= 512)
+        require(device == null || device.length <= 256)
     }
 }
 

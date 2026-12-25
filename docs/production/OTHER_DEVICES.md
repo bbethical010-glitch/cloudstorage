@@ -12,15 +12,28 @@ Approved mock-up: device bar over the files, "Choose a device", "Sign in", item 
 
 ## How it works
 
-- Everything goes over the online service, with the same requests as the web console: `node-core/.../OtherCloud.kt`. No new server code, no new permission, no direct connection. The old direct-connection screen is gone;
+- Everything goes over the online service, with the same requests as the web console: `node-core/.../OtherCloud.kt`. No new server code, no new permission, no direct connection yet. The old direct-connection screen is gone;
   `P2PClientService` stays in the code and nothing opens it.
-- `OtherDevices.kt`: the list of devices in the app's private files (`other-devices-v1.json`). **The password is never kept.** The sign-in is sealed with a Keystore key of its own, bound to the device and the online address.
+- `node-core/.../OtherDeviceStore.kt` (`app/.../OtherDevices.kt` brings the Keystore): the list of devices in the app's private files (`other-devices-v1.json`). **The password is never kept.** The sign-in is sealed with a Keystore key of its own, bound to the device and the online address.
 - `OtherDevicesModel.kt`: which device is open, one `NativeFilesController` for each, signing in, coming back after it was away. `FilesPlace.kt`: where a preview reads from, the phone's drive or another device.
-  `DeviceTransfers.kt`: saving and sending. `ui_v2/devices/DeviceViews.kt`: the screens.
+  `node-core/.../DeviceTransfers.kt`: saving and sending (`app/.../PhoneSavedFiles.kt`: where to on the phone). `ui_v2/devices/DeviceViews.kt`: the screens.
 - A change is never sent twice. When its answer gets lost, the folder is read to see how it ended.
 - A saved file counts only when whole. Until then it is hidden from other apps, and it is thrown away when it breaks off.
 - Photos and PDFs looked at are kept in the cache, 200 MB at most, and leave with the device. Files over 100 MB are saved instead of shown.
 - An old sign-in that is refused never ends a newer one.
+
+## On a computer (2026-12-26, branch `feat/computer-other-devices`)
+
+Approved mock-up: a row "This computer, Laptop, Dad's phone, Add a device" at the top of Files, and a blue head over the files of another device.
+
+- **Where it is:** Files. Before the first device there is one button, "Open another device". Paste the link that "Copy link" gives on the other device, then its own name and password. A link looks the same for a phone and a computer, so the person names the device.
+- **Files there:** open folders, search in the open folder, save to Downloads, send files and whole folders (button or drop), new folder, rename, move, move to that device's Bin. Only what the sign-in there may do is offered.
+- `desktop/.../app/OtherDevices.kt`: what happens. `DevicePage.kt`, `DeviceDialogs.kt`: the screens. `host/InDownloads.kt`: a file is hidden (`.enablit-….part`) until it is whole, never replaces another one, and its name is made safe for this computer.
+  `secrets/SlotTokenSeal.kt`: the sign-ins are sealed with a key of their own in Keychain or behind DPAPI, made at the first device. A key the system keeps back is an error and is never replaced.
+- **Saved twice:** a file that is still in Downloads, same size, and unchanged there is marked "Saved here" and asked about.
+- **Activity** shows saving and sending with speed and time left, "From Laptop" or "To Laptop"; files that wait are one row. The history says "You saved X from Laptop". While something moves, the computer stays awake; turning off and quitting ask, then stop it and remove what is half there.
+- **It works while this computer's own drive is unplugged**, but not while its cloud is off.
+- **Not yet:** a direct connection between two computers. Until then everything goes over the online service, so **this is not published before the second part is done**. Also not: saving a whole folder, opening a file without saving it, selecting several.
 
 ## Limits
 
@@ -39,4 +52,5 @@ Approved mock-up: device bar over the files, "Choose a device", "Sign in", item 
 
 - `desktop/.../OtherCloudTest`: the real computer cloud through the real relay. `node-core/.../OtherCloudAnswersTest`: odd answers.
 - `app/.../OtherDevicesModelTest`: two devices with the same path, ended sign-ins, going away and coming back, saving whole or not at all, a full phone. `OtherDevicesScreensTest` (with `-PgraphiteShots`): the screens and what they offer.
+- `desktop/.../app/OtherDevicesTest`: this app, the real relay and a second computer's whole cloud: adding, saving, sending folders, the own drive unplugged, the other one off or without its drive, an ended sign-in, turning off halfway, removing the data. `InDownloadsTest`, `SlotTokenSealTest`, `ScreensTest` (`far-*`).
 - On real devices: [ledger](DEVICE_TEST_LEDGER.md).

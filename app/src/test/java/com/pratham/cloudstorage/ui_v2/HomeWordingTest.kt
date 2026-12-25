@@ -5,6 +5,7 @@ import com.pratham.cloudstorage.AuditEvent
 import com.pratham.cloudstorage.AuditStatus
 import com.pratham.cloudstorage.DriveInfo
 import com.pratham.cloudstorage.TransferItem
+import com.pratham.cloudstorage.TransferScope
 import com.pratham.cloudstorage.TransferSource
 import com.pratham.cloudstorage.TransferStatus
 import com.pratham.cloudstorage.ui_v2.copy.deviceRows
@@ -58,6 +59,8 @@ class HomeWordingTest {
         fun item(id: String, saving: Boolean, source: TransferSource, status: TransferStatus = TransferStatus.COMPLETED) = TransferItem(id, "$id.jpg", 5, 5, saving, NOON, status = status, source = source)
         assertEquals(listOf("You saved in.jpg", "You sent out.jpg"), deviceRows(listOf(item("in", true, TransferSource.OTHER_DEVICE), item("out", false, TransferSource.OTHER_DEVICE),
             item("browser", false, TransferSource.HOST_API), item("half", true, TransferSource.OTHER_DEVICE, TransferStatus.INTERRUPTED))).map { it.title })
+        // The computer app says where from, in the same words.
+        assertEquals(listOf("You saved in.jpg from Laptop" to "To this computer"), deviceRows(listOf(item("in", true, TransferSource.OTHER_DEVICE).copy(scope = TransferScope(device = "Laptop"))), "this computer").map { it.title to it.place })
     }
 
     @Test fun timeLeftIsRoundedToWhatPeopleSay() {

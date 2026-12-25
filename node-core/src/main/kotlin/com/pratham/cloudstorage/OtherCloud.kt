@@ -6,7 +6,9 @@ import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -402,10 +404,12 @@ class OtherCloud(
             addProperty("version", 1); addProperty("filename", name); addProperty("targetPath", folder.relative); addProperty("totalSize", size)
             addProperty("totalChunks", chunks); addProperty("chunkSize", CHUNK); addProperty("sha256", hash); addProperty("fingerprint", fingerprint)
         }
-        val id = send(call(url("api/uploads/v1/init")).post(body.toString().toRequestBody(JSON)))["uploadId"]?.asString
+        // Stopped in the middle of this, nobody would know the id, and the other device would go on waiting for the file.
+        val id = withContext(NonCancellable) { send(call(url("api/uploads/v1/init")).post(body.toString().toRequestBody(JSON))) }["uploadId"]?.asString
             ?.takeIf { it.matches(Regex("[a-f0-9]{64}")) } ?: throw unreadable()
         var publishing = false
         try {
+            currentCoroutineContext().ensureActive()
             file.open().use { input ->
                 val reading = Mutex()
                 val counting = Mutex()

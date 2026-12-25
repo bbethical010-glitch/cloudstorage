@@ -20,6 +20,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.OtherDevice
 import com.pratham.cloudstorage.desktop.drives.DriveInfo
 import com.pratham.cloudstorage.desktop.host.NewVersion
 import com.pratham.cloudstorage.desktop.host.Version
@@ -59,6 +60,13 @@ class ScreensTest {
     }
     private val moving = listOf(Moving("1", "Holiday film.mp4", 64, false, "2 minutes left", true, "1.2 GB of 1.9 GB", 6_100_000), Moving("2", "Tax 2025.pdf", 38, true, "a few seconds left", true, "456 KB of 1.2 MB", 240_000))
     private val adding = Moving(Adding.ID, "Adding 40 files", 30, false, "3 minutes left", true, "12 of 40 files · 1.2 GB of 4 GB", 15_000_000, 28)
+    private val all = setOf("BROWSE", "DOWNLOAD", "UPLOAD", "CREATE_FOLDER", "RENAME", "DELETE")
+    private val laptop = DeviceCard("A", "Laptop", OtherDevice.Kind.COMPUTER, "SanDisk Extreme", "maya", true, all)
+    private val dad = DeviceCard("B", "Dad’s phone", OtherDevice.Kind.PHONE, "Memory card", "maya", false, setOf("BROWSE", "DOWNLOAD"))
+    private val farFiles = listOf("Projects", "Scans", "Wedding", "Old laptop").map { CloudFile(it, it, true, 0, now) } + listOf(CloudFile("Contract signed.pdf", "a", false, 640_000, now), CloudFile("Drone over the bay.mp4", "b", false, 2_400_000_000, now - 5 * day), CloudFile("Family portrait.jpg", "c", false, 11_000_000, now - 8 * day))
+    /** With other devices; [open] is the one whose files are shown. */
+    private fun far(open: DeviceCard? = laptop, ask: Ask? = null, change: View.() -> Unit = {}) = view { page = Page.FILES; far.devices = listOf(laptop, dad); far.open = open?.id; far.files = FarFiles.Here(farFiles); far.saved = setOf("c"); this.ask = ask; change() }
+    private fun inTheWay(title: String, why: String, way: FarFiles.Way, device: DeviceCard = laptop) = far(device) { far.files = FarFiles.Trouble(title, why, way, problem) }
     private fun off(stage: Stage, change: View.() -> Unit = {}) = view(Phase.OFF) { this.stage = stage; change() }
     private fun setup(step: SetupStep, change: View.() -> Unit = {}) = view(Phase.SETUP) { this.step = step; change() }
     private fun face(face: Face) = view { this.face = face; driveHere = face.driveHere }
@@ -78,6 +86,17 @@ class ScreensTest {
         "files" to view { page = Page.FILES }, "files-inside" to view { page = Page.FILES; folder = "Movies"; files = Loaded.Here(Listing(this@ScreensTest.files, 700)) }, "files-empty" to view { page = Page.FILES; files = Loaded.Here(Listing(emptyList(), 0)) },
         "files-gone" to face(Face.DRIVE_AWAY).apply { page = Page.FILES }, "files-removed" to face(Face.REMOVED).apply { page = Page.FILES }, "files-nothing" to view { page = Page.FILES; words = "zzz"; files = Loaded.Here(Listing(emptyList(), 0)) }, "files-error" to view { page = Page.FILES; files = Loaded.Failed(problem) },
         "bin" to view { page = Page.BIN }, "activity" to view { page = Page.ACTIVITY; moving = this@ScreensTest.moving; notFinished = listOf(NotFinished("9", "Trip photos.zip", false)) }, "activity-adding" to view { page = Page.ACTIVITY; moving = listOf(adding) + this@ScreensTest.moving }, "home-adding" to view { face = Face.MOVING; moving = listOf(adding) }, "ask-stop-adding" to asked(Ask.StopFile(adding)), "sharing" to view { page = Page.SHARING }, "more" to view { page = Page.MORE },
+        "far-own" to far(null), "far-own-gone" to far(null) { face = Face.DRIVE_AWAY; driveHere = false }, "far-files" to far(), "far-inside" to far { far.folder = "Projects/2025"; far.files = FarFiles.Here(farFiles.drop(4)) }, "far-empty" to far { far.files = FarFiles.Here(emptyList()) }, "far-nothing" to far { far.words = "zzz" },
+        "far-look-only" to far(dad), "far-many" to far { far.devices = listOf(laptop, dad) + (1..5).map { laptop.copy(id = "$it", name = "A computer with a long name $it", online = null) } },
+        "far-off" to inTheWay("Can’t reach Dad’s phone", "It may be off, asleep or not online. Open Enablit on it and turn its cloud on, then try again.", FarFiles.Way.UNREACHABLE, dad), "far-sign-in" to inTheWay("Sign in to Laptop again", "A sign-in ends after a day, or when its password changes.", FarFiles.Way.SIGN_IN),
+        "far-drive" to inTheWay("The drive isn’t plugged in", "Plug it back into Laptop, then try again.", FarFiles.Way.OTHER),
+        "far-activity" to view { page = Page.ACTIVITY; notFinished = listOf(NotFinished("9", "Trip photos.zip", true, "Laptop")); moving = listOf(Moving("1", "Drone over the bay.mp4", 38, false, "2 minutes left", true, "0.9 GB of 2.4 GB", 21_000_000, other = "Laptop"), Moving("2", "Trip photos.zip", 61, true, "1 minute left", true, "671 MB of 1.1 GB", 21_000_000, other = "Laptop"), Moving("waiting:false:Laptop", "38 more files", null, true, "Waiting", true, files = 38, other = "Laptop")) },
+        "far-ask-add" to asked(FarAsk.Add, Page.FILES).apply { askProblem = "That’s the link of this computer. Copy the one on the other device." }, "far-ask-sign" to asked(FarAsk.SignIn("A", OtherDevice.Kind.UNKNOWN, "Other device", "", false, true), Page.FILES), "far-ask-sign-off" to asked(FarAsk.SignIn("A", OtherDevice.Kind.COMPUTER, "Laptop", "maya", true, false), Page.FILES),
+        "far-ask-device" to far(ask = FarAsk.DeviceMenu(laptop)), "far-ask-name" to far(ask = FarAsk.NameDevice(laptop)), "far-ask-remove" to far(ask = FarAsk.Remove(laptop)), "far-ask-file" to far(ask = FarAsk.FileMenu(laptop, farFiles[4], false)), "far-ask-file-saved" to far(ask = FarAsk.FileMenu(laptop, farFiles[6], true)),
+        "far-ask-folder" to far(ask = FarAsk.NewFolder(laptop, "")), "far-ask-rename" to far(ask = FarAsk.Rename(laptop, farFiles[4])), "far-ask-delete" to far(ask = FarAsk.Delete(laptop, farFiles[4])), "far-ask-again" to far(ask = FarAsk.SavedBefore(laptop, farFiles[6])),
+        "far-ask-move" to far(ask = FarAsk.Move(laptop, farFiles[4])) { far.targets = Loaded.Here(listOf("Projects", "Scans", "Wedding")); far.target = "" }, "far-ask-move-not" to far(ask = FarAsk.Move(laptop, farFiles[4])) { far.target = "Projects"; far.targets = Loaded.Failed(problem) },
+        "far-ask-stop" to asked(Ask.StopFile(Moving("1", "Drone over the bay.mp4", 38, false, "", true, other = "Laptop")), Page.ACTIVITY), "far-ask-stop-many" to asked(Ask.StopFile(Moving("1", "38 more files", null, true, "", true, files = 38, other = "Laptop")), Page.ACTIVITY),
+        "far-toast" to far { toast = Toast("Saved in Downloads: Contract signed.pdf", act = "Show it" to {}) },
         "opening" to view(Phase.OPENING), "broken" to view(Phase.BROKEN) { broken = problem; brokenText = "Enablit can’t read its settings" to "Your files on the drive are fine. Restart your computer and try again." },
         "update" to view { update = new }, "update-note" to view { update = new; note = "Enablit online restarts tonight at 02:00 UTC, for about five minutes." }, "update-first" to view { update = new; showMissions = true; happened = emptyList() },
         "update-off" to off(Stage.Resting) { update = new }, "update-away" to off(Stage.DriveAway) { update = new }, "update-needed" to view { update = needed }, "update-needed-off" to off(Stage.Resting) { update = needed }, "update-needed-setup" to setup(SetupStep.WELCOME) { update = needed },

@@ -19,7 +19,7 @@ class ErrorsCanBeReportedTest {
             Regex("Toast\\((\"[^\"]*\"|\\w+)\\)").findAll(file.readText()).map { it.groupValues[1] } + Regex("carryOut\\(\"\\w+\", \"[^\"]*\", (\"[^\"]*(?:\\\$\\{[^}]*}[^\"]*)?\")").findAll(file.readText()).map { it.groupValues[1] }
         }.toSet()
         val good = setOf("done", "said", "\"Sharing stopped\"", "\"Put back where it was\"", "\"Moved to the Bin\"", "\"Link copied. Send it to anyone.\"", "\"The Bin is empty\"", "\"Saved\"",
-            "\"\${person.name} can’t open your drive any more\"", "\"Your password is changed\"", "\"You have a new link\"", "\"Deleted\"", "\"Thank you\"")
+            "\"\${person.name} can’t open your drive any more\"", "\"Your password is changed\"", "\"You have a new link\"", "\"Deleted\"", "\"Thank you\"", "\"Moved\"", "\"Moved to the Bin of \${what.device.name}\"")
         assertTrue((said - good).isEmpty(), "If this is good news, add it to the list; otherwise use say(...): ${said - good}")
         assertTrue("\"Sharing stopped\"" in said, "this test can't read the toasts any more")
     }
@@ -34,7 +34,7 @@ class ErrorsCanBeReportedTest {
             val lines = file.readLines()
             lines.withIndex().filter { (_, line) -> Regex("catch \\(\\w+: (Exception|Throwable|IOException|LinkageError)\\)|runCatching").containsMatchIn(line) }.filter { (n, _) ->
                 val near = lines.subList(n, minOf(n + 3, lines.size)).joinToString("\n").let { it.substring(maxOf(it.indexOf("runCatching"), 0)) }
-                listOf("say(", "broken(", "DebugEventLogger.").none { it in near }
+                listOf("say(", "saidNo(", "broken(", "DebugEventLogger.").none { it in near }
             }.map { "${file.name}: ${it.value.trim()}" }
         }.filter { found -> known.none { found.startsWith(it) } }.toList()
         assertTrue(silent.isEmpty(), silent.joinToString("\n"))

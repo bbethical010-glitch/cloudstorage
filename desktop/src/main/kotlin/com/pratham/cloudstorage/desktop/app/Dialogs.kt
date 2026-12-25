@@ -56,7 +56,7 @@ private val RIGHTS = listOf("Look and download", "Add files too", "Change and de
 
 /** Over everything, in the window: it takes the keyboard until it is answered, and Escape is "no". */
 @Composable
-private fun Question(title: String, line: String? = null, acts: Acts, close: () -> Unit = { acts.ask(null) }, problem: String? = null, wide: Boolean = false,
+internal fun Question(title: String, line: String? = null, acts: Acts, close: () -> Unit = { acts.ask(null) }, problem: String? = null, wide: Boolean = false,
                      end: @Composable RowScope.() -> Unit, content: (@Composable ColumnScope.() -> Unit)? = null) {
     val c = GraphiteTheme.colors
     Popup(Alignment.TopStart, onDismissRequest = close, properties = PopupProperties(focusable = true, dismissOnClickOutside = false, clippingEnabled = false)) {
@@ -74,15 +74,15 @@ private fun Question(title: String, line: String? = null, acts: Acts, close: () 
     }
 }
 
-@Composable private fun RowScope.Gap() = Box(Modifier.weight(1f))
-@Composable private fun Yes(text: String, enabled: Boolean = true, onClick: () -> Unit) = Btn(text, onClick, kind = BtnKind.PRIMARY, enabled = enabled)
+@Composable internal fun RowScope.Gap() = Box(Modifier.weight(1f))
+@Composable internal fun Yes(text: String, enabled: Boolean = true, onClick: () -> Unit) = Btn(text, onClick, kind = BtnKind.PRIMARY, enabled = enabled)
 
 @Composable
 private fun Pick(names: List<String>, chosen: Int, onPick: (Int) -> Unit) = Rows(names.mapIndexed { n, name -> { ListRow(selected = n == chosen, role = Role.RadioButton, onClick = { onPick(n) }) { Radio(n == chosen); TwoLines(name) } } })
 
 /** Where typing starts when the question opens. */
 @Composable
-private fun first(): Modifier { val focus = remember { FocusRequester() }; LaunchedEffect(Unit) { focus.requestFocus() }; return Modifier.fillMaxWidth().focusRequester(focus) }
+internal fun first(): Modifier { val focus = remember { FocusRequester() }; LaunchedEffect(Unit) { focus.requestFocus() }; return Modifier.fillMaxWidth().focusRequester(focus) }
 
 @Composable
 fun Asked(view: View, acts: Acts) {
@@ -90,6 +90,7 @@ fun Asked(view: View, acts: Acts) {
     val c = GraphiteTheme.colors
     val no = { acts.ask(null) }; val busy = view.working; val drive = view.drive.name
     key(ask) { when (ask) {
+        is FarAsk -> AskedAboutDevice(ask, view, acts)
         Ask.How -> Question("How Enablit works", acts = acts, end = { Yes("Got it", onClick = no) }) { Rows(listOf(
             { ListRow { Tile(Lucide.HardDrive); TwoLines("Your files stay on your drive", "Enablit doesn’t keep a copy anywhere else.") } },
             { ListRow { Tile(Lucide.Link, c.tintBlue); TwoLines("You get a private link", "Only people with a name and password can open it.") } },
@@ -121,6 +122,8 @@ fun Asked(view: View, acts: Acts) {
                 end = { Btn("Cancel", no); Yes("Make a link", !busy) { acts.share(ask.file, listOf(1, 24, 168)[long]) } }) {
                 Head("How long does the link work?", 16f); Segments(listOf("1 hour", "1 day", "7 days"), long, Modifier.fillMaxWidth(), even = true) { long = it } } }
         is Ask.StopFile -> if (ask.item.id == Adding.ID) Question("Stop adding files?", "What’s already on your drive stays there. The rest isn’t added.", acts,
+            end = { Btn("Stop", { acts.stopMoving(ask.item.id) }); Yes("Keep going", onClick = no) })
+        else if (ask.item.other != null) Question(if (ask.item.files > 1) "Stop these ${ask.item.files} files?" else "Stop ${if (ask.item.leaving) "sending" else "saving"} “${ask.item.name}”?", if (ask.item.files > 1) "They haven’t started yet. You can begin again any time." else "The part that already arrived is thrown away. You can begin again any time.", acts,
             end = { Btn("Stop", { acts.stopMoving(ask.item.id) }); Yes("Keep going", onClick = no) })
         else Question("Stop sending “${ask.item.name}”?", if (ask.item.leaving) "The part that already left can’t be used. It can be downloaded again later." else "The part that already arrived is thrown away. You can send it again later.", acts,
             end = { Btn("Stop", { acts.stopMoving(ask.item.id) }); Yes("Keep going", onClick = no) })
@@ -193,7 +196,7 @@ fun Asked(view: View, acts: Acts) {
 private fun stops(view: View): String = when (view.movingFiles) { 1 -> view.moving[0].let { "${it.name} stops" + (it.percent?.let { p -> " at $p%" } ?: "") }; else -> "${view.movingFiles} files stop" }
 
 @Composable
-private fun Typing(title: String, label: String, start: String, yes: String, view: View, acts: Acts, done: (String) -> Unit) {
+internal fun Typing(title: String, label: String, start: String, yes: String, view: View, acts: Acts, done: (String) -> Unit) {
     var name by remember { mutableStateOf(start) }; val go = { if (!view.working && name.isNotBlank()) done(name) }
     Question(title, acts = acts, problem = view.askProblem, end = { Btn("Cancel", { acts.ask(null) }); Yes(yes, !view.working && name.isNotBlank(), go) }) { Field(label, name, { name = it }, first(), onEnter = go) }
 }
