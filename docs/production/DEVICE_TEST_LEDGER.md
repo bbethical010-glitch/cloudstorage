@@ -1728,3 +1728,16 @@ Needs the installed app, and another computer or phone with Enablit on it.
 - O6: the other computer goes to sleep during a save: the app says so, nothing half is left in Downloads, and the device opens by itself once it is awake.
 - O7: a file saved to Downloads opens with "Open the copy on this computer".
 - O8: a file over 64 MB saved from and sent to the other device: on the same Wi-Fi, on two networks (one on a phone's hotspot), and with Wi-Fi cut for a moment on the way. The file is whole each time, and the log says `DIRECT_LINK made parts=true`. Once with a phone as the other device.
+
+### 2026-12-26 — Files, messages and the password on computers (branch `feat/computer-files-and-more`): DEFERRED_TESTS
+
+How it works: [DESKTOP_FILES](DESKTOP_FILES.md). On a real Mac and a real Windows PC with the installed app and a real external drive.
+
+- F1: on a drive with thousands of photos, Photos as pictures scrolls without stopping, and files still move at full speed meanwhile.
+- F2: turned photos from a phone stand upright; a PDF with many pages and one with a password; a text with umlauts written on Windows.
+- F3: the drive is pulled out while a photo or PDF is open: the window closes it and says that the drive is away.
+- F4: Safely remove works right after looking at photos and PDFs: nothing keeps the drive in use.
+- F5: with the window closed, a long transfer and a pulled drive each bring one message of the system; a click on it opens Enablit. The first time macOS asks whether Enablit may show messages.
+- F6: Recent, Favorites and small pictures of a computer in the phone app and in a browser.
+- F7: several files saved from and moved on another device.
+- F8: a new password without the old one: the phone and the browsers ask for it, an invited person keeps theirs.
