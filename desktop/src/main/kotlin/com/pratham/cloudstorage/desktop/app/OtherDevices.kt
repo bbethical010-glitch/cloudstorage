@@ -7,6 +7,9 @@ import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.CanonicalStoragePath
 import com.pratham.cloudstorage.DebugEventLogger
 import com.pratham.cloudstorage.DeviceTransfers
+import com.pratham.cloudstorage.DirectCaller
+import com.pratham.cloudstorage.DirectDevice
+import com.pratham.cloudstorage.DirectWay
 import com.pratham.cloudstorage.FileToSend
 import com.pratham.cloudstorage.JoinLinkContract
 import com.pratham.cloudstorage.OtherCloud
@@ -15,6 +18,7 @@ import com.pratham.cloudstorage.OtherDevice
 import com.pratham.cloudstorage.OtherDeviceStore
 import com.pratham.cloudstorage.ProblemWords
 import com.pratham.cloudstorage.VaultPathPolicy
+import com.pratham.cloudstorage.desktop.host.ComputerDirectEngine
 import com.pratham.cloudstorage.desktop.host.ComputerNode
 import com.pratham.cloudstorage.desktop.host.InDownloads
 import com.pratham.cloudstorage.desktop.secrets.ComputerData
@@ -101,7 +105,8 @@ internal class OtherDevices(
     /** Says that something failed, and logs it. The last is what the report calls it, without any name in it. */
     private val say: (text: String, code: String, failure: Exception, title: String) -> Unit,
     private val transfers: DeviceTransfers = DeviceTransfers(),
-    private val connect: (relay: String, id: String, token: String?) -> OtherCloud = { address, id, token -> OtherCloud(address, id, token) }
+    /** The library for direct links; null where it doesn't work. Loaded when the first device is opened. */
+    private val library: () -> DirectCaller? = { ComputerDirectEngine.orNull() }
 ) {
     private val far = view.far
     private val store: OtherDeviceStore get() = data().devices
@@ -109,15 +114,20 @@ internal class OtherDevices(
 
     private class Connection(val device: OtherDevice, val cloud: OtherCloud)
     private val connections = HashMap<String, Connection>()
+    /** The direct links. They stay when the sign-in changes: what is asked over them carries its own. */
+    private val ways = HashMap<Pair<String, String>, DirectDevice>()
+    private val loaded = lazy(library)
+    private fun way(relay: String, id: String) = synchronized(connections) { ways.getOrPut(relay to id) { DirectDevice(relay, id, { loaded.value }, { connection(id).cloud.helpers() }, scope) } }
+    private fun part(id: String) = synchronized(connections) { ways.keys.filter { it.second == id }.mapNotNull(ways::remove) }.forEach { it.close() }
 
     /** Reads the sign-in, which may ask the system for its key: never on the window's thread. */
     private fun connection(id: String): Connection = synchronized(connections) {
         val device = store.get(id) ?: throw FarProblem(OtherCloudProblem(OtherCloudProblem.Kind.OFF, "REMOVED"), "that device")
         connections[id]?.takeIf { it.device == device }?.let { return it }
         val token = store.token(device) ?: throw FarProblem(OtherCloudProblem(OtherCloudProblem.Kind.SIGN_IN_AGAIN, "NO_SIGN_IN"), device.name)
-        Connection(device, cloud(device.relay, id, token)).also { connections[id] = it }
+        Connection(device, cloud(device.relay, id, token, way(device.relay, id))).also { connections[id] = it }
     }
-    private fun cloud(address: String, id: String, token: String?) = try { connect(address, id, token) }
+    private fun cloud(address: String, id: String, token: String?, way: DirectWay? = null) = try { OtherCloud(address, id, token, direct = way) }
         catch (error: IllegalArgumentException) { throw OtherCloudProblem(OtherCloudProblem.Kind.SERVICE_DOWN, "ADDRESS_NOT_USABLE", error) }
 
     /** Asks the device something, and learns from a no. */
@@ -143,7 +153,7 @@ internal class OtherDevices(
     suspend fun begin() { withContext(Dispatchers.IO) { store }; show() }
     /** Everything about other devices was deleted. */
     fun forgotten() {
-        val clouds = synchronized(connections) { connections.values.map { it.cloud }.also { connections.clear() } }
+        val clouds = synchronized(connections) { connections.values.map { it.cloud }.also { connections.clear(); ways.values.forEach { it.close() }; ways.clear() } }
         online.clear(); far.open = null; far.files = FarFiles.Loading; far.saved = emptySet(); show()
         signOut(clouds)
     }
@@ -151,6 +161,11 @@ internal class OtherDevices(
         scope.launch(Dispatchers.IO) { try { cloud.signOut() } catch (problem: OtherCloudProblem) { DebugEventLogger.log("OTHER_DEVICE_SIGN_OUT ${problem.kind} ${problem.code}") } }
     }
     suspend fun stopAll() = transfers.stopAll()
+    /** Enablit ends. */
+    fun close() {
+        synchronized(connections) { ways.values.forEach { it.close() }; ways.clear() }
+        if (loaded.isInitialized()) DirectDevice.afterClosing { loaded.value?.close() }
+    }
 
     // ---- Adding, signing in, opening ----
 
@@ -203,6 +218,8 @@ internal class OtherDevices(
         if (id == null) { loading?.cancel(); return }
         view.page = Page.FILES
         load(); describe(id)
+        // So that the first file finds the direct link made.
+        scope.launch(Dispatchers.IO) { store.get(id)?.takeIf { it.sealed != null }?.let { way(it.relay, id).want() } }
     }
     fun openFolder(path: String) { far.words = ""; far.saved = emptySet(); far.folder = path; far.files = FarFiles.Loading; load() }
     fun reload() { far.files = FarFiles.Loading; load(); far.open?.let(::describe) }
@@ -271,6 +288,7 @@ internal class OtherDevices(
     suspend fun remove(device: DeviceCard) {
         val cloud = synchronized(connections) { connections.remove(device.id) }?.cloud
         withContext(Dispatchers.IO) { store.remove(device.id) }
+        part(device.id)
         online -= device.id
         if (far.open == device.id) choose(null)
         show()
@@ -365,7 +383,7 @@ internal class OtherDevices(
         else say("This didn’t work with $name. Try again", code, failure, title)
     }
 
-    private class OnThisComputer(private val file: Path) : FileToSend { override val name = file.fileName.toString(); override fun open() = Files.newInputStream(file) }
+    private class OnThisComputer(private val file: Path) : FileToSend { override val name = file.fileName.toString(); override val size get() = Files.size(file); override fun open() = Files.newInputStream(file) }
 
     /** Sends what was picked or dropped into the folder that was open then. A folder takes what is in it along. */
     fun send(device: DeviceCard, folder: String, files: List<Path>) { scope.launch {

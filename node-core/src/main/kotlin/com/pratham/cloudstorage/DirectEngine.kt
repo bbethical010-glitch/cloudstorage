@@ -43,7 +43,25 @@ interface DirectChannel {
 
 /** Called on the library's own threads. The data of [binary] is only valid until it returns. */
 interface DirectChannelEvents {
+    /** Only for a channel made here; one that was made by the other end is open already. */
+    fun opened() {}
     fun text(text: String) {}
     fun binary(data: ByteBuffer) {}
     fun closed() {}
+}
+
+/** A library that can also begin a connection, as a browser does. Closed once, after all of its calls. */
+interface DirectCaller {
+    /** Makes a channel for each of [channels]; they open once the other end has answered. Null when the library refuses. */
+    fun call(servers: List<Map<String, String>>, channels: Map<String, DirectChannelEvents>, events: DirectLinkEvents): DirectCall?
+    fun close()
+}
+
+/** One connection that began here. After [close] every other call is allowed and does nothing. Not to be called from its own events: they come on the thread these calls wait for. */
+interface DirectCall {
+    fun offer(onOffer: (String) -> Unit, onFailure: (String) -> Unit)
+    fun answered(sdp: String, onDone: () -> Unit, onFailure: (String) -> Unit)
+    fun addCandidate(mid: String, line: Int, sdp: String)
+    fun channel(label: String): DirectChannel?
+    fun close()
 }

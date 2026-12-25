@@ -1727,3 +1727,4 @@ Needs the installed app, and another computer or phone with Enablit on it.
 - O5: drop a folder with a few hundred files on the window while a phone is open: all arrive, Activity shows one row for those that wait.
 - O6: the other computer goes to sleep during a save: the app says so, nothing half is left in Downloads, and the device opens by itself once it is awake.
 - O7: a file saved to Downloads opens with "Open the copy on this computer".
+- O8: a file over 64 MB saved from and sent to the other device: on the same Wi-Fi, on two networks (one on a phone's hotspot), and with Wi-Fi cut for a moment on the way. The file is whole each time, and the log says `DIRECT_LINK made parts=true`. Once with a phone as the other device.

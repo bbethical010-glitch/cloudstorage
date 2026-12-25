@@ -129,6 +129,9 @@ fun OtherCloudProblem.words(name: String, phone: Boolean): ProblemWords {
         OtherCloudProblem.Kind.NOT_CONFIRMED -> ProblemWords("Not sure it worked", "The connection to $name broke off. Look in the folder before you try again.")
         OtherCloudProblem.Kind.INCOMPLETE -> ProblemWords("The file didn't arrive whole", "The connection broke off on the way. Try again.")
         OtherCloudProblem.Kind.NOT_SAVED_HERE -> ProblemWords("Couldn't save it on this $here", "This $here may be full. Make some room, then try again.")
+        OtherCloudProblem.Kind.NEEDS_DIRECT -> if (code == "OLD_APP") ProblemWords("Update Enablit on $name", "Its version is too old for files over 64 MB.")
+            else ProblemWords("No direct connection to $name", "Files over 64 MB only go straight between your devices. Try again, or connect both to the same Wi-Fi.")
+        OtherCloudProblem.Kind.STOPPED_THERE -> ProblemWords("This was stopped on $name", "Someone pressed Stop there. You can begin again any time.")
         OtherCloudProblem.Kind.REFUSED -> ProblemWords("That didn't work", "$name didn't accept it. Try again. If it keeps happening, report it to us.")
     }
 }

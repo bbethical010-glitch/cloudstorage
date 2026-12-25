@@ -3,6 +3,7 @@ package com.pratham.cloudstorage.desktop.host
 import com.pratham.cloudstorage.AuditLogger
 import com.pratham.cloudstorage.CanonicalStoragePath
 import com.pratham.cloudstorage.DebugEventLogger
+import com.pratham.cloudstorage.DirectEngine
 import com.pratham.cloudstorage.DirectPeers
 import com.pratham.cloudstorage.FileAuditJournal
 import com.pratham.cloudstorage.FileTransferJournal
@@ -82,6 +83,7 @@ class ComputerNode(
     private val data: ComputerData,
     private val scope: CoroutineScope,
     private val relayBaseUrl: String = LIVE_RELAY,
+    private val directEngine: () -> DirectEngine? = { ComputerDirectEngine.orNull() },
     private val openDrive: (DriveChoice, File, CoroutineScope, Mutex) -> DriveHosting =
         { choice, folder, drives, files -> DriveHosting(choice, folder, drives, files) },
 ) {
@@ -331,7 +333,7 @@ class ComputerNode(
     }
 
     /** Browsers connected straight to this computer, without the relay in between: the only way for large files. */
-    private fun direct(run: Run, send: suspend (String) -> Unit): DirectPeers? = ComputerDirectEngine.orNull()?.let { engine ->
+    private fun direct(run: Run, send: suspend (String) -> Unit): DirectPeers? = directEngine()?.let { engine ->
         DirectPeers(engine, data.accounts, data.cache.toFile(), run.port, data.traffic, send)
     }
 

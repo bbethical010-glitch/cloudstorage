@@ -14,10 +14,11 @@ The target is not reached yet. Steps 1 and 2 are built and passed on one phone, 
 | 2 | Web console: downloads and previews go direct first | Built |
 | 3 | Web console: uploads | Not started |
 | 4 | Computers as hosts | Built; not tried between two networks |
-| 5 | The phone app opening another device | Not started |
+| 5 | The computer app opening another device | Built; not tried between two real computers |
+| 5b | The phone app opening another device | Not started; its way is ready (`DirectWay`), only its WebRTC library must learn to begin a connection |
 | 6 | Share links | Not started |
 
-Until 3, 5 and 6 are done, 99% is out of reach: all of those still use Render.
+Until 3, 5b and 6 are done, 99% is out of reach: all of those still use Render.
 
 ## How a download travels
 
@@ -55,6 +56,17 @@ The protocol is the phone's own, moved to node-core as `DirectPeers`; each app o
 - **A VPN on the computer** can block its own network. Seen on 2026-12-26 on the owner's Mac: with an IPsec VPN as the default route the Mac could not even reach its own addresses. Then only TURN is left for a direct link, and that is not tried yet; without it, files over 64 MB don't arrive.
 - **The self-check hung in two Windows builds out of four:** each end called the other from its own WebRTC thread and waited for it. The two ends now pass messages through a queue (`DirectCheck`). `DirectPeers` was never affected: it sends without waiting, and the browser is another program.
 - **`X-Forwarded-For` is taken out** of what comes over a direct link, on the phone too: a page could name a new address with each try and so escape the limit on sign-ins per address.
+
+## The computer app opening another device (step 5)
+
+`DirectDevice` (node-core) is the calling end: it does what the web console does in a browser. `DirectPeers` on the other device is the answering end, on a phone too.
+
+- **Link:** made when a device is opened, closed after three minutes without use, one for all files. After it failed it is tried again after 1, 2 and 4 minutes; a file over 64 MiB asks at once.
+- **Saving:** as in "How a download travels", with the same limits. One difference: when the link is back, the relay stops at once and the link sends the rest, without the part asked for ahead.
+- **Sending:** the verified upload as before, 5 MiB a part, each with its SHA-256. A part goes over the link; if the link breaks, the same part goes over the relay. The other device keeps a part only once, so nothing is lost or doubled.
+- **Asking first:** the caller says `"answer": true` in its handshake, and only an app that takes parts answers `handshake_ack` with `"parts": true`. Browsers don't ask and get nothing new. An app older than 1.0.4 gets small files over the relay; for large ones the person is told to update it.
+- **What the other device accepts:** with `PUT` only `/api/uploads/v1/<id>/chunk`, at most 5 MiB, eight at a time. Everything passes the same sign-in and role checks as over the relay; the link itself gives no rights.
+- **Large files:** over 64 MiB must start on the link, both ways, else the person reads "No direct connection to Laptop". For sending this is said before the file is read. After a break the rest may go over the relay.
 
 ## What doesn't change route in the middle
 
@@ -109,4 +121,4 @@ Merging to `main` rebuilds the relay on Render, so step 3 happens with the merge
 
 `direct-downloads.spec.ts` uses a real WebRTC connection inside one page, with a stand-in for the phone's side. `ComputerNodeTest` checks
 the version, the rest of a file and the counted bytes through the real relay. `DirectDownloadTest` connects a browser's stand-in to a computer's cloud through the real relay and
-gets 70 MB past it. None of them replaces a phone on a real network; that is in the ledger.
+gets 70 MB past it. `DirectWayTest` has two ends of the app itself with the real relay: a link that is cut, silent, lying or refused (`Wire`), an older app, a stop at either end, and once the real library, 100 MB each way. None of them replaces a phone on a real network; that is in the ledger.

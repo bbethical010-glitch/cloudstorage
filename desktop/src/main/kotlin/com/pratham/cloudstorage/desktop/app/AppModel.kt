@@ -911,6 +911,7 @@ class AppModel(
         waking?.cancel(); wanted = false
         // What is half saved goes away with it, here and on the other device.
         runCatching { runBlocking { withTimeoutOrNull(5_000) { far.stopAll() } } }.onFailure { DebugEventLogger.failure("STOP_COPIES", it) }
+        far.close()
         runCatching { cloud?.signOut() }.onFailure { DebugEventLogger.failure("SIGN_OUT", it) }
         runCatching { node?.stopAndWait() }.onFailure { DebugEventLogger.failure("STOP", it) }
         runCatching { if (awakeAsked) ThisComputer.stayAwake(false) }.onFailure { DebugEventLogger.failure("STAY_AWAKE", it) }

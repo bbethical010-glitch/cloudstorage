@@ -33,7 +33,8 @@ Approved mock-up: a row "This computer, Laptop, Dad's phone, Add a device" at th
 - **Saved twice:** a file that is still in Downloads, same size, and unchanged there is marked "Saved here" and asked about.
 - **Activity** shows saving and sending with speed and time left, "From Laptop" or "To Laptop"; files that wait are one row. The history says "You saved X from Laptop". While something moves, the computer stays awake; turning off and quitting ask, then stop it and remove what is half there.
 - **It works while this computer's own drive is unplugged**, but not while its cloud is off.
-- **Not yet:** a direct connection between two computers. Until then everything goes over the online service, so **this is not published before the second part is done**. Also not: saving a whole folder, opening a file without saving it, selecting several.
+- **Files go straight between the two devices**, and over the online service when that doesn't work: [DIRECT_FIRST](DIRECT_FIRST.md), step 5. Folder lists and changes always use the online service. Files over 64 MB need the direct connection to start.
+- **Not yet:** saving a whole folder, opening a file without saving it, selecting several.
 
 ## Limits
 
@@ -52,5 +53,5 @@ Approved mock-up: a row "This computer, Laptop, Dad's phone, Add a device" at th
 
 - `desktop/.../OtherCloudTest`: the real computer cloud through the real relay. `node-core/.../OtherCloudAnswersTest`: odd answers.
 - `app/.../OtherDevicesModelTest`: two devices with the same path, ended sign-ins, going away and coming back, saving whole or not at all, a full phone. `OtherDevicesScreensTest` (with `-PgraphiteShots`): the screens and what they offer.
-- `desktop/.../app/OtherDevicesTest`: this app, the real relay and a second computer's whole cloud: adding, saving, sending folders, the own drive unplugged, the other one off or without its drive, an ended sign-in, turning off halfway, removing the data. `InDownloadsTest`, `SlotTokenSealTest`, `ScreensTest` (`far-*`).
+- `desktop/.../app/OtherDevicesTest`: this app, the real relay and a second computer's whole cloud: adding, saving, sending folders, the own drive unplugged, the other one off or without its drive, an ended sign-in, turning off halfway, removing the data. `InDownloadsTest`, `SlotTokenSealTest`, `ScreensTest` (`far-*`). `DirectWayTest`: the direct connection.
 - On real devices: [ledger](DEVICE_TEST_LEDGER.md).
