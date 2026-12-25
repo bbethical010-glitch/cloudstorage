@@ -59,7 +59,10 @@ import { captureOfflineContext, cachedOfflineContext } from '../../app/lib/offli
 import { getAllActions, enqueue, reviewAction, approveReviewedAction, replayAll, type QueuedAction } from '../../app/components/web/console/ActionQueue';
 import { storageMessage } from '../../app/lib/offline/BrowserStore';
 import type { FileNode } from '../../app/components/web/console/types';
-import { transferStore, useTransferBatches, useTransferRecords, type TransferScope, type TransferRecord } from '../lib/transferStore';
+import { isTransferInFlight, transferStore, useTransferBatches, useTransferRecords, type TransferRecord, type TransferScope } from '../lib/transferStore';
+import { DOWNLOADS_AT_ONCE, DOWNLOAD_PATIENCE_MS, Turns, downloadRefusal, pause, saveToDevice } from '../lib/downloadQueue';
+import { alreadyDownloaded, rememberDownloaded, type Downloader } from '../lib/downloadedFiles';
+import { DownloadedBeforeModalV2, type DownloadChoice } from '../components/file-browser/DownloadedBeforeModalV2';
 import { useSideNavLayout } from '../lib/sideNavLayout';
 import { filesFromDrop, folderPathOf } from '../lib/folderUpload';
 import { useTransferSpeed } from '../lib/transferSpeed';
@@ -78,6 +81,8 @@ const FILES_PREPARED_AT_ONCE = 4;
 const DIALOG_WAIT_MS = 1_500;
 
 const countOf = (count: number, one = 'item', many = 'items') => `${count.toLocaleString()} ${count === 1 ? one : many}`;
+/** Such a file only comes over the direct link, and by way of the disk. */
+const tooLargeForMemory = (item: FileNode) => !item.isDirectory && item.size > MEMORY_DOWNLOAD_BYTES && !item.path.split('/').includes('SecureVault');
 const folderLabel = (path: string) => path.split('/').filter(Boolean).pop() ?? 'Your files';
 
 /** Plain words for each queued action's state (the stored values stay as they are). */
@@ -193,6 +198,11 @@ export const WebConsoleV2: React.FC = () => {
   const transferControllers = useRef(new Map<string, AbortController>());
   useEffect(() => { void removeLeftovers(); }, []);
   const transferReasons = useRef(new Map<string, 'cancelled' | 'paused'>());
+  const downloadTurns = useRef(new Turns(DOWNLOADS_AT_ONCE));
+  /** What each download row is of, to try it again. */
+  const downloadedItems = useRef(new Map<string, FileNode>());
+  const cloudAnsweredAt = useRef(0);
+  const [downloadChoice, setDownloadChoice] = useState<DownloadChoice<FileNode> | null>(null);
   const transferSessionId = useMemo(() => crypto.randomUUID(), [session?.token, session?.nodeId]);
   const transfers = useTransferRecords();
   const transferBatches = useTransferBatches();
@@ -354,6 +364,8 @@ export const WebConsoleV2: React.FC = () => {
 
   const pauseInFlightTransfers = useCallback((message: string) => {
     for (const [id, controller] of transferControllers.current) {
+      // Downloads wait for the cloud by themselves and go on from the byte they had. Paused here, nothing would start them again.
+      if (downloadedItems.current.has(id)) continue;
       transferReasons.current.set(id, 'paused');
       transferStore.update(id, { status: 'paused', error: message });
       controller.abort(new DOMException(message, 'AbortError'));
@@ -754,6 +766,8 @@ export const WebConsoleV2: React.FC = () => {
       transferControllers.current.forEach(controller => controller.abort());
       transferControllers.current.clear();
       transferReasons.current.clear();
+      downloadedItems.current.clear();
+      setDownloadChoice(null);
     };
   }, [isAuthenticated, loadFiles, clearNotices]);
 
@@ -1107,103 +1121,157 @@ export const WebConsoleV2: React.FC = () => {
     show(await listConsoleFiles(path, request, show, wanted));
   }, [mayMoveInto, request]);
 
-  // Download Item (batchId: set when it is one of several downloaded together)
-  const downloadOne = async (item: FileNode, batchId?: string): Promise<boolean> => {
-    const transferId = crypto.randomUUID();
-    const controller = new AbortController();
-    transferControllers.current.set(transferId, controller);
+  // ── Downloads ──
+  // They take turns (downloadQueue.ts). Every file has its row from the start, so none can be lost without a trace.
+  interface DownloadRow { item: FileNode; id: string; controller: AbortController; batchId?: string }
+  const downloader = (): Downloader => ({ nodeId: session?.nodeId ?? '', person: sessionStorage.getItem('node_username') ?? '' });
 
-    try {
-      if (!session || !transferSessionScope) throw new Error('Session or host changed. Download was not started.');
-      const isVault = canonicalPath(item.path).split('/').includes('SecureVault');
-      const key = isVault ? await getVaultKey() : null;
-      if (isVault && (!key || item.isDirectory)) throw new Error('Encrypted vault download unavailable: unlock the vault and select an individual file.');
-      const endpoint = item.isDirectory ? '/api/download-folder' : '/api/file-content';
-      const sessionHash = await tokenDigest(session.token);
-      const large = !item.isDirectory && !isVault && item.size > MEMORY_DOWNLOAD_BYTES;
-      if (large) await readyForLargeFile(item.size, controller.signal);
+  const saveOne = async ({ item, id, controller }: DownloadRow, startedAt: number): Promise<void> => {
+    const { signal } = controller;
+    const isVault = canonicalPath(item.path).split('/').includes('SecureVault');
+    const key = isVault ? await getVaultKey() : null;
+    if (isVault && (!key || item.isDirectory)) throw new Error('Encrypted vault download unavailable: unlock the vault and select an individual file.');
+    const endpoint = item.isDirectory ? '/api/download-folder' : '/api/file-content';
+    const large = tooLargeForMemory(item);
+    if (large) await readyForLargeFile(item.size, signal);
 
-      let shown = 0; // Never goes back, also when a folder has to start again.
-      let drawnAt = 0;
-      let listed = false;
-      const read = async (directOnly: boolean) => {
-        const response = await request(`${endpoint}?path=${encodeURIComponent(item.path)}`, { signal: controller.signal, directOnly });
-        if (!response.ok) throw new Error(`Download failed (HTTP ${response.status}). No file was saved.`);
-        const contentLength = response.headers.get('Content-Length');
-        const totalBytes = contentLength && /^\d+$/.test(contentLength) ? Number(contentLength) : item.size;
-        if (!listed) {
-          const scope: TransferScope = { ...transferSessionScope, sourcePath: item.path, destinationPath: item.isDirectory ? `${item.name}.zip` : item.name, sessionHash };
-          transferStore.create({ id: transferId, name: item.name, direction: 'download', progress: 0, bytesTransferred: 0,
-            totalBytes, status: 'starting', timestamp: Date.now(), updatedAt: Date.now(), scope, expectedHash: item.sha256, batchId });
-          transferStore.update(transferId, { status: 'active' });
-          listed = true;
+    /** The answer with the file. A cloud that is busy or out of reach for a moment is asked again. */
+    const open = async (directOnly: boolean): Promise<Response> => {
+      for (let wait = 1_000; ; wait = Math.min(wait * 2, 15_000)) {
+        let reason: Error;
+        try {
+          const response = await request(`${endpoint}?path=${encodeURIComponent(item.path)}`, { signal, directOnly });
+          if (response.ok) { cloudAnsweredAt.current = Date.now(); return response; }
+          const refusal = await downloadRefusal(response);
+          void response.body?.cancel().catch(() => {}); // Not awaited: the copy that was read keeps it open.
+          if (!refusal.passing) throw new Error(refusal.message);
+          reason = new Error(refusal.message);
+        } catch (error) {
+          signal.throwIfAborted();
+          if (!(error instanceof TypeError)) throw error; // A TypeError is the browser's word for "no connection".
+          reason = new Error(`${plainTransportError(error.message)} No file was saved.`);
         }
-        return readConsoleDownload(response, bytes => {
-          shown = Math.max(shown, bytes);
-          // The direct link brings small pieces: drawing the page for each of them would slow the download down.
-          if (performance.now() - drawnAt < PROGRESS_EVERY_MS) return;
-          drawnAt = performance.now();
-          transferStore.update(transferId, { bytesTransferred: shown, totalBytes, progress: totalBytes ? Math.min(99, Math.floor(shown * 100 / totalBytes)) : 0, status: 'active' });
-        }, {
-          signal: controller.signal,
-          expectedSha256: item.sha256,
-          expectedBytes: item.isDirectory ? undefined : item.size,
-          openSpool: directOnly && canSpool() ? openDiskSpool : undefined,
-          onVerifying: () => transferStore.update(transferId, { status: 'verifying' }),
-          onVerified: (actualHash, bytes) => transferStore.update(transferId, { actualHash, bytesTransferred: bytes, totalBytes: bytes }),
-        });
-      };
-      // A folder's zip is made on the way and can't be continued, so if the direct link breaks it starts again.
-      let received: Blob | null = null;
-      for (let tries = 0; item.isDirectory && !received && tries < 2 && browserTransportController.directReady; tries++) {
-        try { received = await read(true); } catch (error) { if (!(error instanceof RouteLostError)) throw error; }
+        // Counted from the last answer to any download, so that a long row doesn't wait anew for each file.
+        if (Date.now() - Math.max(cloudAnsweredAt.current, startedAt) > DOWNLOAD_PATIENCE_MS) throw reason;
+        console.info(`[DOWNLOADS] waiting ${wait} ms: ${reason.message}`);
+        transferStore.update(id, { status: 'waiting' });
+        await pause(wait, signal);
+        transferStore.update(id, { status: 'starting' });
       }
-      received ??= await read(large);
-      if (item.isDirectory) await assertWholeZip(received);
-      const blob = key ? await decryptVaultFile(key, received) : received;
-      controller.signal.throwIfAborted();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = item.isDirectory ? `${item.name}.zip` : item.name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      transferStore.update(transferId, { progress: 100, bytesTransferred: blob.size, totalBytes: blob.size, status: 'completed' });
-      return true;
-    } catch (error) {
-      setOperationError(error instanceof Error ? error.message : 'Download failed. No file was saved.');
-      const reason = transferReasons.current.get(transferId);
-      transferStore.update(transferId, { status: reason === 'cancelled' ? 'cancelled' : reason === 'paused' ? 'paused' : 'failed',
-        error: error instanceof Error ? error.message : 'Download failed. No file was saved.' });
-      return false;
-    } finally {
-      transferControllers.current.delete(transferId);
-      transferReasons.current.delete(transferId);
+    };
+
+    let shown = 0; // Never goes back, also when a folder has to start again.
+    let drawnAt = 0;
+    const read = async (directOnly: boolean) => {
+      const response = await open(directOnly);
+      const contentLength = response.headers.get('Content-Length');
+      const totalBytes = contentLength && /^\d+$/.test(contentLength) ? Number(contentLength) : item.size;
+      transferStore.update(id, { status: 'active', totalBytes });
+      return readConsoleDownload(response, bytes => {
+        shown = Math.max(shown, bytes);
+        cloudAnsweredAt.current = Date.now();
+        // The direct link brings small pieces: drawing the page for each of them would slow the download down.
+        if (performance.now() - drawnAt < PROGRESS_EVERY_MS) return;
+        drawnAt = performance.now();
+        transferStore.update(id, { bytesTransferred: shown, totalBytes, progress: totalBytes ? Math.min(99, Math.floor(shown * 100 / totalBytes)) : 0, status: 'active' });
+      }, {
+        signal,
+        expectedSha256: item.sha256,
+        expectedBytes: item.isDirectory ? undefined : item.size,
+        openSpool: directOnly && canSpool() ? openDiskSpool : undefined,
+        onVerifying: () => transferStore.update(id, { status: 'verifying' }),
+        onVerified: (actualHash, bytes) => transferStore.update(id, { actualHash, bytesTransferred: bytes, totalBytes: bytes }),
+      });
+    };
+    // A folder's zip is made on the way and can't be continued, so if the direct link breaks it starts again.
+    let received: Blob | null = null;
+    for (let tries = 0; item.isDirectory && !received && tries < 2 && browserTransportController.directReady; tries++) {
+      try { received = await read(true); } catch (error) { if (!(error instanceof RouteLostError)) throw error; }
     }
+    received ??= await read(large);
+    if (item.isDirectory) await assertWholeZip(received);
+    const blob = key ? await decryptVaultFile(key, received) : received;
+    signal.throwIfAborted();
+    await saveToDevice(blob, item.isDirectory ? `${item.name}.zip` : item.name, signal);
+    rememberDownloaded(downloader(), item);
+    transferStore.update(id, { progress: 100, bytesTransferred: blob.size, totalBytes: blob.size, status: 'completed' });
   };
 
-  const handleDownloadItem = async (item: FileNode) => {
-    if (await downloadOne(item) && activeSession.current === session) {
-      notify({ kind: 'success', title: 'Downloaded', message: `“${item.isDirectory ? `${item.name}.zip` : item.name}” is in this device’s downloads.` });
-    }
-  };
-
-  // Several selected items download side by side as one batch.
-  const handleDownloadItems = async (items: readonly FileNode[]) => {
-    if (items.length === 0) return;
-    if (items.length === 1) { await handleDownloadItem(items[0]); return; }
-    const batchId = crypto.randomUUID();
-    transferStore.createBatch({ id: batchId, direction: 'download', fileCount: items.length,
+  /** Downloads all of [items], a few at a time, and tells once at the end how it went. */
+  const startDownloads = async (items: readonly FileNode[]) => {
+    if (!session || !transferSessionScope) { setOperationError('Session or host changed. Download was not started.'); return; }
+    setOperationError(null);
+    const startedAt = Date.now();
+    const sessionHash = await tokenDigest(session.token);
+    if (activeSession.current !== session) return;
+    // Files that only come over the direct link go last: should there be none, the others are already here.
+    const rows: DownloadRow[] = [...items.filter(item => !tooLargeForMemory(item)), ...items.filter(tooLargeForMemory)]
+      .map(item => ({ item, id: crypto.randomUUID(), controller: new AbortController() }));
+    const batchId = items.length > 1 ? crypto.randomUUID() : undefined;
+    if (batchId) transferStore.createBatch({ id: batchId, direction: 'download', fileCount: items.length,
       totalBytes: items.reduce((sum, item) => sum + (item.isDirectory ? 0 : item.size || 0), 0) });
-    try {
-      const saved = (await Promise.all(items.map(item => downloadOne(item, batchId)))).filter(Boolean).length;
-      if (activeSession.current !== session || saved === 0) return;
-      if (saved === items.length) notify({ kind: 'success', title: `${countOf(saved)} downloaded`, message: 'They are in this device’s downloads.' });
-      else notify({ kind: 'info', title: `${saved.toLocaleString()} of ${countOf(items.length)} downloaded`, message: 'The rest didn’t finish.',
-        actionLabel: 'See which', onAction: () => setCurrentTab('transfers-activity') });
-    } finally { transferStore.endBatch(batchId); }
+    for (const { item, id, controller } of rows) {
+      transferControllers.current.set(id, controller);
+      downloadedItems.current.set(id, item);
+      transferStore.create({ id, name: item.name, direction: 'download', progress: 0, bytesTransferred: 0,
+        totalBytes: item.isDirectory ? undefined : item.size, status: 'waiting', timestamp: startedAt, updatedAt: startedAt, expectedHash: item.sha256, batchId,
+        scope: { ...transferSessionScope, sourcePath: item.path, destinationPath: item.isDirectory ? `${item.name}.zip` : item.name, sessionHash } });
+    }
+    let saved = 0;
+    const problems: string[] = [];
+    await Promise.all(rows.map(async row => {
+      let done = () => {};
+      try {
+        done = await downloadTurns.current.take(row.controller.signal);
+        transferStore.update(row.id, { status: 'starting' });
+        await saveOne(row, startedAt);
+        saved++;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Download failed. No file was saved.';
+        const cancelled = transferReasons.current.get(row.id) === 'cancelled';
+        if (!cancelled) { problems.push(message); console.warn(`[DOWNLOADS] a file was not saved: ${message}`); }
+        transferStore.update(row.id, { status: cancelled ? 'cancelled' : 'failed', error: message });
+      } finally {
+        done();
+        transferControllers.current.delete(row.id);
+        transferReasons.current.delete(row.id);
+      }
+    }));
+    if (batchId) transferStore.endBatch(batchId);
+    if (activeSession.current !== session) return;
+    if (items.length === 1) {
+      const name = items[0].isDirectory ? `${items[0].name}.zip` : items[0].name;
+      if (saved) notify({ kind: 'success', title: 'Downloaded', message: `“${name}” is in this device’s downloads.` });
+      else if (problems.length) setOperationError(problems[0]);
+      return;
+    }
+    if (saved === items.length) notify({ kind: 'success', title: `${countOf(saved)} downloaded`, message: 'They are in this device’s downloads.' });
+    else if (problems.length) notify({ kind: 'info', title: `${saved.toLocaleString()} of ${countOf(items.length)} downloaded`,
+      message: `${countOf(problems.length)} didn’t finish. You can try ${problems.length === 1 ? 'it' : 'them'} again in Transfers.`,
+      actionLabel: 'See which', onAction: () => setCurrentTab('transfers-activity') });
+  };
+
+  const handleDownloadItem = (item: FileNode) => startDownloads([item]);
+
+  // Several at once: those this browser already has, unchanged, needn't come again.
+  const handleDownloadItems = async (items: readonly FileNode[]) => {
+    if (items.length <= 1) { if (items.length) await startDownloads(items); return; }
+    const before = alreadyDownloaded(downloader(), items);
+    if (before.size) setDownloadChoice({ all: items, fresh: items.filter(item => !before.has(item)) });
+    else await startDownloads(items);
+  };
+
+  const unfinishedDownloads = transfers.filter(record => record.direction === 'download' && record.status === 'failed' && downloadedItems.current.has(record.id));
+  const retryDownloads = () => {
+    const items = unfinishedDownloads.map(record => downloadedItems.current.get(record.id)!);
+    transferStore.removeFinished(unfinishedDownloads.map(record => record.id));
+    unfinishedDownloads.forEach(record => downloadedItems.current.delete(record.id));
+    void startDownloads(items);
+  };
+  const cancelTransfer = (id: string) => {
+    transferReasons.current.set(id, 'cancelled');
+    transferStore.update(id, { status: 'cancelling', error: 'Stopping… waiting for your cloud to confirm.' });
+    transferControllers.current.get(id)?.abort(new DOMException('Transfer cancelled by the user.', 'AbortError'));
   };
 
   // Create Share Link
@@ -1459,11 +1527,11 @@ export const WebConsoleV2: React.FC = () => {
                 onUploadFiles={handleUploadFiles}
                 canUpload={canUpload}
                 onCancelTransfer={(id) => {
-                  transferReasons.current.set(id, 'cancelled');
-                  transferStore.update(id, { status: 'cancelling', error: 'Stopping… waiting for your cloud to confirm.' });
-                  transferControllers.current.get(id)?.abort(new DOMException('Transfer cancelled by the user.', 'AbortError'));
-                  setOperationError('Stopping that transfer. Your cloud will tidy up the part that already arrived.');
+                  cancelTransfer(id);
+                  if (!downloadedItems.current.has(id)) setOperationError('Stopping that transfer. Your cloud will tidy up the part that already arrived.');
                 }}
+                onCancelDownloads={() => { transfers.filter(record => record.direction === 'download' && isTransferInFlight(record.status)).forEach(record => cancelTransfer(record.id)); }}
+                onRetryDownloads={unfinishedDownloads.length > 0 ? retryDownloads : undefined}
                 onClearHistory={() => transferStore.clearHistory()}
                 freeSpace={freeSpaceText}
                 driveName={driveName}
@@ -1792,6 +1860,7 @@ export const WebConsoleV2: React.FC = () => {
           isFavorite={(() => { try { return activeInspectorFile ? favoritePaths.has(canonicalPath(activeInspectorFile.path)) : false; } catch { return false; } })()}
           favoriteBusy={(() => { try { return activeInspectorFile ? pendingFavorites.has(canonicalPath(activeInspectorFile.path)) : false; } catch { return false; } })()}
           onToggleFavorite={(f) => { void toggleFavorite(f.path); }}
+          downloadedBefore={Boolean(activeInspectorFile && alreadyDownloaded(downloader(), [activeInspectorFile]).size)}
           onPrevious={inspected > 0 ? () => setActiveInspectorFile(shownPage.files[inspected - 1]) : undefined}
           onNext={inspected >= 0 && inspected < shownPage.files.length - 1 ? () => setActiveInspectorFile(shownPage.files[inspected + 1]) : undefined}
           preview={activeInspectorFile && !activeInspectorFile.isDirectory
@@ -1823,6 +1892,8 @@ export const WebConsoleV2: React.FC = () => {
           availableFolders={[{ name: 'Your files', path: '/' }, ...files.filter(mayMoveInto).map(folder => ({ name: folder.name, path: folder.path }))]}
           loadFolders={loadMoveFolders}
         />
+
+        <DownloadedBeforeModalV2 choice={downloadChoice} onClose={() => setDownloadChoice(null)} onDownload={items => { void startDownloads(items); }} />
 
         <DeleteConfirmModalV2
           items={deleteTargets}

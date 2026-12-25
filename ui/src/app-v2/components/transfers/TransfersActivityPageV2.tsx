@@ -13,6 +13,10 @@ interface TransfersActivityPageV2Props {
   transfers: readonly TransferRecord[];
   onUploadFiles?: (files: FileList | File[]) => void;
   onCancelTransfer?: (id: string) => void;
+  /** Stops every download that is moving or waiting. */
+  onCancelDownloads?: () => void;
+  /** Given when downloads that didn't finish can be tried again. */
+  onRetryDownloads?: () => void;
   onClearHistory?: () => void;
   driveName?: string;
   activeSpeed?: string;
@@ -24,10 +28,14 @@ interface TransfersActivityPageV2Props {
   onRetry?: () => void;
 }
 
+const WAITING_SHOWN = 5;
+
 export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = ({
   transfers,
   onUploadFiles,
   onCancelTransfer,
+  onCancelDownloads,
+  onRetryDownloads,
   onClearHistory,
   driveName,
   activeSpeed,
@@ -41,7 +49,11 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
   const canUpload = canUploadProp ?? localCanUpload;
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const activeTransfers = transfers.filter((t) => isTransferInFlight(t.status));
+  const waiting = transfers.filter((t) => t.status === 'waiting');
+  const activeTransfers = transfers.filter((t) => isTransferInFlight(t.status) && t.status !== 'waiting');
+  // The moving ones first, then the next few whose turn is coming: hundreds of rows would tell nobody more.
+  const shownTransfers = [...activeTransfers, ...waiting.slice(0, WAITING_SHOWN)];
+  const downloadsGoing = transfers.filter((t) => t.direction === 'download' && isTransferInFlight(t.status)).length;
   const completedTransfers = transfers.filter((t) => t.status === 'completed');
   const transferUnavailable = Boolean(requestState && ['error', 'offline', 'expired', 'disconnected'].includes(requestState.status));
   const transferLoading = requestState?.status === 'loading';
@@ -138,18 +150,21 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
         <div className="flex items-center gap-2">
           <h2 id="moving-now-title" className="text-xl font-semibold text-gs-text">Moving now</h2>
           <span className="font-headline text-xl font-medium tabular-nums text-gs-text-2">{activeTransfers.length}</span>
+          {onCancelDownloads && downloadsGoing > 1 && (
+            <Button size="sm" variant="tertiary" className="ml-auto" onClick={onCancelDownloads}>Cancel all downloads</Button>
+          )}
         </div>
         {transferLoading ? (
           <div role="status" className="rounded-gs-card border-2 border-gs-outline bg-gs-surface p-6 text-center text-sm text-gs-text-2">
             Waiting for the first update…
           </div>
-        ) : transferUnavailable ? null : activeTransfers.length === 0 ? (
+        ) : transferUnavailable ? null : shownTransfers.length === 0 ? (
           <div className="rounded-gs-card border-2 border-gs-outline bg-gs-surface p-6 text-center text-sm text-gs-text-2">
             {hasOpenBatch ? 'Getting your files ready…' : 'Nothing moving right now.'}
           </div>
         ) : (
           <div className="flex flex-col gap-3">
-            {activeTransfers.map((item) => (
+            {shownTransfers.map((item) => (
               <div key={item.id} className="gs-lift mr-1 flex flex-col gap-3.5 rounded-gs-card border-2 border-gs-outline bg-gs-surface p-[18px]">
                 <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3">
                   <span aria-hidden="true" className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-gs-button border-2 border-gs-outline ${item.direction === 'upload' ? 'bg-gs-primary text-gs-on-primary' : 'bg-gs-tint-blue text-gs-text'}`}>
@@ -170,6 +185,9 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
                 <ProgressBar value={item.progress} tone={item.direction === 'upload' ? 'upload' : 'download'} label={`${item.name} progress`} size="lg" />
               </div>
             ))}
+            {waiting.length > WAITING_SHOWN && (
+              <p className="px-1 text-[15px] tabular-nums text-gs-text-2">{(waiting.length - WAITING_SHOWN).toLocaleString()} more waiting for their turn</p>
+            )}
           </div>
         )}
       </section>
@@ -178,7 +196,10 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
         <section className="flex flex-col gap-3" aria-labelledby="finished-title">
           <div className="flex items-center justify-between">
             <h2 id="finished-title" className="text-xl font-semibold text-gs-text">Finished <span className="font-medium tabular-nums text-gs-text-2">({finished.length})</span></h2>
-            {onClearHistory && <Button size="sm" variant="tertiary" onClick={onClearHistory}>Clear list</Button>}
+            <div className="flex items-center gap-2">
+              {onRetryDownloads && <Button size="sm" onClick={onRetryDownloads}>Try the failed downloads again</Button>}
+              {onClearHistory && <Button size="sm" variant="tertiary" onClick={onClearHistory}>Clear list</Button>}
+            </div>
           </div>
           <ul className="divide-y divide-gs-border overflow-hidden rounded-gs-card border-2 border-gs-outline bg-gs-surface">
             {finished.map((item) => (
@@ -187,6 +208,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
                 <div className="min-w-0 flex-1">
                   <div title={item.name} className="truncate font-headline text-base font-semibold text-gs-text">{item.name}</div>
                   {item.totalBytes !== undefined && <div className="text-sm tabular-nums text-gs-text-2">{formatSize(item.totalBytes)}</div>}
+                  {item.status === 'failed' && item.error && <div className="text-sm text-gs-error">{item.error}</div>}
                 </div>
                 <StatusBadge
                   kind={item.status === 'completed' ? 'completed' : item.status === 'cancelled' ? 'neutral' : item.status === 'ambiguous' ? 'warning' : 'failed'}

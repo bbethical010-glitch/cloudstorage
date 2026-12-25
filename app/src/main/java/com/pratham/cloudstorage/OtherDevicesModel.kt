@@ -41,7 +41,9 @@ data class OtherDevicesState(
     /** Something that takes a moment, for a message on screen. */
     val doing: String? = null,
     /** The latest thing said about any other device. */
-    val notice: FilesNotice? = null
+    val notice: FilesNotice? = null,
+    /** A file that is on this phone already, and waits for a yes before it is saved a second time. */
+    val savedBefore: NativeDocument? = null
 )
 
 /** What the screens can do with other devices. */
@@ -66,6 +68,8 @@ interface OtherDevicesActions {
     /** The folders inside [path] on the open device, for choosing where to move something. */
     suspend fun folders(path: CanonicalStoragePath): Result<List<NativeFileEntry>>
     fun save(document: NativeDocument)
+    /** The answer about [OtherDevicesState.savedBefore]. */
+    fun saveAgain(yes: Boolean)
     fun openElsewhere(document: NativeDocument)
     fun addFiles()
 
@@ -88,6 +92,7 @@ interface OtherDevicesActions {
             override fun delete(document: NativeDocument) = Unit
             override suspend fun folders(path: CanonicalStoragePath): Result<List<NativeFileEntry>> = Result.success(emptyList())
             override fun save(document: NativeDocument) = Unit
+            override fun saveAgain(yes: Boolean) = Unit
             override fun openElsewhere(document: NativeDocument) = Unit
             override fun addFiles() = Unit
         }
@@ -105,10 +110,12 @@ class OtherDevicesModel(
     private val relay: () -> String,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val notices: AtomicLong = fileNoticeNumbers,
+    private val saved: SavedFiles? = null,
+    private val stillThere: (place: String, size: Long) -> Boolean = { _, _ -> false },
     private val open: (relay: String, nodeId: String, token: String?) -> OtherCloud = { address, id, token -> OtherCloud(address, id, token) }
 ) {
     private data class Core(val devices: List<OtherDevice>, val online: Map<String, Boolean> = emptyMap(), val current: String? = null,
-                            val signIn: DeviceSignIn? = null, val doing: String? = null, val notice: FilesNotice? = null)
+                            val signIn: DeviceSignIn? = null, val doing: String? = null, val notice: FilesNotice? = null, val savedBefore: NativeDocument? = null)
 
     /** One sign-in to one device: a new sign-in or name makes a new one. */
     private class Connection(val device: OtherDevice, val cloud: OtherCloud, val files: OtherDeviceFiles)
@@ -127,7 +134,7 @@ class OtherDevicesModel(
         files.combine(flowOf(now)) { shown, core ->
             val device = core.devices.firstOrNull { it.nodeId == core.current }
             OtherDevicesState(core.devices.map { row(it, core) }, device?.let { row(it, core) }, shown.takeIf { device != null }, device?.let { connection(it)?.files },
-                core.signIn, core.doing, core.notice)
+                core.signIn, core.doing, core.notice, core.savedBefore)
         }
     }.flowOn(io).stateIn(scope, SharingStarted.Eagerly, OtherDevicesState(core.value.devices.map { row(it, core.value) }))
 
@@ -339,7 +346,22 @@ class OtherDevicesModel(
     fun save(target: Target, document: NativeDocument, into: () -> SavedFile, destination: String?) {
         val title = "Couldn't save “${document.name}”"
         val from = signedOut(target, title) ?: return
-        transfers.save(from.cloud, document, into, destination) { failed(from.device, "SAVE", title, it) }
+        fun fetch() { transfers.save(from.cloud, document, into, destination, { place ->
+            if (place != null) saved?.remember(target.nodeId, document.id, document.size, document.modified, place)
+        }) { failed(from.device, "SAVE", title, it) } }
+        scope.launch(io) {
+            val place = saved?.placeOf(target.nodeId, document.id, document.size, document.modified)
+            if (place == null || !stillThere(place, document.size ?: -1)) return@launch fetch()
+            again = ::fetch
+            core.update { it.copy(savedBefore = document) }
+        }
+    }
+
+    @Volatile private var again: (() -> Unit)? = null
+    fun saveAgain(yes: Boolean) {
+        val fetch = again.also { again = null }
+        core.update { it.copy(savedBefore = null) }
+        if (yes) fetch?.invoke()
     }
 
     fun send(target: Target, file: FileToSend, size: Long) {

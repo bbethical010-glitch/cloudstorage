@@ -415,6 +415,14 @@ fun MainAppContainerV2(
             // The camera opens at once; behind it is the page where a link can be pasted instead.
             onAdd = { currentTab = AppTabV2.Remote; onScanQr() }, onDismiss = { choosingDevice = false })
 
+        devices.savedBefore?.let { document ->
+            com.pratham.cloudstorage.ui_v2.components.graphite.GDialog(
+                title = "You already saved this file",
+                message = "“${document.name}” is in this phone's Downloads and hasn't changed since. Save it a second time?",
+                confirmLabel = "Save again", onConfirm = { deviceActions.saveAgain(true) }, onDismiss = { deviceActions.saveAgain(false) }
+            )
+        }
+
         devices.signIn?.let { page ->
             com.pratham.cloudstorage.ui_v2.devices.DeviceSignInScreen(page, deviceActions::signIn, onBack = deviceActions::leaveSignIn, onOpenInBrowser = {
                 NodeUrlBuilder.buildWebConsoleUrl(remoteRelayAddress(relayBaseUrl), page.nodeId)?.let(onOpenInBrowser)

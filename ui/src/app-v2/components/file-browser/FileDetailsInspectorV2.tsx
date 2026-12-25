@@ -18,6 +18,8 @@ interface FileDetailsInspectorV2Props {
   /** Favorites (kept on the phone, per person). Hidden when not given. */
   isFavorite?: boolean;
   favoriteBusy?: boolean;
+  /** This browser already saved it, and it hasn't changed since. */
+  downloadedBefore?: boolean;
   onToggleFavorite?: (file: FileNode) => void;
   /** The file's preview (see FilePreviewV2). Without it the panel shows the kind of file only. */
   preview?: React.ReactNode;
@@ -36,6 +38,7 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
   onShare,
   isFavorite = false,
   favoriteBusy = false,
+  downloadedBefore = false,
   onToggleFavorite,
   preview,
   onPrevious,
@@ -111,7 +114,7 @@ export const FileDetailsInspectorV2: React.FC<FileDetailsInspectorV2Props> = ({
           </div>
 
           <dl className="flex flex-col divide-y divide-gs-border rounded-gs-card border-2 border-gs-outline bg-gs-surface text-sm">
-            {[['Where:', file.path], ['Size:', formattedSize], ['Changed:', modifiedDate]].map(([term, value]) => (
+            {[['Where:', file.path], ['Size:', formattedSize], ['Changed:', modifiedDate], ...(downloadedBefore ? [['Downloaded:', 'Yes, in this browser']] : [])].map(([term, value]) => (
               <div key={term} className="flex justify-between gap-4 px-4 py-3">
                 <dt className="shrink-0 text-gs-text-2">{term}</dt>
                 <dd className="truncate font-medium tabular-nums text-gs-text" title={value}>{value}</dd>

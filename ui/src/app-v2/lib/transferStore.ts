@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
 export type TransferStatus =
+  /** Its turn hasn't come yet, or the cloud can't take it right now. */
+  | 'waiting'
   | 'starting'
   | 'active'
   | 'verifying'
@@ -56,7 +58,7 @@ export interface TransferBatch {
 }
 
 export const IN_FLIGHT_TRANSFER_STATES: readonly TransferStatus[] = [
-  'starting', 'active', 'verifying', 'cancelling', 'paused',
+  'waiting', 'starting', 'active', 'verifying', 'cancelling', 'paused',
 ];
 
 export function isTransferInFlight(status: TransferStatus): boolean {
@@ -65,6 +67,7 @@ export function isTransferInFlight(status: TransferStatus): boolean {
 
 export function transferStatusLabel(status: TransferStatus): string {
   switch (status) {
+    case 'waiting': return 'Waiting';
     case 'starting': return 'Starting';
     case 'active': return 'Active';
     case 'verifying': return 'Verifying';
@@ -83,7 +86,8 @@ function sameSession(left: TransferSessionScope | null, right: TransferSessionSc
 }
 
 const ALLOWED_TRANSITIONS: Record<TransferStatus, readonly TransferStatus[]> = {
-  starting: ['active', 'verifying', 'cancelling', 'completed', 'failed', 'cancelled', 'ambiguous', 'paused'],
+  waiting: ['starting', 'cancelling', 'failed', 'cancelled'],
+  starting: ['waiting', 'active', 'verifying', 'cancelling', 'completed', 'failed', 'cancelled', 'ambiguous', 'paused'],
   active: ['verifying', 'cancelling', 'completed', 'failed', 'cancelled', 'ambiguous', 'paused'],
   verifying: ['cancelling', 'completed', 'failed', 'cancelled', 'ambiguous', 'paused'],
   cancelling: ['cancelled', 'failed', 'ambiguous', 'paused'],
@@ -176,6 +180,15 @@ class AuthoritativeTransferStore {
     });
     this.publish();
     return true;
+  }
+
+  /** Rows that are being tried again: the new try has its own row. */
+  removeFinished(ids: Iterable<string>): void {
+    for (const id of ids) {
+      const record = this.records.get(id);
+      if (record && !isTransferInFlight(record.status)) this.records.delete(id);
+    }
+    this.publish();
   }
 
   clearHistory(): void {

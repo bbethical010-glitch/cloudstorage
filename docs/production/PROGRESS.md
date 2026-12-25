@@ -4,6 +4,10 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-26 — Many downloads at once, branch `fix/many-downloads` (owner report).** 61 files from a computer stopped after 32. Causes, how it works now, limits: [MANY_DOWNLOADS](MANY_DOWNLOADS.md).
+  - **Now:** the web console downloads three at a time, asks again when the service is busy, lists every file, and offers to leave out what it already downloaded. The phone app asks before it saves the same file twice.
+  - **Next:** a direct connection for computers ([DIRECT_FIRST](DIRECT_FIRST.md) step 4): without it, files over 64 MB still can't come from a computer. Then new versions.
+  - **Evidence:** the browser suite, node-core and the phone tests of other devices on a Mac. Not run: a real computer cloud over the live service, a phone.
 - **2026-12-24 — New logo in the apps, and every version 1.0.0, branch `feat/new-logo-1.0.0` (owner request).** The "e" with the USB plug from the website replaces the sun and cloud: Android launcher (also themed icons), Play Store picture, Mac and Windows icons, the computer app's window, the web console's tab.
   - **One source:** `scripts/launcher-icons.mjs` writes them all (`npm run icons:launcher`); `tokens:check` notices a stale one. The weather drawings inside the apps show the cloud's state and stay.
   - **Versions:** app `1.18` to `1.0.0` (`versionCode` stays 18: Android and Play go by it, and it may never go down), computers `1.0.1` to `1.0.0`, `ui` and `backend` packages to `1.0.0`.
