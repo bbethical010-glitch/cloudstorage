@@ -50,6 +50,8 @@ class DirectWayTest {
     private val pen by lazy { temporary.newFolder("PEN").canonicalFile }
     private lateinit var data: ComputerData
     private lateinit var way: DirectDevice
+    @Volatile private var plugged = true
+    private var nodeDrive: () -> DriveState? = { null }
     @Before fun fresh() = TransferManager.clear()
     @After fun tidy() { closing.asReversed().forEach { it.close() }; scope.cancel(); TransferManager.clear() }
 
@@ -60,11 +62,12 @@ class DirectWayTest {
         data = ComputerData.open(temporary.root.toPath().resolve("Enablit")) { TestSecret() }.also { closing += it }
         NodeSecurity.establishLocalOwner(data.accounts, "owner", "correct horse battery")
         val lister = object : DriveLister {
-            override fun look() = DriveLook(listOf(DriveInfo("pen-1", "Pen drive", pen.path, "exFAT", 1_000_000_000, 500_000_000, true, "USB")))
-            override fun fingerprint() = "same"
+            override fun look() = DriveLook(if (plugged) listOf(DriveInfo("pen-1", "Pen drive", pen.path, "exFAT", 1_000_000_000, 500_000_000, true, "USB")) else emptyList())
+            override fun fingerprint() = "$plugged"
         }
         val node = ComputerNode(data, scope, relay.url, openDrive = { choice, folder, drives, files -> DriveHosting(choice, folder, drives, files, lister, { EjectResult.SAFE_TO_UNPLUG }) }, directEngine = engine)
         closing += AutoCloseable { node.stopAndWait() }
+        nodeDrive = { node.drive.value?.state?.value }
         runBlocking { node.choose(DriveChoice("pen-1", "", "Pen drive")) }
         waitFor("the drive") { node.drive.value?.state?.value == DriveState.ONLINE }
         runBlocking { node.start() }
@@ -141,6 +144,15 @@ class DirectWayTest {
         assertEquals(setOf("a.txt", "b.txt", "film.mp4"), pen.list()!!.filterNot { it.startsWith(".") }.toSet())
         // It works again: a large file asks for a link at once.
         wire.refuses = false; assertEquals(film.size, cloud.download(path(film.name), film.size, Arriving(), true)); assertTrue(relayed() < 20L * MB)
+    }
+
+    @Test fun `a large file says what is really wrong and gets over a link that died unnoticed`() = runBlocking {
+        val wire = Wire(); val cloud = other({ wire }, { wire }); val film = Large("film.mp4", 65L * MB); File(pen, film.name).fill(film)
+        // After sleep or in another network, the link still looks fine.
+        assertTrue(way.wait(5_000)); wire.mute = true; wire.whenEnded = { wire.mute = false }
+        assertEquals(film.size, cloud.download(path(film.name), film.size, Arriving(), true)); assertEquals(2, wire.made.get()); assertTrue(relayed() < MB)
+        plugged = false; waitFor("the drive to be gone") { nodeDrive() != DriveState.ONLINE }
+        problem { cloud.download(path(film.name), film.size, Arriving(), true) }.let { assertEquals(Kind.DRIVE_UNPLUGGED, it.kind, it.code) }
     }
 
     @Test fun `an older app sends straight and takes small files the other way`() = runBlocking {

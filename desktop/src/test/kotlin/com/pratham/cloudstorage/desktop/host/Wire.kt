@@ -24,6 +24,7 @@ internal class Wire : DirectEngine, DirectCaller {
     @Volatile var mute = false
     /** One look at everything on its way to the caller; false drops it. */
     @Volatile var toCaller: (label: String, data: ByteArray, binary: Boolean) -> Boolean = { _, _, _ -> true }
+    @Volatile var whenEnded: () -> Unit = {}
     val made = AtomicInteger()
     val toHost = AtomicLong(); val fromHost = AtomicLong()
     private val calls = ConcurrentHashMap<String, Call>()
@@ -66,7 +67,7 @@ internal class Wire : DirectEngine, DirectCaller {
         override fun close() = cut()
         @Synchronized fun cut() {
             if (over) return
-            over = true; up = false
+            over = true; up = false; whenEnded()
             here.execute { events.values.forEach { it.closed() } }; there.execute { ends.values.forEach { it.second.heard?.closed() } }
             here.shutdown(); there.shutdown()
         }
