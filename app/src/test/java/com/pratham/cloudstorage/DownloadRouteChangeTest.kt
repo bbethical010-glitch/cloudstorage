@@ -78,6 +78,25 @@ class DownloadRouteChangeTest {
         assertEquals(TransferStatus.COMPLETED, only.status)
     }
 
+    /** Phone test 2026-12-25: ten seconds after Stop the phone was sending again. */
+    @Test fun theRestOfAStoppedDownloadIsRefusedButANewDownloadIsNot() {
+        var told = 0
+        direct("a", cancel = { told++; tracker.finish("a", TransferStatus.INTERRUPTED) }); tracker.updateProgress("a", mb)
+        assertFalse(tracker.wasStopped(rest(mb)))
+        tracker.requestCancellation("a")
+        assertEquals(1, told); assertEquals(TransferStatus.CANCELLED, only.status)
+        assertTrue(tracker.wasStopped(rest(mb))); assertTrue(tracker.wasStopped(rest(3 * mb)))
+        assertFalse("someone else's download goes on", tracker.wasStopped(rest(mb, person = "mia")))
+        assertFalse("from the beginning is a new download", tracker.wasStopped(rest(0)))
+        assertFalse("and that one may change its route", tracker.wasStopped(rest(mb)))
+    }
+
+    @Test fun aStopWhileTheRelayHelpsOrDuringAPauseCountsToo() {
+        direct("a"); tracker.updateProgress("a", mb); tracker.finish("a", TransferStatus.INTERRUPTED)
+        tracker.requestCancellation("a"); assertEquals(TransferStatus.CANCELLED, only.status); assertTrue(tracker.wasStopped(rest(mb)))
+        pass(TransferTracker.RESUME_MS + 1); assertFalse("the browser has given up by then", tracker.wasStopped(rest(mb)))
+    }
+
     @Test fun everyPauseGetsItsFullTime() {
         direct("a"); tracker.updateProgress("a", mb); tracker.finish("a", TransferStatus.INTERRUPTED)
         pass(10_000); relay("b", mb); tracker.finish("b", TransferStatus.INTERRUPTED)

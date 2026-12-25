@@ -5,6 +5,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.snapshotFlow
@@ -82,6 +84,7 @@ internal fun Modifier.dashedBorder(color: Color, width: Dp, radius: Dp): Modifie
  * message when [error] is set, dashed when disabled. The label is the field's accessible name; with
  * [showLabel] off (search) it shows inside the empty field instead.
  */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun GTextField(
     value: String,
@@ -107,8 +110,17 @@ fun GTextField(
     val focus = remember { FocusRequester() }
     if (typeAtOnce != null) {
         val window = LocalWindowInfo.current
-        // The keyboard only comes to a window that is in front, and a dialog isn't yet when it is first drawn.
-        LaunchedEffect(Unit) { withTimeoutOrNull(1_000) { snapshotFlow { window.isWindowFocused }.first { it } }; focus.requestFocus() }
+        val keyboard = LocalSoftwareKeyboardController.current
+        // The keyboard only comes to a window that is in front. A dialog isn't yet when it is first drawn, and it can take
+        // more than a second on a busy screen: the field is chosen by then, so the keyboard has to be asked for.
+        LaunchedEffect(Unit) {
+            val front = snapshotFlow { window.isWindowFocused }
+            withTimeoutOrNull(1_000) { front.first { it } }
+            focus.requestFocus()
+            front.first { it }
+            withFrameNanos {} // The field takes text from the next frame on.
+            keyboard?.show()
+        }
     }
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()

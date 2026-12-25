@@ -215,6 +215,7 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
             // "bytes=N-": the way a download goes on after its route changed. A player asks like this too, but no download of the same file is under way then.
             val from = if (rangeHeader == null) 0L else Regex("bytes=(\\d+)-").matchEntire(rangeHeader)?.groupValues?.get(1)?.toLongOrNull()
             val part = if (version == null || from == null || from >= fileSize) null else FilePart("${session.tokenHash}\n$contentPath\n$version", from, fileSize)
+            if (part != null && TransferManager.wasStopped(part)) return@get call.respond(HttpStatusCode.Forbidden, mapOf("error" to TransferTracker.STOPPED))
             val goesOn = part != null && TransferManager.continues(part)
             val direct = call.request.headers[LocalForwardingPolicy.DIRECT_REQUEST]
             if (part != null && direct != null) TransferManager.announce(direct, part)

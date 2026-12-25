@@ -22,6 +22,16 @@ class DirectReplyTrackingTest {
             "X-File-Version" to listOf("11-17"), "Content-Range" to listOf("bytes 5-10/11"), "Connection" to listOf("close"), "Transfer-Encoding" to listOf("chunked"))))
     }
 
+    /** Phone test 2026-12-25: every direct download was called "file-content". */
+    @Test fun aFileIsListedByItsOwnName() {
+        val disposition = headersOf("content-disposition" to listOf("inline; filename=\"b.txt\""))
+        assertEquals("Mölln 1.jpg", sentFileName("/api/file-content", "path=Trip%2FM%C3%B6lln+1.jpg&download=true", disposition))
+        assertEquals("a.txt", sentFileName("/api/file-content?path=a.txt", "", headersOf()))
+        assertEquals("b.txt", sentFileName("/api/file-content", "", disposition))
+        assertEquals("Trip.zip", sentFileName("/api/download-folder", "path=Trip", headersOf("Content-Disposition" to listOf(ContentDispositionHeader.value("Trip.zip")))))
+        assertEquals("File", sentFileName("/api/download", "", headersOf()))
+    }
+
     @Test fun otherApiRepliesAreNot() {
         listOf("/api/files", "/api/recent", "/api/favorites", "/api/search", "/api/bin", "/api/shares", "/api/storage")
             .forEach { assertFalse(it, isUserFileTransfer(it)) }

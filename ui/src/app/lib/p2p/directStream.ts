@@ -5,6 +5,11 @@ export class RouteLostError extends Error {
   constructor(message: string) { super(message); this.name = 'RouteLostError'; }
 }
 
+/** What the phone says, on either route, when the person there pressed Stop. */
+export const DOWNLOAD_STOPPED = 'DOWNLOAD_STOPPED';
+/** Not a lost route: asking for the rest another way would undo the stop. */
+export const stoppedError = () => new Error('This download was stopped on the device it came from. Nothing was saved.');
+
 /** One body being read, whichever way it comes. */
 export interface ByteSource {
   status: number;

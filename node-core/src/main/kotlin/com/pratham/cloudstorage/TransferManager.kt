@@ -132,6 +132,8 @@ open class TransferTracker(
     private val announced = object : LinkedHashMap<String, FilePart>() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, FilePart>?) = size > 128
     }
+    /** When someone here stopped sending a file, by [FilePart.file]. The browser may take that for a broken link and ask for the rest. */
+    private val stops = HashMap<String, Long>()
     private var journal: TransferJournal? = null
     private var lastPersisted = 0L
     private var warning: String? = null
@@ -187,6 +189,13 @@ open class TransferTracker(
     }.maxByOrNull { it.lastUpdateMs }
 
     @Synchronized fun continues(part: FilePart): Boolean = entryOf(part) != null
+
+    /** The rest of a download that was stopped here is refused. Asking from the beginning is a new download. */
+    @Synchronized fun wasStopped(part: FilePart): Boolean {
+        stops.values.removeAll { now() - it > RESUME_MS }
+        if (part.from <= 0) stops.remove(part.file)
+        return part.file in stops
+    }
 
     /** [cancel] stops this one request. */
     @Synchronized fun startPart(id: String, part: FilePart, filename: String, source: TransferSource, cancel: (() -> Unit)?) {
@@ -356,6 +365,7 @@ open class TransferTracker(
             val item = records[id]?.takeUnless { it.status.terminal || it.status == TransferStatus.CANCEL_REQUESTED } ?: return
             val action = cancellation[id] ?: return
             records[id] = item.copy(status = TransferStatus.CANCEL_REQUESTED, speedBps = 0)
+            files[id]?.let { stops[it.file] = now() }
             publish(true); action
         }
         try { callback() } catch (_: Exception) { finish(id, TransferStatus.NEEDS_REVIEW) }
@@ -367,7 +377,7 @@ open class TransferTracker(
     @Synchronized fun getActiveTransfers() = records.values.filter { !it.status.terminal }
     @Synchronized fun clearHistory() { records.entries.removeAll { it.value.status.terminal }; publish(true) }
     /** Only reset test/session metadata after producers have stopped. Never a user cancellation action. */
-    @Synchronized fun clear() { records.clear(); cancellation.clear(); parts.clear(); announced.clear(); publish(true) }
+    @Synchronized fun clear() { records.clear(); cancellation.clear(); parts.clear(); announced.clear(); stops.clear(); publish(true) }
 
     private fun publish(forceSave: Boolean) {
         records.values.filter { it.status.terminal }.sortedByDescending { it.lastUpdateMs }.drop(100).forEach { records.remove(it.id) }
@@ -394,6 +404,8 @@ open class TransferTracker(
         const val RESUME_MS = 150_000L
         /** The browser asks the direct link for a part 2 MiB ahead of what it has; a little more for what is on its way. */
         const val AHEAD_BYTES = 4L * 1024 * 1024
+        /** What a browser is told, on either route, when a download was stopped here (`directStream.ts`). */
+        const val STOPPED = "DOWNLOAD_STOPPED"
     }
 }
 
