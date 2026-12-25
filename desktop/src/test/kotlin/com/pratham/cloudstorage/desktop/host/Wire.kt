@@ -25,6 +25,8 @@ internal class Wire : DirectEngine, DirectCaller {
     /** One look at everything on its way to the caller; false drops it. */
     @Volatile var toCaller: (label: String, data: ByteArray, binary: Boolean) -> Boolean = { _, _, _ -> true }
     @Volatile var whenEnded: () -> Unit = {}
+    /** How fast bytes get to the host; 0 is at once. One line for all channels. */
+    @Volatile var bytesASecond = 0
     val made = AtomicInteger()
     val toHost = AtomicLong(); val fromHost = AtomicLong()
     private val calls = ConcurrentHashMap<String, Call>()
@@ -85,6 +87,7 @@ internal class Wire : DirectEngine, DirectCaller {
                 if (binary) (if (toCaller) fromHost else toHost).addAndGet(bytes.size.toLong())
                 waiting.addAndGet(bytes.size.toLong())
                 return try { (if (toCaller) here else there).execute {
+                    if (!toCaller && bytesASecond > 0) Thread.sleep(bytes.size * 1000L / bytesASecond)
                     waiting.addAndGet(-bytes.size.toLong())
                     if (mute || toCaller && !toCaller(label, bytes, binary)) return@execute
                     val to = if (toCaller) events.getValue(label) else ends.getValue(label).second.heard

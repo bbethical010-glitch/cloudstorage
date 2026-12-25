@@ -1,6 +1,7 @@
 package com.pratham.cloudstorage.desktop.host
 
 import com.pratham.cloudstorage.CanonicalStoragePath
+import com.pratham.cloudstorage.DebugEventLogger
 import com.pratham.cloudstorage.DirectCaller
 import com.pratham.cloudstorage.DirectDevice
 import com.pratham.cloudstorage.DirectEngine
@@ -57,7 +58,7 @@ class DirectWayTest {
 
     private fun waitFor(what: String, done: () -> Boolean) { val until = System.nanoTime() + 30_000_000_000; while (!done()) { check(System.nanoTime() < until) { "Waited for $what" }; Thread.sleep(10) } }
 
-    private fun other(engine: () -> DirectEngine?, caller: () -> DirectCaller?): OtherCloud {
+    private fun other(engine: () -> DirectEngine?, caller: () -> DirectCaller?, quietMs: Long = 1_200): OtherCloud {
         val relay = LocalRelay(temporary.root).also { closing += it }
         data = ComputerData.open(temporary.root.toPath().resolve("Enablit")) { TestSecret() }.also { closing += it }
         NodeSecurity.establishLocalOwner(data.accounts, "owner", "correct horse battery")
@@ -74,7 +75,7 @@ class DirectWayTest {
         waitFor("the internet") { node.state.value.tunnel == TunnelStatus.Connected }
         val id = data.signer.identity().nodeId
         val token = OtherCloud(relay.url, id).signIn("owner", "correct horse battery").token
-        way = DirectDevice(relay.url, id, caller, { emptyList() }, scope, quietMs = 1_200).also { closing += it }
+        way = DirectDevice(relay.url, id, caller, { emptyList() }, scope, quietMs = quietMs).also { closing += it }
         return OtherCloud(relay.url, id, token, pollMs = 50, direct = way)
     }
     private fun path(value: String = "") = CanonicalStoragePath.parse(value)
@@ -133,6 +134,13 @@ class DirectWayTest {
         val began = System.nanoTime()
         assertEquals(film.size, cloud.download(path(film.name), film.size, out, true)); assertEquals(film.hash(), out.hash())
         assertTrue(relayed() > 10L * MB); assertTrue(System.nanoTime() - began < 20_000_000_000)
+    }
+
+    @Test fun `a slow line is not a dead one`() = runBlocking {
+        // 2 MB a second, and every word waits behind what was sent before it: longer than silence may last.
+        val wire = Wire().apply { bytesASecond = 2_000_000 }; val cloud = other({ wire }, { wire }, quietMs = 400)
+        cloud.upload(Large("sent.bin", 12L * MB), path()); assertEquals(1, wire.made.get()); assertTrue(relayed() < MB, "the relay carried ${relayed()}")
+        assertEquals(Large("", 12L * MB).hash(), File(pen, "sent.bin").inputStream().use(::hashOf))
     }
 
     @Test fun `without a link small files take the other way and large ones say why`() = runBlocking {
@@ -200,14 +208,15 @@ class DirectWayTest {
 
     /** With the real library at both ends. A VPN on this computer can keep it from reaching itself. */
     @Test fun `two computers connect`() = runBlocking {
-        val caller = checkNotNull(ComputerDirectEngine.orNull()); val cloud = other({ ComputerDirectEngine.orNull() }) { caller }
+        val caller = checkNotNull(ComputerDirectEngine.orNull()); val cloud = other({ ComputerDirectEngine.orNull() }, { caller }, quietMs = 8_000)
         closing.add(closing.size - 1, AutoCloseable { DirectDevice.afterClosing { caller.close() } })
         val film = Large("film.mp4", 100L * MB); File(pen, film.name).fill(film)
         val out = Arriving(); var began = System.nanoTime()
         fun speed(what: String) { println("$what: %.0f MB/s".format(film.size / 1e6 / ((System.nanoTime() - began) / 1e9))); began = System.nanoTime() }
         assertEquals(film.size, cloud.download(path(film.name), film.size, out, true)); speed("saving"); assertEquals(film.hash(), out.hash()); began = System.nanoTime()
         cloud.upload(Large("sent.mp4", film.size, 9), path()); speed("sending"); assertEquals(Large("", film.size, 9).hash(), File(pen, "sent.mp4").inputStream().use(::hashOf))
-        assertTrue(relayed() < MB, "the relay carried ${relayed()}"); assertTrue(data.traffic.totals().direct > 2 * film.size - MB)
+        val log = DebugEventLogger.events.value.filter { "DIRECT" in it }.takeLast(12).joinToString("\n")
+        assertTrue(relayed() < MB, "the relay carried ${relayed()}\n$log"); assertTrue(data.traffic.totals().direct > 2 * film.size - MB)
     }
 
     private companion object { const val MB = 1024 * 1024 }

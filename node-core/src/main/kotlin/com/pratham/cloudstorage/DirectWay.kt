@@ -25,6 +25,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 /** The direct link broke, not the request: the same bytes can be asked for another way. */
 class WayLost(message: String) : IOException(message)
@@ -116,6 +117,7 @@ class DirectDevice(
         @Volatile private var heardAt = System.nanoTime()
         @Volatile private var usedAt = System.nanoTime()
         private var watch: Job? = null
+        private val given = AtomicLong()
 
         fun begin() {
             watch = scope.launch(Dispatchers.IO) {
@@ -232,13 +234,19 @@ class DirectDevice(
             }
         }
 
+        /** What was sent and has not left this device yet. */
+        private fun waiting(): Long = synchronized(this) { call }?.channel("files")?.buffered ?: 0
+
         /** A dead link can take half a minute to say so. While something is asked for, the other end is made to answer. */
         private suspend fun watch() {
+            var gone = 0L
             while (true) {
                 delay(minOf(2_000, quietMs / 4))
                 val now = System.nanoTime()
                 if (replies.isEmpty()) { heardAt = now; if (now - usedAt > IDLE_S * 1_000_000_000L) return end("IDLE"); continue }
                 usedAt = now
+                // On a slow line the answer to a heartbeat waits behind a part. But the line only takes more of the part once the other end has confirmed what came before.
+                (given.get() - waiting()).let { if (it > gone) { gone = it; heardAt = now } }
                 if (now - heardAt > quietMs * 1_000_000) return end("QUIET")
                 if (!say(mapOf("type" to "heartbeat", "ts" to 0))) return end("CONTROL_CLOSED")
             }
@@ -281,6 +289,7 @@ class DirectDevice(
                 val frame = ByteBuffer.allocate(21 + size).putLong(id.mostSignificantBits).putLong(id.leastSignificantBits).put(type.toByte()).putInt(number).put(data, from, size)
                 frame.flip()
                 if (!send("files", frame, binary = true)) throw WayLost("NOT_SENT")
+                given.addAndGet(21L + size)
             }
             var number = 0; var ended = false
             try {
@@ -288,7 +297,7 @@ class DirectDevice(
                 var at = 0
                 while (at < part.size) {
                     // No more on its way than the link carries off, so a stop takes effect soon.
-                    while ((synchronized(this) { call }?.channel("files")?.buffered ?: 0) > FULL) { reply.check(); delay(5) }
+                    while (waiting() > FULL) { reply.check(); delay(5) }
                     reply.check()
                     val size = minOf(FRAME - 21, part.size - at)
                     frame(0, number++, part, at, size); at += size
