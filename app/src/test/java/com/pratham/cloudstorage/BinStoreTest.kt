@@ -68,6 +68,12 @@ class BinStoreTest {
         assertTrue(bin.entries().isEmpty())
     }
 
+    @Test fun deletedInTheSameMomentTheLastOneStillComesFirst() {
+        val (root, _, bin) = setup()
+        for (name in listOf("one.txt", "two.txt", "three.txt")) { File(root, name).writeText(name); bin.moveToBin(name, "owner", "Owner") }
+        assertEquals(listOf("three.txt", "two.txt", "one.txt"), bin.entries().map { it.name })
+    }
+
     @Test fun restoreRecreatesMissingFoldersAndNeverOverwrites() {
         val (root, _, bin) = setup()
         val owner = principal("OWNER", "owner")

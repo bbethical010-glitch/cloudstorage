@@ -60,9 +60,9 @@ class BinStore(
 
     /**
      * Everything in the Bin for the current storage folder, newest first. Read without the lock: a large move holds it
-     * for a long time, and the index file is replaced in one step.
+     * for a long time, and the index file is replaced in one step. Of several deleted in the same moment, the last comes first.
      */
-    fun entries(): List<BinEntry> = read().filter { it.rootKey == rootKey() }.sortedByDescending { it.deletedAt }
+    fun entries(): List<BinEntry> = read().filter { it.rootKey == rootKey() }.asReversed().sortedByDescending { it.deletedAt }
 
     /** What [principal] may see: everything for the owner, otherwise only their own deletions inside their scope. */
     fun visibleTo(principal: StoragePrincipal): List<BinEntry> = entries().filter { canManage(it, principal) }

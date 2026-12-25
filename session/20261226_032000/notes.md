@@ -17,4 +17,5 @@ Items 7 to 12, 14 and 15 of the owner's list, on top of pull request 76. How it 
 - Browser suite 433 of 433. Debug and release APK, bundle, both lints, `check:artifacts`, `tokens:check`, `check_secrets.py`.
 - Every new screen drawn in light and dark and looked at.
 - On GitHub's Mac two tests of pull request 76 failed for their own reasons: one expected a second link that a fast machine had no time to make, one gave up when macOS first refused to let go of a disk image. Both wait now.
+- `HostRoutesContractTest` failed once on GitHub, on a commit that changed no phone code, and passed twelve times here. Its report was not opened. The likely cause: it deletes two files in one request, and the Bin listed the older one first when both fell in the same millisecond. Shown with a clock that stands still, and corrected in `BinStore`: the last one deleted comes first.
 - Not run: a message of the system from an installed app. This macOS (27.2) still has the part of the system that Java uses for them; whether one appears has to be seen (F5).
