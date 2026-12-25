@@ -5,7 +5,7 @@ Owner's report, 2026-12-25: of a folder with 61 files (7 to 8 GB) on a computer,
 ## Why it stopped
 
 1. The web console asked for all files in the same second. The online service lets 32 downloads through per cloud (`STREAM_MAX_DOWNLOADS_PER_PHONE`) and refused the rest with 429 `RELAY_CAPACITY`. Nothing asked for them again, and they were not in the list.
-2. Files over 64 MB need a direct connection, and a computer has none yet ([DIRECT_FIRST](DIRECT_FIRST.md) step 4). They can't come at all until it has.
+2. Files over 64 MB need a direct connection, and a computer had none. It has since ([DIRECT_FIRST](DIRECT_FIRST.md) step 4), in computer versions after 1.0.1.
 3. Found on the way: a connection that was lost for a while "paused" every download, and nothing ever continued them.
 4. Found on the way: Chrome drops files that a page saves faster than about ten a second, without telling anybody. Of 61 at once it kept 10.
 

@@ -1,7 +1,6 @@
 package com.pratham.cloudstorage
 
 import android.content.Context
-import android.net.Uri
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,13 +19,13 @@ import java.util.concurrent.atomic.AtomicInteger
 // ──────────────────────────────────────────────────────────────────────────────
 // Peer Manager — Multi-User Connection Lifecycle Tracker
 //
-// Wraps the existing WebRTCPeer (which already manages a ConcurrentHashMap of
-// PeerConnections internally) and adds an observability layer:
+// Wraps node-core's DirectPeers (which manages the connections themselves) and
+// adds an observability layer:
 //
 //   • connectedPeers: StateFlow<List<PeerInfo>>  — for dashboard UI
 //   • peerEvents:     SharedFlow<PeerEvent>       — for toast notifications
 //
-// This class does NOT replace WebRTCPeer's internal connection management.
+// This class does NOT replace DirectPeers' internal connection management.
 // It simply listens to peer connect/disconnect callbacks and maintains a
 // parallel registry of metadata (display names, timestamps) for the UI.
 // ──────────────────────────────────────────────────────────────────────────────
@@ -35,7 +34,6 @@ private const val TAG = "PeerManager"
 
 class PeerManager(
     private val context: Context,
-    private val rootUri: Uri,
     private val onSignal: suspend (String) -> Unit
 ) : PeerSignaling {
     private val peerCounter = AtomicInteger(0)
@@ -53,33 +51,33 @@ class PeerManager(
     private val _peerEvents = MutableSharedFlow<PeerEvent>(extraBufferCapacity = 32)
     val peerEvents: SharedFlow<PeerEvent> = _peerEvents.asSharedFlow()
 
-    /**
-     * The underlying WebRTCPeer instance that handles actual PeerConnection
-     * and DataChannel management. Created with lifecycle callbacks that
-     * feed into this PeerManager's observability layer.
-     */
     private val destroyed = java.util.concurrent.atomic.AtomicBoolean(false)
 
-    val webRTCPeer: WebRTCPeer = WebRTCPeer(
-        context = context,
-        rootUri = rootUri,
+    /** The connections themselves. Its callbacks feed the registry here. */
+    val direct = DirectPeers(
+        engine = PhoneDirectEngine(context),
+        authStore = context.nodeAuthStore(),
+        cacheDir = context.cacheDir,
+        localPort = DEFAULT_PORT,
+        traffic = context.routeTraffic(),
         onSignal = onSignal,
+        keepAwake = { PhoneDirectEngine.keepAwake(context) },
         onPeerConnected = { browserId -> onPeerConnected(browserId) },
         onPeerDisconnected = { browserId -> onPeerDisconnected(browserId) }
     )
 
     /**
-     * Forward a signaling message to the underlying WebRTCPeer.
+     * Forward a signaling message to the connections.
      */
     override fun handleSignalingMessage(json: String) {
-        webRTCPeer.handleSignalingMessage(json)
+        direct.handleSignalingMessage(json)
     }
 
     /**
-     * Forward updateIceServers to the underlying WebRTCPeer.
+     * Forward updateIceServers to the connections.
      */
     override fun updateIceServers(servers: List<Map<String, String>>) {
-        webRTCPeer.updateIceServers(servers)
+        direct.updateIceServers(servers)
     }
 
     /**
@@ -171,7 +169,7 @@ class PeerManager(
      */
     override fun destroy() {
         if (!destroyed.compareAndSet(false, true)) return
-        webRTCPeer.destroy()
+        direct.destroy()
         peerRegistry.clear()
         reconnectionCounts.clear()
         staleCleanupJobs.values.forEach { it.cancel() }

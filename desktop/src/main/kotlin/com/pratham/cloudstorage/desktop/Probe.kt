@@ -3,6 +3,7 @@ package com.pratham.cloudstorage.desktop
 import com.pratham.cloudstorage.desktop.app.AppMode
 import com.pratham.cloudstorage.desktop.drives.DriveInfo
 import com.pratham.cloudstorage.desktop.drives.Drives
+import com.pratham.cloudstorage.desktop.host.DirectCheck
 import com.pratham.cloudstorage.desktop.host.NodeCheck
 import com.pratham.cloudstorage.desktop.secrets.KeyCheck
 import kotlin.system.exitProcess
@@ -36,9 +37,11 @@ private fun probe(println: (String) -> Unit): Int {
     println("keyStore ok=${key.ok} ms=${key.millis} nodeId=${key.nodeId?.let { "${it.take(6)}…(${it.length} hex)" }} detail=${key.detail}")
     val node = runCatching { NodeCheck.run() }
     println("node " + node.fold({ "ok=true $it" }, { "ok=false ${generateSequence(it) { e -> e.cause }.take(6).joinToString(" < ") { e -> "${e.javaClass.name}: ${e.message}" }}" }))
+    val direct = runCatching { DirectCheck.run() }
+    println("direct " + direct.fold({ "ok=true $it" }, { "ok=false ${generateSequence(it) { e -> e.cause }.take(6).joinToString(" < ") { e -> "${e.javaClass.name}: ${e.message}" }}" }))
     val secure = secureConnection()
     println("secureConnection $secure")
-    return if (drives.isSuccess && key.ok && node.isSuccess && !secure.startsWith("ok=false")) 0 else 1
+    return if (drives.isSuccess && key.ok && node.isSuccess && direct.isSuccess && !secure.startsWith("ok=false")) 0 else 1
 }
 
 /**

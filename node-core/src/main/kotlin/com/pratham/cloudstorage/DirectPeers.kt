@@ -1,12 +1,7 @@
 package com.pratham.cloudstorage
 
-import android.content.Context
-import android.net.Uri
-import android.util.Log
-import androidx.documentfile.provider.DocumentFile
 import com.google.gson.Gson
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareRequest
 import io.ktor.client.request.setBody
@@ -18,7 +13,6 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.parseQueryString
 import io.ktor.utils.io.readAvailable
-import org.webrtc.*
 import java.nio.ByteBuffer
 import java.nio.charset.Charset
 import java.util.concurrent.ConcurrentHashMap
@@ -32,31 +26,22 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
-import android.os.PowerManager
 
-// ──────────────────────────────────────────────────────────────────────────────
-// WebRTC Peer — Android-side P2P connection handler
-//
-// This class manages PeerConnections initiated by browser clients. When a
-// browser sends an SDP offer via the relay signaling channel, this peer
-// creates an answer, exchanges ICE candidates, and opens a DataChannel.
-//
-// All API requests (file listing, upload, download) flow over the DataChannel
-// using a simple JSON + binary chunking protocol. File bytes are read from
-// the Android ContentResolver and sent in 64KB chunks to prevent OOM.
-//
-// NAT Traversal: Uses Google's public STUN server (stun.l.google.com:19302)
-// to discover the device's public IP and port mapping. This enables direct
-// connectivity even when the Android device is behind a home router.
-// ──────────────────────────────────────────────────────────────────────────────
+private const val TAG = "DirectPeers"
 
-private const val TAG = "WebRTCPeer"
 /**
  * Whether a reply sent over the direct link is a file transfer the person should see in Activity. Other API replies
  * (a folder listing, search results, favourites) are streamed when large but are not listed as downloads.
  */
 internal fun isUserFileTransfer(path: String): Boolean =
     path.startsWith("/api/download") || path.startsWith("/api/file-content") || path.startsWith("/api/stream")
+
+/** The log goes into problem reports, so what a page sends is only written there if it looks like one of our codes. */
+private fun codeOnly(text: String) = text.takeIf { Regex("[A-Za-z0-9_-]{1,40}").matches(it) } ?: "(other)"
+
+/** What a browser may tell this device's server. Not whose address it has: the relay can say that, a page about itself can't. */
+internal fun fromBrowser(headers: Map<String, String>): Map<String, String> =
+    LocalForwardingPolicy.headers(headers).filterKeys { !it.equals("X-Forwarded-For", true) }
 
 /** What Activity calls a file sent over the direct link: the file's own name, not the last part of the address. */
 internal fun sentFileName(path: String, query: String, headers: Headers): String =
@@ -76,7 +61,7 @@ internal fun directReplyHeaders(headers: Headers): Map<String, String> = buildMa
 }
 
 /** The parts of WebRTC's statistics that name the route, apart from its own classes so that they can be tested. */
-internal class StatsEntry(val type: String, val members: Map<String, Any?>)
+class StatsEntry(val type: String, val members: Map<String, Any?>)
 
 /** The candidate types at both ends of the pair in use, or null while there is none. */
 internal fun selectedCandidateTypes(stats: Map<String, StatsEntry>): Pair<String?, String?>? {
@@ -107,29 +92,39 @@ private suspend fun readBoundedInlineBody(channel: io.ktor.utils.io.ByteReadChan
 @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
 private val protocolDispatcher = kotlinx.coroutines.newSingleThreadContext("WebRTC-Protocol")
 
-class WebRTCPeer(
-    private val context: Context,
-    private val rootUri: Uri,
-    private val onSignal: suspend (String) -> Unit, // Callback to send signaling messages via relay WS
-    private val onPeerConnected: (String) -> Unit = {},    // Callback when a DataChannel opens for a browserId
-    private val onPeerDisconnected: (String) -> Unit = {}  // Callback when a peer ICE state disconnects/fails
-) {
+/**
+ * This device's direct connections to browsers. A browser sends an offer through the relay; this side answers it and
+ * serves the browser's requests over two channels, "control" and "files", from its own server ([localPort]). Files are
+ * passed on in small pieces, never held in memory as a whole.
+ *
+ * The connections themselves are the [engine]'s work: each app brings the WebRTC library of its system.
+ */
+class DirectPeers(
+    private val engine: DirectEngine,
+    private val authStore: KeyValueStore,
+    /** Private folder for uploads in flight. */
+    private val cacheDir: java.io.File,
+    private val localPort: Int,
+    private val traffic: RouteTraffic,
+    private val onSignal: suspend (String) -> Unit, // Sends a message to the browser, through the relay
+    /** Keeps the device awake while a file is sent, until the result is called. */
+    private val keepAwake: () -> (() -> Unit) = { {} },
+    private val onPeerConnected: (String) -> Unit = {},
+    private val onPeerDisconnected: (String) -> Unit = {}
+) : PeerSignaling {
     private val gson = Gson()
-    private val factory: PeerConnectionFactory
-    // The relay client can tear the peer down from two threads at once (service stop on the main
-    // thread and the tunnel session's finally block). PeerConnectionFactory.dispose() is not safe to
-    // run concurrently: two callers can both pass its null check and free the native factory twice,
-    // which aborts the process (SIGILL in nativeFreeFactory). Only the first destroy() does any work.
+    // The relay client can tear this down from two threads at once (service stop on the main thread and the tunnel
+    // session's finally block). Closing the engine twice at a time would free its native part twice, which aborts the
+    // process (SIGILL in nativeFreeFactory). Only the first destroy() does any work.
     private val destroyed = java.util.concurrent.atomic.AtomicBoolean(false)
-    private val peerConnections = ConcurrentHashMap<String, PeerConnection>()
-    private val dataChannels = ConcurrentHashMap<String, DataChannel>()
-    private val controlChannels = ConcurrentHashMap<String, DataChannel>()
+    private val links = ConcurrentHashMap<String, DirectLink>()
+    private val dataChannels = ConcurrentHashMap<String, DirectChannel>()
+    private val controlChannels = ConcurrentHashMap<String, DirectChannel>()
     private val downloadSessions = ConcurrentHashMap<UUID, StreamingDownloadSession>()
     private val downloadControls = ConcurrentHashMap<UUID, DownloadControlBinding>()
     private val browserSessionHashes = ConcurrentHashMap<String, String>()
     private fun bindBrowserSession(browserId: String, headers: Map<String, String>) {
-        val prefs = context.nodeAuthStore()
-        val session = (NodeSecurity.sessionStatus(prefs, LocalForwardingPolicy.sessionToken(headers)) as? NodeSecurity.SessionStatus.Valid)?.record
+        val session = (NodeSecurity.sessionStatus(authStore, LocalForwardingPolicy.sessionToken(headers)) as? NodeSecurity.SessionStatus.Valid)?.record
         if (session == null) browserSessionHashes.remove(browserId) else browserSessionHashes[browserId] = session.tokenHash
     }
     private val peerChunkSizes = ConcurrentHashMap<String, Int>()
@@ -139,23 +134,23 @@ class WebRTCPeer(
     private fun count(browserId: String, bytes: Long) { peerRoutes[browserId]?.add(bytes) }
 
     /**
-     * Asks WebRTC which pair of addresses is in use. Only from its own callbacks: closing a connection waits for them,
+     * Asks which pair of addresses is in use. Only from the link's own callbacks: closing a connection waits for them,
      * so the connection can't be freed in the middle. The answer comes later.
      */
     private fun refreshRoute(browserId: String) {
-        val pc = peerConnections[browserId] ?: return
+        val link = links[browserId] ?: return
         val route = peerRoutes[browserId] ?: return
         try {
-            pc.getStats { report ->
-                selectedCandidateTypes(report.statsMap.mapValues { (_, item) -> StatsEntry(item.type, item.members) })?.let { (local, remote) ->
+            link.stats { stats ->
+                selectedCandidateTypes(stats)?.let { (local, remote) ->
                     PeerRoute.of(local, remote)?.let {
                         route.known(it)
-                        Log.i(TAG, "[ROUTE] $browserId uses $it ($local, $remote)")
+                        NodeLog.i(TAG, "[ROUTE] $browserId uses $it ($local, $remote)")
                     }
                 }
             }
         } catch (e: IllegalStateException) {
-            Log.w(TAG, "The connection closed before its route was known")
+            NodeLog.w(TAG, "The connection closed before its route was known")
         }
     }
 
@@ -178,57 +173,22 @@ class WebRTCPeer(
         }
     }
 
-    // Phase 4: Dynamic ICE servers injected by the Relay Server
-    private var currentIceServers: List<PeerConnection.IceServer> = listOf(
-        PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()
-    )
+    /** Helps two devices find each other's address. The relay sends the ones to use, with TURN when there is any. */
+    @Volatile private var iceServers: List<Map<String, String>> = listOf(mapOf("urls" to "stun:stun.l.google.com:19302"))
 
-    fun updateIceServers(serversJson: List<Map<String, String>>) {
-        val servers = mutableListOf<PeerConnection.IceServer>()
-        for (server in serversJson) {
-            val url = server["urls"] ?: continue
-            val builder = PeerConnection.IceServer.builder(url)
-            server["username"]?.let { builder.setUsername(it) }
-            server["credential"]?.let { builder.setPassword(it) }
-            servers.add(builder.createIceServer())
+    override fun updateIceServers(servers: List<Map<String, String>>) {
+        servers.filter { !it["urls"].isNullOrBlank() }.takeIf { it.isNotEmpty() }?.let {
+            iceServers = it
+            NodeLog.i(TAG, "Updated ICE servers from Relay: ${it.size} servers")
         }
-        if (servers.isNotEmpty()) {
-            currentIceServers = servers
-            Log.i(TAG, "Updated ICE servers from Relay: ${servers.size} servers")
-        }
-    }
-    companion object {
-        private var isInitialized = false
-
-        @Synchronized
-        fun initializeGlobal(context: Context) {
-            if (!isInitialized) {
-                val options = PeerConnectionFactory.InitializationOptions.builder(context.applicationContext)
-                    .setFieldTrials("")
-                    .createInitializationOptions()
-                PeerConnectionFactory.initialize(options)
-                isInitialized = true
-                Log.i(TAG, "WebRTC global native library initialized")
-            }
-        }
-    }
-
-    init {
-        // Initialize the WebRTC library safely (once per process)
-        initializeGlobal(context)
-
-        factory = PeerConnectionFactory.builder()
-            .setOptions(PeerConnectionFactory.Options())
-            .createPeerConnectionFactory()
-
-        Log.i(TAG, "WebRTC PeerConnectionFactory instantiated")
     }
 
     /**
      * Handle an incoming signaling message from the relay WebSocket.
      * Expected format: {"type":"signal","browserId":"...","signal":{...}}
      */
-    fun handleSignalingMessage(json: String) {
+    override fun handleSignalingMessage(json: String) {
+        if (destroyed.get()) return
         try {
             val msg = gson.fromJson(json, Map::class.java) as? Map<*, *> ?: return
             val browserId = msg["browserId"] as? String ?: return
@@ -243,218 +203,115 @@ class WebRTCPeer(
 
             when (signalType) {
                 "SESSION_RESET" -> {
-                    Log.i(TAG, "[SIGNAL_DEBUG] SESSION_RESET from $browserId")
+                    NodeLog.i(TAG, "[SIGNAL_DEBUG] SESSION_RESET from $browserId")
                     cleanup(browserId)
                     onPeerDisconnected(browserId)
                 }
                 "offer" -> handleOffer(browserId, signalMap)
                 "ice" -> handleIceCandidate(browserId, signalMap)
-                else -> Log.w(TAG, "[SIGNAL_DEBUG] Unknown signal type: $signalType")
+                else -> NodeLog.w(TAG, "[SIGNAL_DEBUG] Unknown signal type: ${codeOnly(signalType)}")
             }
         } catch (e: Exception) {
-            Log.e(TAG, "[SIGNAL_DEBUG] Failed to parse signaling message", e)
+            NodeLog.e(TAG, "[SIGNAL_DEBUG] Failed to parse signaling message", e)
         }
     }
 
     private fun handleOffer(browserId: String, signalMap: Map<*, *>) {
         val sdp = signalMap["sdp"] as? String ?: return
-        Log.i(TAG, "[SIGNAL_DEBUG] OFFER_RECEIVED from $browserId")
-        var pc = peerConnections[browserId]
-        if (pc == null) {
-            // Fix 5: Create a per-peer scope
-            val peerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-            peerScopes[browserId] = peerScope
-            iceRestartAttempted[browserId] = false
-            peerRoutes[browserId] = PeerRoute(context.routeTraffic())
-
-            // Create a new PeerConnection for this browser
-            val rtcConfig = PeerConnection.RTCConfiguration(currentIceServers).apply {
-                sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
-                continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
-            }
-
-            pc = factory.createPeerConnection(rtcConfig, object : PeerConnection.Observer {
-                override fun onIceCandidate(candidate: IceCandidate) {
-                    // Send each ICE candidate to the browser via the relay signaling channel
-                    val msg = mapOf(
-                        "type" to "signal",
-                        "browserId" to browserId,
-                        "signal" to mapOf(
-                            "type" to "ice",
-                            "candidate" to candidate.sdp,
-                            "sdpMid" to candidate.sdpMid,
-                            "sdpMLineIndex" to candidate.sdpMLineIndex
-                        )
-                    )
-                    // Fix 5: Use coroutine launch instead of runBlocking to prevent ANR
-                    signalingScope.launch {
-                        try { onSignal(gson.toJson(msg)) }
-                        catch (e: Exception) { Log.e(TAG, "Failed to send ICE candidate: ${e.message}") }
-                    }
-                    Log.i(TAG, "[SIGNAL_DEBUG] ICE_SENT to $browserId")
-                }
-
-                override fun onDataChannel(dc: DataChannel) {
-                    Log.i(TAG, "[DC_DEBUG] DATA_CHANNEL_OPEN: ${dc.label()}")
-                    if (dc.label() == "control") {
-                        controlChannels[browserId] = dc
-                        setupControlChannel(browserId, dc)
-                    } else {
-                        dataChannels[browserId] = dc
-                        setupDataChannel(browserId, dc)
-                        onPeerConnected(browserId)
-                    }
-                }
-
-                override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
-                    Log.i(TAG, "[ICE_DEBUG] ICE connection state for $browserId: $state")
-                    when (state) {
-                        PeerConnection.IceConnectionState.FAILED -> {
-                            // Fix 5: Attempt ICE restart before giving up
-                            val alreadyAttempted = iceRestartAttempted.getOrDefault(browserId, false)
-                            if (!alreadyAttempted) {
-                                iceRestartAttempted[browserId] = true
-                                Log.w(TAG, "ICE failed for $browserId, attempting restart")
-                                peerConnections[browserId]?.restartIce()
-                                // Give ICE restart 5 seconds to recover
-                                signalingScope.launch {
-                                    delay(5000)
-                                    val currentPc = peerConnections[browserId]
-                                    if (currentPc != null &&
-                                        currentPc.iceConnectionState() == PeerConnection.IceConnectionState.FAILED) {
-                                        Log.e(TAG, "ICE restart failed for $browserId, cleaning up")
-                                        onPeerDisconnected(browserId)
-                                        cleanup(browserId)
-                                    }
-                                }
-                            } else {
-                                Log.e(TAG, "ICE restart already attempted for $browserId, cleaning up")
-                                onPeerDisconnected(browserId)
-                                cleanup(browserId)
-                            }
-                        }
-                        PeerConnection.IceConnectionState.DISCONNECTED -> {
-                            // Don't immediately clean up on DISCONNECTED — it may recover
-                            Log.w(TAG, "ICE disconnected for $browserId, waiting for recovery")
-                            signalingScope.launch {
-                                delay(10_000) // Wait 10s for potential recovery
-                                val currentPc = peerConnections[browserId]
-                                if (currentPc != null &&
-                                    currentPc.iceConnectionState() == PeerConnection.IceConnectionState.DISCONNECTED) {
-                                    Log.e(TAG, "ICE did not recover for $browserId after 10s")
-                                    onPeerDisconnected(browserId)
-                                    cleanup(browserId)
-                                }
-                            }
-                        }
-                        PeerConnection.IceConnectionState.CONNECTED,
-                        PeerConnection.IceConnectionState.COMPLETED -> {
-                            // Reset ICE restart flag on successful connection
-                            iceRestartAttempted[browserId] = false
-                            refreshRoute(browserId)
-                        }
-                        else -> {}
-                    }
-                }
-
-                override fun onSelectedCandidatePairChanged(event: CandidatePairChangeEvent) {
-                    refreshRoute(browserId)
-                }
-
-                override fun onSignalingChange(state: PeerConnection.SignalingState) {
-                    Log.i(TAG, "[SIGNAL_DEBUG] Signaling state for $browserId: $state")
-                }
-                override fun onIceConnectionReceivingChange(receiving: Boolean) {}
-                override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) {
-                    Log.i(TAG, "[ICE_DEBUG] ICE gathering state for $browserId: $state")
-                }
-                override fun onConnectionChange(newState: PeerConnection.PeerConnectionState) {
-                    Log.i(TAG, "[ICE_DEBUG] PeerConnection state for $browserId: $newState")
-                }
-                override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>) {}
-                override fun onAddStream(stream: MediaStream) {}
-                override fun onRemoveStream(stream: MediaStream) {}
-                override fun onRenegotiationNeeded() {}
-                override fun onAddTrack(receiver: RtpReceiver, streams: Array<out MediaStream>) {}
-            }) ?: run {
-                Log.e(TAG, "Failed to create PeerConnection for $browserId")
-                return
-            }
-
-            peerConnections[browserId] = pc
-        } else {
-            Log.i(TAG, "[SIGNAL_DEBUG] Reusing existing PeerConnection for ICE restart on $browserId")
-        }
-
-        // Set the remote SDP offer
-        val sessionDesc = SessionDescription(SessionDescription.Type.OFFER, sdp)
-        pc.setRemoteDescription(object : SdpObserver {
-            override fun onSetSuccess() {
-                Log.i(TAG, "[SIGNAL_DEBUG] Remote description (offer) set successfully for $browserId")
-                // Create an SDP answer
-                pc.createAnswer(object : SdpObserver {
-                    override fun onCreateSuccess(answer: SessionDescription) {
-                        pc.setLocalDescription(SimpleSdpObserver(), answer)
-
-                        // Send the answer back to the browser via relay
-                        val msg = mapOf(
-                            "type" to "signal",
-                            "browserId" to browserId,
-                            "signal" to mapOf(
-                                "type" to "answer",
-                                "sdp" to answer.description
-                            )
-                        )
-                        // Fix 5: Use coroutine launch instead of runBlocking
-                        signalingScope.launch {
-                            try { onSignal(gson.toJson(msg)) }
-                            catch (e: Exception) { Log.e(TAG, "Failed to send answer: ${e.message}") }
-                        }
-                        Log.i(TAG, "[SIGNAL_DEBUG] ANSWER_SENT to $browserId")
-                    }
-                    override fun onCreateFailure(error: String) {
-                        Log.e(TAG, "[SIGNAL_DEBUG] Failed to create answer: $error")
-                    }
-                    override fun onSetSuccess() {}
-                    override fun onSetFailure(error: String) {}
-                }, MediaConstraints())
-            }
-            override fun onSetFailure(error: String) {
-                Log.e(TAG, "[SIGNAL_DEBUG] Failed to set remote description: $error")
-            }
-            override fun onCreateSuccess(desc: SessionDescription) {}
-            override fun onCreateFailure(error: String) {}
-        }, sessionDesc)
+        NodeLog.i(TAG, "[SIGNAL_DEBUG] OFFER_RECEIVED from $browserId")
+        val link = links[browserId]?.also { NodeLog.i(TAG, "[SIGNAL_DEBUG] Reusing existing connection for ICE restart on $browserId") }
+            ?: open(browserId) ?: return
+        link.answer(sdp, onAnswer = { answer ->
+            signal(browserId, mapOf("type" to "answer", "sdp" to answer))
+            NodeLog.i(TAG, "[SIGNAL_DEBUG] ANSWER_SENT to $browserId")
+        }, onFailure = { NodeLog.e(TAG, "[SIGNAL_DEBUG] The offer could not be answered: $it") })
     }
+
+    private fun signal(browserId: String, what: Map<String, Any?>) {
+        // Launched, not waited for: this is called from the connection's own thread.
+        signalingScope.launch {
+            try { onSignal(gson.toJson(mapOf("type" to "signal", "browserId" to browserId, "signal" to what))) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (e: Exception) { NodeLog.e(TAG, "Failed to send a signal: ${e.message}") }
+        }
+    }
+
+    private fun open(browserId: String): DirectLink? {
+        peerScopes[browserId] = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        iceRestartAttempted[browserId] = false
+        peerRoutes[browserId] = PeerRoute(traffic)
+        val link = engine.open(iceServers, object : DirectLinkEvents {
+            override fun candidate(mid: String?, line: Int, sdp: String) =
+                signal(browserId, mapOf("type" to "ice", "candidate" to sdp, "sdpMid" to mid, "sdpMLineIndex" to line))
+
+            override fun channel(channel: DirectChannel) {
+                NodeLog.i(TAG, "[DC_DEBUG] DATA_CHANNEL_OPEN: ${channel.label}")
+                if (channel.label == "control") {
+                    controlChannels[browserId] = channel
+                    setupControlChannel(browserId, channel)
+                } else {
+                    dataChannels[browserId] = channel
+                    setupDataChannel(browserId, channel)
+                    onPeerConnected(browserId)
+                }
+            }
+
+            override fun state(state: DirectLinkState) {
+                NodeLog.i(TAG, "[ICE_DEBUG] ICE connection state for $browserId: $state")
+                when (state) {
+                    DirectLinkState.FAILED -> if (iceRestartAttempted.put(browserId, true) != true) {
+                        NodeLog.i(TAG, "ICE failed for $browserId, attempting restart")
+                        links[browserId]?.restartIce()
+                        endUnlessBetter(browserId, DirectLinkState.FAILED, 5_000)
+                    } else {
+                        NodeLog.i(TAG, "ICE restart already attempted for $browserId, cleaning up")
+                        // Not from here: this is the connection's own thread, which closing it waits for.
+                        signalingScope.launch { end(browserId) }
+                    }
+                    // It may recover.
+                    DirectLinkState.DISCONNECTED -> endUnlessBetter(browserId, DirectLinkState.DISCONNECTED, 10_000)
+                    DirectLinkState.CONNECTED -> {
+                        iceRestartAttempted[browserId] = false
+                        refreshRoute(browserId)
+                    }
+                    DirectLinkState.OTHER -> {}
+                }
+            }
+
+            override fun routeChanged() = refreshRoute(browserId)
+        })
+        if (link == null) NodeLog.e(TAG, "Failed to create a connection for $browserId") else links[browserId] = link
+        return link
+    }
+
+    private fun endUnlessBetter(browserId: String, still: DirectLinkState, afterMs: Long) {
+        val link = links[browserId]
+        signalingScope.launch {
+            delay(afterMs)
+            if (link != null && links[browserId] === link && link.state == still) {
+                NodeLog.i(TAG, "ICE did not recover for $browserId ($still)")
+                end(browserId)
+            }
+        }
+    }
+
+    private fun end(browserId: String) { onPeerDisconnected(browserId); cleanup(browserId) }
 
     private fun handleIceCandidate(browserId: String, signalMap: Map<*, *>) {
         val candidate = signalMap["candidate"] as? String ?: return
         val sdpMid = signalMap["sdpMid"] as? String ?: return
         val sdpMLineIndex = (signalMap["sdpMLineIndex"] as? Double)?.toInt() ?: return
 
-        peerConnections[browserId]?.addIceCandidate(
-            IceCandidate(sdpMid, sdpMLineIndex, candidate)
-        )
+        links[browserId]?.addCandidate(sdpMid, sdpMLineIndex, candidate)
     }
 
-    private fun setupControlChannel(browserId: String, dc: DataChannel) {
-        dc.registerObserver(object : DataChannel.Observer {
-            override fun onMessage(buffer: DataChannel.Buffer) {
-                if (!buffer.binary) {
-                    try {
-                        val text = Charset.forName("UTF-8").decode(buffer.data).toString()
-                        handleControlTextMessage(browserId, dc, text)
-                    } catch (e: Exception) {
-                        Log.e(TAG, "[DC_CONTROL] message error", e)
-                    }
-                }
-            }
-            override fun onBufferedAmountChange(amount: Long) {}
-            override fun onStateChange() {}
-        })
-    }
+    private fun setupControlChannel(browserId: String, dc: DirectChannel) = dc.listen(object : DirectChannelEvents {
+        override fun text(text: String) {
+            try { handleControlTextMessage(browserId, dc, text) } catch (e: Exception) { NodeLog.e(TAG, "[DC_CONTROL] message error", e) }
+        }
+    })
 
-    private fun handleControlTextMessage(browserId: String, dc: DataChannel, text: String) {
+    private fun handleControlTextMessage(browserId: String, dc: DirectChannel, text: String) {
         val msg = gson.fromJson(text, Map::class.java) as? Map<*, *> ?: return
         val type = msg["type"] as? String ?: return
 
@@ -466,7 +323,7 @@ class WebRTCPeer(
                     // Cap it to 65536 to prevent excessive memory and fragmentation issues
                     val negotiated = minOf(maxChunkSize, 65536)
                     peerChunkSizes[browserId] = negotiated
-                    Log.i(TAG, "[P2P] Negotiated MTU for $browserId: $negotiated bytes")
+                    NodeLog.i(TAG, "[P2P] Negotiated MTU for $browserId: $negotiated bytes")
                 }
             }
             "heartbeat" -> {
@@ -510,7 +367,7 @@ class WebRTCPeer(
                 val transferIdStr = msg["transferId"] as? String ?: return
                 val transferId = try { UUID.fromString(transferIdStr) } catch (e: Exception) { return }
                 val error = msg["error"] as? String ?: "Unknown error"
-                Log.e(TAG, "Download error reported by browser for $transferId: $error")
+                NodeLog.e(TAG, "Download error reported by browser for $transferId: ${codeOnly(error)}")
                 if (downloadControls[transferId]?.browserId == browserId) {
                     downloadSessions.remove(transferId)?.cancel()
                     downloadControls.remove(transferId)
@@ -519,11 +376,11 @@ class WebRTCPeer(
         }
     }
 
-    private suspend fun handleDownloadStartRequest(browserId: String, controlDc: DataChannel, transferId: UUID, path: String, headers: Map<String, String>) {
+    private suspend fun handleDownloadStartRequest(browserId: String, controlDc: DirectChannel, transferId: UUID, path: String, headers: Map<String, String>) {
         try {
-            val safeHeaders = LocalForwardingPolicy.headers(headers)
+            val safeHeaders = fromBrowser(headers)
             bindBrowserSession(browserId, safeHeaders)
-            val url = LocalForwardingPolicy.url(path)
+            val url = LocalForwardingPolicy.url(path, port = localPort)
             require(NodeRoutePolicy.rule("GET", java.net.URI(path).rawPath) != null)
             require(downloadControls[transferId] == null) { "Transfer ID already exists" }
             localClient.prepareRequest(url) {
@@ -562,7 +419,7 @@ class WebRTCPeer(
             }
         } catch (cancelled: CancellationException) { throw cancelled }
           catch (e: Exception) {
-            Log.e(TAG, "Download metadata failed (${e::class.simpleName})")
+            NodeLog.e(TAG, "Download metadata failed (${e::class.simpleName})")
             val errorMsg = gson.toJson(mapOf(
                 "type" to "download_error",
                 "transferId" to transferId.toString(),
@@ -582,10 +439,10 @@ class WebRTCPeer(
         var trackedSession: StreamingDownloadSession? = null
         try {
             require(offset >= 0 && downloadControls[transferId]?.permits(browserId, path) == true)
-            val url = LocalForwardingPolicy.url(path)
+            val url = LocalForwardingPolicy.url(path, port = localPort)
             localClient.prepareRequest(url) {
                 this.method = HttpMethod.Get
-                LocalForwardingPolicy.headers(headers).forEach { (key, value) -> header(key, value) }
+                fromBrowser(headers).forEach { (key, value) -> header(key, value) }
                 header(io.ktor.http.HttpHeaders.Range, "bytes=$offset-")
             }.execute { statement ->
                 if (statement.status.value !in 200..299) {
@@ -611,7 +468,7 @@ class WebRTCPeer(
                 val activeChunkSize = peerChunkSizes[browserId] ?: CHUNK_SIZE
 
                 val session = StreamingDownloadSession(
-                    context = context,
+                    keepAwake = keepAwake,
                     scope = CoroutineScope(Dispatchers.IO),
                     controlDc = controlDc,
                     binaryDc = binaryDc,
@@ -656,7 +513,7 @@ class WebRTCPeer(
             throw cancelled
         }
           catch (e: Exception) {
-            Log.e(TAG, "Download stream failed (${e::class.simpleName})")
+            NodeLog.e(TAG, "Download stream failed (${e::class.simpleName})")
             if (trackedSession == null) finishTrackedDownload(transferId.toString(), false)
             val errorMsg = gson.toJson(mapOf(
                 "type" to "download_error",
@@ -671,30 +528,24 @@ class WebRTCPeer(
      * Set up the DataChannel to handle incoming API requests from the browser.
      * Each request is a JSON message; responses may be JSON (small) or chunked binary (large).
      */
-    private fun setupDataChannel(browserId: String, dc: DataChannel) {
-        dc.registerObserver(object : DataChannel.Observer {
+    private fun setupDataChannel(browserId: String, dc: DirectChannel) {
+        dc.listen(object : DirectChannelEvents {
             private val uploadSessions = ConcurrentHashMap<UUID, StreamingUploadProxySession>()
 
-            override fun onMessage(buffer: DataChannel.Buffer) {
-                try {
-                    if (buffer.binary) {
-                        handleBinaryChunk(browserId, dc, buffer.data)
-                    } else {
-                        Log.w(TAG, "Received unexpected text message on binary 'files' channel")
-                    }
-                } catch (e: Exception) {
-                    Log.e(TAG, "[DC_DEBUG] DataChannel message error (isBinary=${buffer.binary})", e)
-                }
+            override fun text(text: String) = NodeLog.w(TAG, "Received unexpected text message on binary 'files' channel")
+
+            override fun binary(data: ByteBuffer) {
+                try { handleBinaryChunk(browserId, dc, data) } catch (e: Exception) { NodeLog.e(TAG, "[DC_DEBUG] message error", e) }
             }
 
-            private fun handleBinaryChunk(browserId: String, dc: DataChannel, data: ByteBuffer) {
+            private fun handleBinaryChunk(browserId: String, dc: DirectChannel, data: ByteBuffer) {
                 if (data.remaining() < 21) return // 16 (UUID) + 1 (Type) + 4 (Seq)
                 
                 val rawBuffer = ByteArray(data.remaining())
                 try {
                     data.get(rawBuffer)
                 } catch (e: java.nio.BufferUnderflowException) {
-                    Log.e(TAG, "Malformed binary chunk from WebRTC, dropping", e)
+                    NodeLog.e(TAG, "Malformed binary chunk from WebRTC, dropping", e)
                     return
                 }
 
@@ -724,7 +575,7 @@ class WebRTCPeer(
                                 val key = k as? String ?: return@mapNotNull null
                                 val value = v as? String ?: ""
                                 key to value
-                            }?.toMap()?.let(LocalForwardingPolicy::headers) ?: emptyMap()
+                            }?.toMap()?.let(::fromBrowser) ?: emptyMap()
                         } catch (error: IllegalArgumentException) {
                             sendUploadError(dc, uploadId, 4, error.message ?: "FORWARDING_POLICY_DENIED")
                             return@launch
@@ -734,7 +585,7 @@ class WebRTCPeer(
                             expectedSha256 = TransferIntegrity.expectedHash(headers))
                         
                         uploadSessions[uploadId]?.cancel()
-                        val tempFile = LocalForwardingPolicy.uploadFile(context.cacheDir, uploadId)
+                        val tempFile = LocalForwardingPolicy.uploadFile(cacheDir, uploadId)
                         val uploadScope = peerScopes[browserId] ?: signalingScope
                         uploadSessions[uploadId] = StreamingUploadProxySession(
                             scope = uploadScope,
@@ -778,7 +629,8 @@ class WebRTCPeer(
                                 packet.put(ackPayload)
                                 packet.flip()
                                 sendBinary(dc, packet)
-                            }
+                            },
+                            port = localPort
                         )
                     }
                     
@@ -787,13 +639,10 @@ class WebRTCPeer(
                 }
             }
 
-            override fun onBufferedAmountChange(amount: Long) {}
-            override fun onStateChange() {
-                Log.i(TAG, "[DC_DEBUG] DataChannel state: ${dc.state()}")
-                if (dc.state() == DataChannel.State.CLOSED) {
-                    uploadSessions.values.forEach { it.cancel(RuntimeException("DataChannel closed prematurely")) }
-                    uploadSessions.clear()
-                }
+            override fun closed() {
+                NodeLog.i(TAG, "[DC_DEBUG] DataChannel closed")
+                uploadSessions.values.forEach { it.cancel(RuntimeException("DataChannel closed prematurely")) }
+                uploadSessions.clear()
             }
         })
     }
@@ -803,12 +652,12 @@ class WebRTCPeer(
      * and stream the response back over the DataChannel using chunked binary protocol.
      *
      * This is the core of the P2P architecture — the browser's request goes:
-     * Browser DataChannel → this method → localhost:8080 → ContentResolver → response chunks → DataChannel → Browser
+     * Browser DataChannel → this method → this device's own server → response chunks → DataChannel → Browser
      *
      * Memory safety: Large files are streamed in 64KB chunks. We never hold
-     * the entire file in memory, preventing OOM on the Android device.
+     * the entire file in memory, preventing OOM.
      */
-    private suspend fun forwardRequestToLocalServer(browserId: String, dc: DataChannel, request: Map<*, *>) {
+    private suspend fun forwardRequestToLocalServer(browserId: String, dc: DirectChannel, request: Map<*, *>) {
         val reqId = request["id"] as? String ?: return
         val method = request["method"] as? String ?: "GET"
         val path = request["path"] as? String ?: "/"
@@ -821,11 +670,11 @@ class WebRTCPeer(
 
         var legacyTransferStarted = false
         try {
-            val url = LocalForwardingPolicy.url(path, query)
+            val url = LocalForwardingPolicy.url(path, query, localPort)
             bindBrowserSession(browserId, headers)
             localClient.prepareRequest(url) {
                 this.method = HttpMethod.parse(method)
-                LocalForwardingPolicy.headers(headers).forEach { (k, v) -> header(k, v) }
+                fromBrowser(headers).forEach { (k, v) -> header(k, v) }
                 header(LocalForwardingPolicy.DIRECT_REQUEST, reqId)
                 // If there's a body in the request (for POST/PUT), decode and set it
                 val bodyB64 = request["body"] as? String
@@ -871,14 +720,14 @@ class WebRTCPeer(
                     val filesDc = dataChannels[browserId] ?: dc
 
                     if (requestId != null) {
-                        val binding = DownloadControlBinding(browserId, path, LocalForwardingPolicy.headers(headers))
+                        val binding = DownloadControlBinding(browserId, path, fromBrowser(headers))
                         val prior = downloadControls.putIfAbsent(requestId, binding)
                         if (prior != null) {
                             sendText(dc, gson.toJson(mapOf("type" to "download_error", "transferId" to reqId, "error" to "TRANSFER_ALREADY_OWNED")))
                             return@execute
                         }
                         val session = StreamingDownloadSession(
-                            context = context,
+                            keepAwake = keepAwake,
                             scope = CoroutineScope(Dispatchers.IO),
                             controlDc = dc,
                             binaryDc = filesDc,
@@ -959,7 +808,7 @@ class WebRTCPeer(
             throw cancelled
         }
           catch (e: Exception) {
-            Log.e(TAG, "Local server request failed (${e::class.simpleName})")
+            NodeLog.e(TAG, "Local server request failed (${e::class.simpleName})")
             if (legacyTransferStarted) finishTrackedDownload(reqId, false)
             val errMsg = gson.toJson(mapOf(
                 "type" to "res",
@@ -974,69 +823,18 @@ class WebRTCPeer(
         }
     }
 
-    /**
-     * Handle a completed file upload — forward the accumulated body to the local server.
-     */
-    private suspend fun forwardUploadToLocalServer(dc: DataChannel, request: Map<*, *>, body: ByteArray) {
-        val reqId = request["id"] as? String ?: return
-        val path = request["path"] as? String ?: "/api/upload"
-        val query = request["query"] as? String ?: ""
-        val headers = (request["headers"] as? Map<*, *>)?.mapNotNull { (k, v) ->
-            val key = k as? String ?: return@mapNotNull null
-            val value = v as? String ?: return@mapNotNull null
-            key to value
-        }?.toMap() ?: emptyMap()
-
-        try {
-            val url = LocalForwardingPolicy.url(path, query)
-            localClient.prepareRequest(url) {
-                this.method = HttpMethod.Post
-                LocalForwardingPolicy.headers(headers).forEach { (k, v) -> header(k, v) }
-                val ct = headers.entries.firstOrNull { it.key.equals("Content-Type", true) }?.value
-                if (ct != null) {
-                    setBody(ByteArrayContent(body, ContentType.parse(ct)))
-                } else {
-                    setBody(body)
-                }
-            }.execute { statement ->
-                val bodyChannel = statement.bodyAsChannel()
-                val resBytes = readBoundedInlineBody(bodyChannel)
-                val bodyB64 = if (resBytes.isNotEmpty())
-                    java.util.Base64.getEncoder().encodeToString(resBytes) else null
-
-                val resMsg = gson.toJson(mapOf(
-                    "type" to "res",
-                    "id" to reqId,
-                    "status" to statement.status.value,
-                    "body" to bodyB64
-                ))
-                sendText(dc, resMsg)
-            }
-        } catch (e: Exception) {
-            val errMsg = gson.toJson(mapOf(
-                "type" to "res",
-                "id" to reqId,
-                "status" to 502,
-                "body" to java.util.Base64.getEncoder().encodeToString(
-                    "UPLOAD_FORWARDING_UNAVAILABLE".toByteArray()
-                )
-            ))
-            sendText(dc, errMsg)
-        }
-    }
-
     // ── DataChannel send helpers ─────────────────────────────────────────────
 
-    private fun sendText(dc: DataChannel, text: String) {
+    private fun sendText(dc: DirectChannel, text: String) {
         val buf = ByteBuffer.wrap(text.toByteArray(Charsets.UTF_8))
-        dc.send(DataChannel.Buffer(buf, false))
+        dc.send(buf, binary = false)
     }
 
-    private fun sendBinary(dc: DataChannel, data: ByteBuffer) {
-        dc.send(DataChannel.Buffer(data, true))
+    private fun sendBinary(dc: DirectChannel, data: ByteBuffer) {
+        dc.send(data, binary = true)
     }
 
-    private fun sendUploadError(dc: DataChannel, uploadId: UUID, type: Int, message: String) {
+    private fun sendUploadError(dc: DirectChannel, uploadId: UUID, type: Int, message: String) {
         val body = message.toByteArray(Charsets.UTF_8)
         val uuid = ByteBuffer.allocate(16).apply {
             putLong(uploadId.mostSignificantBits); putLong(uploadId.leastSignificantBits)
@@ -1048,21 +846,27 @@ class WebRTCPeer(
 
     // ── Broadcast to all connected peers ────────────────────────────────────
 
+    /** Tells the open pages of the owner and managers what just happened here, as far as they may know about it. */
+    fun announce(event: ActivityEvent) = broadcastEvent(
+        mapOf("type" to "push", "event" to "activity", "action" to event.action, "fileName" to event.fileName, "actor" to event.actor,
+            "timestamp" to event.timestamp, "details" to event.details),
+        roles = setOf("OWNER", "MANAGER"), paths = event.authorizationPaths
+    )
+
     /**
      * Broadcast a JSON event to all connected browser DataChannels.
      * Used for push notifications like file_changed and activity events.
      */
     fun broadcastEvent(event: Map<String, Any?>, roles: Set<String>, paths: List<String>?) {
-        val prefs = context.nodeAuthStore()
         val json = gson.toJson(event)
         dataChannels.forEach { (browserId, dc) ->
             try {
-                val session = browserSessionHashes[browserId]?.let { NodeSecurity.sessionByHash(prefs, it) }
-                if (session != null && ScopedEventPolicy.permits(session, paths, roles) && dc.state() == DataChannel.State.OPEN) {
+                val session = browserSessionHashes[browserId]?.let { NodeSecurity.sessionByHash(authStore, it) }
+                if (session != null && ScopedEventPolicy.permits(session, paths, roles) && dc.isOpen) {
                     sendText(dc, json)
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to broadcast event to peer", e)
+                NodeLog.w(TAG, "Failed to broadcast event to peer", e)
             }
         }
     }
@@ -1078,18 +882,9 @@ class WebRTCPeer(
 
     private fun cleanup(browserId: String) {
         try {
-            dataChannels.remove(browserId)?.let { dc ->
-                dc.close()
-                dc.dispose()
-            }
-            controlChannels.remove(browserId)?.let { dc ->
-                dc.close()
-                dc.dispose()
-            }
-            peerConnections.remove(browserId)?.let { pc ->
-                pc.close()
-                pc.dispose()
-            }
+            dataChannels.remove(browserId)?.close()
+            controlChannels.remove(browserId)?.close()
+            links.remove(browserId)?.close()
             peerScopes.remove(browserId)?.cancel()
             browserSessionHashes.remove(browserId)
             downloadControls.entries.filter { it.value.browserId == browserId }.forEach { (id, _) ->
@@ -1098,28 +893,19 @@ class WebRTCPeer(
             }
             iceRestartAttempted.remove(browserId)
             peerRoutes.remove(browserId)?.closed()
-            Log.i(TAG, "Cleaned up P2P connection for browser $browserId")
+            NodeLog.i(TAG, "Cleaned up P2P connection for browser $browserId")
         } catch (e: Exception) {
-            Log.e(TAG, "Error during WebRTCPeer cleanup for $browserId", e)
+            NodeLog.e(TAG, "Error during cleanup for $browserId", e)
         }
     }
 
-    fun destroy() {
+    override fun destroy() {
         if (!destroyed.compareAndSet(false, true)) return
         try {
-            dataChannels.values.forEach { 
-                it.close()
-                it.dispose()
-            }
-            controlChannels.values.forEach { 
-                it.close()
-                it.dispose()
-            }
-            peerConnections.values.forEach { 
-                it.close()
-                it.dispose()
-            }
-            peerConnections.clear()
+            dataChannels.values.forEach { it.close() }
+            controlChannels.values.forEach { it.close() }
+            links.values.forEach { it.close() }
+            links.clear()
             downloadSessions.values.forEach { it.cancel() }
             downloadSessions.clear()
             downloadControls.clear()
@@ -1134,31 +920,19 @@ class WebRTCPeer(
             peerRoutes.clear()
             signalingScope.cancel()
             localClient.close()
-            factory.dispose()
-            Log.i(TAG, "WebRTCPeer destroyed")
+            engine.close()
+            NodeLog.i(TAG, "Direct connections closed")
         } catch (e: Exception) {
-            Log.e(TAG, "Error during WebRTCPeer destroy", e)
+            NodeLog.e(TAG, "Error while closing the direct connections", e)
         }
     }
 }
 
-/** Simple SDP observer that just logs failures */
-private class SimpleSdpObserver : SdpObserver {
-    override fun onCreateSuccess(desc: SessionDescription) {}
-    override fun onSetSuccess() {}
-    override fun onCreateFailure(error: String) {
-        Log.e("WebRTCPeer", "SDP create failure: $error")
-    }
-    override fun onSetFailure(error: String) {
-        Log.e("WebRTCPeer", "SDP set failure: $error")
-    }
-}
-
-class StreamingDownloadSession(
-    private val context: Context,
+internal class StreamingDownloadSession(
+    private val keepAwake: () -> (() -> Unit),
     private val scope: CoroutineScope,
-    private val controlDc: DataChannel,
-    private val binaryDc: DataChannel,
+    private val controlDc: DirectChannel,
+    private val binaryDc: DirectChannel,
     private val transferId: UUID,
     private val fileName: String,
     private val channel: io.ktor.utils.io.ByteReadChannel,
@@ -1178,7 +952,7 @@ class StreamingDownloadSession(
     private var ackedOffset = startOffset
     
     private val digest = java.security.MessageDigest.getInstance("SHA-256")
-    private var wakeLock: PowerManager.WakeLock? = null
+    @Volatile private var letSleep: (() -> Unit)? = null
 
     fun updateAckedOffset(offset: Long) {
         if (offset > ackedOffset && offset <= currentOffset) {
@@ -1190,19 +964,12 @@ class StreamingDownloadSession(
     suspend fun start() {
         if (finished.get()) return
         runningJob = kotlinx.coroutines.currentCoroutineContext()[Job]
-        // Acquire wake lock
-        try {
-            val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Enablit::HostDownloadWakeLock")
-            wakeLock?.acquire(30 * 60 * 1000L) // 30 mins limit
-        } catch (e: Exception) {
-            Log.e("StreamingDownload", "Failed to acquire wake lock", e)
-        }
+        letSleep = try { keepAwake() } catch (e: Exception) { NodeLog.e("StreamingDownload", "The device could not be kept awake", e); null }
 
         val readBuffer = ByteArray(chunkSize)
         try {
                 while (!channel.isClosedForRead) {
-                    if (binaryDc.state() != DataChannel.State.OPEN) throw java.io.IOException("DataChannel closed")
+                    if (!binaryDc.isOpen) throw java.io.IOException("DataChannel closed")
                     if (currentOffset > ackedOffset && System.nanoTime() - lastAckNanos > 30_000_000_000L)
                         throw java.io.IOException("Download acknowledgement timeout")
                     // 1. Check sliding window (up to 64 unacked chunks of 16KB = 1MB in flight)
@@ -1214,10 +981,10 @@ class StreamingDownloadSession(
                     }
 
                     // 2. Check bufferedAmount backpressure (pause > 4MB, resume < 1MB)
-                    if (binaryDc.bufferedAmount() > 4 * 1024 * 1024) {
+                    if (binaryDc.buffered > 4 * 1024 * 1024) {
                         kotlinx.coroutines.withTimeout(30_000) {
-                            while (binaryDc.bufferedAmount() > 1 * 1024 * 1024) {
-                                if (binaryDc.state() != DataChannel.State.OPEN) throw java.io.IOException("DataChannel closed")
+                            while (binaryDc.buffered > 1 * 1024 * 1024) {
+                                if (!binaryDc.isOpen) throw java.io.IOException("DataChannel closed")
                                 delay(50)
                             }
                         }
@@ -1242,9 +1009,9 @@ class StreamingDownloadSession(
 
                         currentOffset += bytesRead // Reserve the sent range before a synchronous receiver ACK.
                         try {
-                            if (!binaryDc.send(DataChannel.Buffer(packet, true))) throw java.io.IOException("DataChannel rejected frame")
+                            if (!binaryDc.send(packet, binary = true)) throw java.io.IOException("DataChannel rejected frame")
                         } catch (e: Exception) {
-                            Log.e("StreamingDownload", "Failed to send chunk", e)
+                            NodeLog.e("StreamingDownload", "Failed to send chunk", e)
                             throw java.io.IOException("DataChannel send failed", e)
                         }
 
@@ -1275,11 +1042,11 @@ class StreamingDownloadSession(
                 
                 if (finished.compareAndSet(false, true)) onComplete(currentOffset, sha256Hex)
             } catch (e: kotlinx.coroutines.CancellationException) {
-                Log.i("StreamingDownload", "Download cancelled")
+                NodeLog.i("StreamingDownload", "Download cancelled")
                 if (finished.compareAndSet(false, true)) onFailure(true)
                 throw e
             } catch (e: Exception) {
-                Log.e("StreamingDownload", "Error in download streaming", e)
+                NodeLog.e("StreamingDownload", "Error in download streaming", e)
                 if (finished.compareAndSet(false, true)) {
                     onFailure(false)
                     handleError("DOWNLOAD_STREAM_FAILED")
@@ -1301,19 +1068,15 @@ class StreamingDownloadSession(
     private fun sendControlText(text: String): Boolean {
         return try {
             val buf = ByteBuffer.wrap(text.toByteArray(Charsets.UTF_8))
-            controlDc.send(DataChannel.Buffer(buf, false))
+            controlDc.send(buf, binary = false)
         } catch (e: Exception) {
-            Log.e("StreamingDownload", "Failed to send control message (${e::class.simpleName})")
+            NodeLog.e("StreamingDownload", "Failed to send control message (${e::class.simpleName})")
             false
         }
     }
 
     private fun releaseResources() {
-        try {
-            if (wakeLock?.isHeld == true) {
-                wakeLock?.release()
-            }
-        } catch (e: Exception) {}
+        letSleep?.also { letSleep = null }?.let { release -> runCatching(release).onFailure { NodeLog.w("StreamingDownload", "Could not let the device sleep again", it) } }
         channel.cancel(kotlinx.coroutines.CancellationException("Streaming finished or stopped"))
         scope.cancel()
     }

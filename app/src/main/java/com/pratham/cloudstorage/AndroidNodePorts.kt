@@ -59,7 +59,7 @@ fun androidTunnelHost(context: Context, rootUri: Uri, onPing: (Long?) -> Unit) =
     signChallenge = NodeIdentity::signChallenge,
     cacheDir = context.cacheDir,
     elapsedMs = SystemClock::elapsedRealtime,
-    openPeers = { sendSignal -> PeerManager(context, rootUri, sendSignal) },
+    openPeers = { sendSignal -> PeerManager(context, sendSignal) },
     onPing = onPing,
     traffic = context.routeTraffic()
 )

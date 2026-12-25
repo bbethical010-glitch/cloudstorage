@@ -56,7 +56,8 @@ library versions as `:app`. Both use the package `com.pratham.cloudstorage`.
 | `desktop/.../host/Updates.kt`, `backend/src/downloads/` | New versions and the installers' download service ([DT6](docs/production/DESKTOP_DT6_DOWNLOADS.md)). The version is only in `desktop/gradle.properties`; the download address is fixed in the app |
 | `desktop/.../app/` | The app itself: `AppModel` (what clicks do), `View` (what screens show), `CloudView` (what is said about the state). From source it only practises: `:desktop:practiceRelay`, then `:desktop:run` |
 | `node-core/.../OtherCloud.kt`, `app/.../OtherDevices*.kt`, `FilesPlace.kt`, `DeviceTransfers.kt` | Another device's files in the phone app, over the relay ([OTHER_DEVICES](docs/production/OTHER_DEVICES.md)) |
-| `app/.../WebRTCPeer.kt`, `P2PClientService.kt` | Optional direct transport. The app no longer opens `P2PClientService` |
+| `node-core/.../DirectPeers.kt`, `DirectEngine.kt` | Direct connections to browsers, for both kinds of host. Each brings its WebRTC library: `app/.../PhoneDirectEngine.kt`, `desktop/.../host/ComputerDirectEngine.kt` ([DIRECT_FIRST](docs/production/DIRECT_FIRST.md)) |
+| `app/.../P2PClientService.kt` | An older client of the phone; the app no longer opens it |
 | `app/.../SyncManager.kt` | WorkManager sync |
 | `app/.../ui_v2/`, `Native*Screen.kt` | Native Compose UI |
 | `app/.../PhoneLibrary.kt`, `ui_v2/files/` | Recent, search, Favorites and Bin on the phone's own screens. One job per tab: [PHONE_LAYOUT](docs/production/PHONE_LAYOUT.md) |

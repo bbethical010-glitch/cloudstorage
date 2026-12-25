@@ -4,6 +4,10 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-26 — Direct connections for computers, branch `feat/computer-direct`.** [DIRECT_FIRST](DIRECT_FIRST.md) step 4. The phone's protocol moved to node-core (`DirectPeers`); the phone and the computer each bring their WebRTC library.
+  - **Now:** a browser gets files of any size straight from a computer. 70 MB in 2 to 3 seconds on one Mac, with under 1 MB through the relay.
+  - **Next:** new versions of all three apps, then the feature list for computers.
+  - **Evidence:** `DirectDownloadTest` with the real relay program, `--probe` on both systems in CI. Not run: two networks, TURN, a Windows PC with a person, and the phone after the move (H1 and H2 in the ledger again).
 - **2026-12-26 — Many downloads at once, branch `fix/many-downloads` (owner report).** 61 files from a computer stopped after 32. Causes, how it works now, limits: [MANY_DOWNLOADS](MANY_DOWNLOADS.md).
   - **Now:** the web console downloads three at a time, asks again when the service is busy, lists every file, and offers to leave out what it already downloaded. The phone app asks before it saves the same file twice.
   - **Next:** a direct connection for computers ([DIRECT_FIRST](DIRECT_FIRST.md) step 4): without it, files over 64 MB still can't come from a computer. Then new versions.
