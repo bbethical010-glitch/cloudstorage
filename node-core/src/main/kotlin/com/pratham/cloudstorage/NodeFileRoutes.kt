@@ -106,7 +106,10 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
         try {
             val allowed = call.pathAccess()
             val basePath = path.trimEnd('/')
-            for (entry in folderListings.list(folderId) { storage.list(it).sortedWith(LISTING_ORDER) }) {
+            // Sorted before a page is cut from it: the newest file may be the last by name.
+            val order = ListOrder.of(call.request.queryParameters["sort"])
+            val listed = folderListings.list(folderId) { storage.list(it).sortedWith(LISTING_ORDER) }
+            for (entry in if (order == ListOrder.NAME) listed else listed.sortedWith(order.entries)) {
                 if (entry.name.startsWith(".Trash")) continue
                 if (q != null && !entry.name.contains(q, ignoreCase = true)) continue
                 val itemPath = "$basePath/${entry.name}"
@@ -355,6 +358,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
             call.requireCurrentStorage(destination.relative)
             if (targetFile.renameTo(newName)) {
                 activity.emit("rename", oldName, actor, "Renamed to $newName", listOf(CanonicalStoragePath.parse(path).child(oldName).relative, CanonicalStoragePath.parse(path).child(newName).relative))
+                keepFavorites(authStore, source.relative, destination.relative)
                 call.respond(HttpStatusCode.OK)
                 AuditLogger.done(AuditAction.FILE_RENAME, destination.relative, actor)
             } else call.respond(HttpStatusCode.InternalServerError)
@@ -577,7 +581,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
      */
     suspend fun moveItems(
         items: List<JsonBody>, destination: CanonicalStoragePath,
-        requireCompleteTree: (HostNode, String) -> Unit, mayReach: (String) -> Boolean, live: (String) -> Boolean, onMoved: (String) -> Unit,
+        requireCompleteTree: (HostNode, String) -> Unit, mayReach: (String) -> Boolean, live: (String) -> Boolean, onMoved: (from: String, to: String) -> Unit,
     ): MoveOutcome {
         val root = storage.root() ?: throw BinItemNotFoundException()
         val folder = resolveFilePath(root, destination.relative)?.takeIf { it.isDirectory } ?: throw BinItemNotFoundException()
@@ -611,7 +615,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
                             NodeLog.w("NodeFiles", "Move refused (${e::class.simpleName})")
                             false
                         }
-                        if (done) { moved++; onMoved(target) } else stays("MOVE_FAILED")
+                        if (done) { moved++; onMoved(source.relative, target) } else stays("MOVE_FAILED")
                     }
                 }
             }
@@ -635,7 +639,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
                 val live = call.allowedStorage()
                 try {
                     val (job, outcome) = binWork.run("move", label, destination.relative, call.storagePrincipal(), result = { it: MoveOutcome -> it.json() }) {
-                        moveItems(items, destination, requireCompleteTree, mayReach, live) { AuditLogger.done(AuditAction.FILE_MOVE, it, bulkActor) }.also { done ->
+                        moveItems(items, destination, requireCompleteTree, mayReach, live) { from, to -> keepFavorites(authStore, from, to); AuditLogger.done(AuditAction.FILE_MOVE, to, bulkActor) }.also { done ->
                             if (done.moved > 0) activity.emit("bulk_move", "${done.moved} items", bulkActor)
                         }
                     }

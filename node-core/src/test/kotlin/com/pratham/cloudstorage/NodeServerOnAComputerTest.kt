@@ -270,6 +270,29 @@ class NodeServerOnAComputerTest {
         assertEquals(1, move(token, "", "Trip" to "free.txt").json()["moved"].asInt, "back to the main folder")
     }
 
+    /** Sorted before the first page is cut: the newest file here is the last by name. */
+    @Test fun aFolderCanBeginWithItsNewestOrLargestFiles() = computer { token ->
+        File(drive, "Mixed/Sub").mkdirs()
+        listOf("a.txt" to 5, "b.txt" to 50, "c.txt" to 1).forEachIndexed { n, (name, size) -> File(drive, "Mixed/$name").run { writeText("x".repeat(size)); setLastModified(1_700_000_000_000 + n * 60_000) } }
+        suspend fun names(sort: String, limit: Int = 100) = client.get("/api/files?path=/Mixed&limit=$limit$sort") { header("X-Session-Token", token) }.json()["items"].asJsonArray.map { it.asJsonObject["name"].asString }
+        assertEquals(listOf("Sub", "a.txt", "b.txt", "c.txt"), names("")); assertEquals(names(""), names("&sort=whatever"))
+        assertEquals(listOf("Sub", "c.txt", "b.txt", "a.txt"), names("&sort=newest")); assertEquals(listOf("Sub", "b.txt", "a.txt", "c.txt"), names("&sort=largest"))
+        assertEquals(listOf("Sub", "c.txt"), names("&sort=newest", 2)); assertEquals(listOf("Sub", "a.txt"), names("", 2))
+        val found = listOf(IndexEntry("old", "old", null, 9, 1, ""), IndexEntry("new", "new", null, 1, 9, ""), IndexEntry("mid", "mid", null, 5, 5, ""))
+        fun first(order: ListOrder) = ScopedSearchIndex.search(found, SearchQuery(limit = 1, order = order)) { true }.first.single().name
+        assertEquals(listOf("old", "new", "old"), listOf(first(ListOrder.NAME), first(ListOrder.NEWEST), first(ListOrder.LARGEST)))
+    }
+
+    @Test fun aFavoriteStaysOneAfterARenameAndAMove() = computer { token ->
+        File(drive, "Trip/Deep").mkdirs(); File(drive, "Trip/Deep/a.txt").writeText("a"); File(drive, "Later").mkdir()
+        client.post("/api/favorites?path=Trip/Deep/a.txt") { header("X-Session-Token", token) }
+        suspend fun favorites() = client.get("/api/favorites") { header("X-Session-Token", token) }.json()["items"].asJsonArray.map { it.asJsonObject }.map { it["path"].asString to it["exists"].asBoolean }
+        assertEquals(listOf("Trip/Deep/a.txt" to true), favorites())
+        client.post("/api/rename") { header("X-Session-Token", token); setBody(io.ktor.client.request.forms.FormDataContent(io.ktor.http.parametersOf("path" to listOf("/Trip"), "oldName" to listOf("Deep"), "newName" to listOf("Deeper")))) }
+        assertEquals(listOf("Trip/Deeper/a.txt" to true), favorites())
+        move(token, "Later", "" to "Trip"); assertEquals(listOf("Later/Trip/Deeper/a.txt" to true), favorites())
+    }
+
     @Test fun aLongMoveIsAnsweredWhileItRuns() = computer { token ->
         File(drive, "Trip").mkdir()
         val hold = java.util.concurrent.CountDownLatch(1); storage.holdMoves = hold

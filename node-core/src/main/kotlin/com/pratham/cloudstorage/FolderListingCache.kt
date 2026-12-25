@@ -8,6 +8,15 @@ internal val LISTING_ORDER: Comparator<HostEntry> = compareBy<HostEntry> { !it.i
     .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
     .thenBy { it.name }
 
+/** What a list may be asked to begin with (`sort=` of `/files` and `/search`). Folders always come before files; equal ones by name. */
+enum class ListOrder(internal val entries: Comparator<HostEntry>, internal val found: Comparator<IndexEntry>?) {
+    NAME(LISTING_ORDER, null),
+    NEWEST(compareBy<HostEntry> { !it.isDirectory }.thenByDescending { it.lastModified }.then(LISTING_ORDER), compareByDescending<IndexEntry> { it.modifiedAt }.thenBy { it.path }),
+    LARGEST(compareBy<HostEntry> { !it.isDirectory }.thenByDescending { if (it.isDirectory) 0L else it.size }.then(LISTING_ORDER), compareByDescending<IndexEntry> { it.size }.thenBy { it.path });
+
+    companion object { fun of(asked: String?): ListOrder = values().firstOrNull { it.name.equals(asked, ignoreCase = true) } ?: NAME }
+}
+
 /**
  * A folder's listing, kept for a few seconds so the pages of one large folder are cut from a single read.
  *
