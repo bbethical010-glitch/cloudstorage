@@ -1690,3 +1690,9 @@ How it works: [PHONE_LAYOUT](PHONE_LAYOUT.md). Test files only in an own subfold
 - [ ] A browser shows what was changed in the app. A browser adds, opens and deletes files: each is in Activity with the right name. Needs the owner's sign-in.
 - [ ] Scan a page into an open folder, and once with the drive pulled out: an error with a report link, and no picture left in the gallery.
 - [ ] Largest text, TalkBack and turning the phone on Home, Files, its search, and the sheets. Changes phone settings, so ask first.
+
+## Many downloads and no second copy (2026-12-26, DEFERRED_TESTS)
+
+- [ ] Download 60 or more files at once from a computer in Chrome on another computer and on a phone: all arrive, and Transfers lists each one.
+- [ ] Choose the same files again: the page offers only the new ones.
+- [ ] Phone app: save a file from a computer, save it again: it asks. Delete it from Downloads, save it again: it doesn't.

@@ -178,6 +178,35 @@ class OtherDevicesModelTest {
         assertTrue(waitFor("that this phone is the trouble") { (it.notice?.id ?: 0) > before }.notice!!.detail!!.contains("This phone may be full"))
     }
 
+    @Test fun aFileThatIsHereAlreadyIsSavedAgainOnlyAfterAYes() {
+        val here = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        class Kept(override val place: String) : SavedFile {
+            override fun open() = ByteArrayOutputStream(); override fun keep() { here += place }; override fun drop() = Unit
+        }
+        val saving = OtherDevicesModel(scope, store, cache, DeviceTransfers(tracker, scope), { clouds.address }, notices = AtomicLong(),
+            saved = SavedFiles(RuntimeEnvironment.getApplication().keyValueStore("saved_test")), stillThere = { place, _ -> place in here },
+            open = { relay, id, token -> OtherCloud(relay, id, token, patienceMs = 0, pollMs = 20) })
+        add(laptop, "Laptop")
+        val target = model.target()!!; val notes = entry("notes.txt").copy(modified = 1_000)
+        fun save(document: NativeDocument, place: String) = saving.save(target, document, { Kept(place) }, "Downloads")
+        fun until(what: String, ready: () -> Boolean) { repeat(400) { if (ready()) return; Thread.sleep(25) }; throw AssertionError("Never happened: $what") }
+        fun asked() = saving.state.value.savedBefore != null
+
+        save(notes, "one"); until("saved") { "one" in here }
+        until("the end") { tracker.snapshot.value.items.all { it.status.terminal } }
+        save(notes, "two"); until("the question", ::asked)
+        saving.saveAgain(false); until("the answer") { !asked() }
+        assertFalse("two" in here)
+        save(notes, "three"); until("the question", ::asked)
+        saving.saveAgain(true); until("saved again") { "three" in here }; until("the answer") { !asked() }
+        until("the end") { tracker.snapshot.value.items.all { it.status.terminal } }
+
+        // Changed since, or deleted from this phone: fetched without a question.
+        save(notes.copy(modified = 2_000), "four"); until("the newer one") { "four" in here }
+        here.clear(); save(notes, "five"); until("fetched again") { "five" in here }
+        assertFalse(asked())
+    }
+
     @Test fun anotherAppGetsTheFileUnderItsOwnName() {
         add(laptop, "Laptop")
         var given: Pair<Uri, String>? = null

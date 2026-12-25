@@ -18,7 +18,8 @@ import kotlinx.coroutines.withContext
 
 /** Keeps [OtherDevicesModel] while the phone is turned, and what the person was about to do while Android asks them for files. */
 class OtherDevicesViewModel(app: Application) : AndroidViewModel(app) {
-    val model = OtherDevicesModel(viewModelScope, OtherDeviceStore.of(app), app.cacheDir, DeviceTransfers.shared, relay = {
+    val model = OtherDevicesModel(viewModelScope, OtherDeviceStore.of(app), app.cacheDir, DeviceTransfers.shared,
+        saved = SavedFiles(app.keyValueStore("saved_from_devices")), stillThere = { place, size -> DeviceTransfers.stillThere(app, place, size) }, relay = {
         remoteRelayAddress(app.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE).getString(MainActivity.PREF_RELAY_BASE_URL, null).orEmpty())
     })
     var adding: OtherDevicesModel.Target? = null
@@ -63,6 +64,8 @@ class OtherDevicesHost(private val activity: ComponentActivity) : OtherDevicesAc
         kept.saving = target to document
         try { chooseWhere.launch(document.name) } catch (error: Exception) { kept.saving = null; model.cantPick(error) }
     }
+
+    override fun saveAgain(yes: Boolean) = model.saveAgain(yes)
 
     override fun openElsewhere(document: NativeDocument) = model.openElsewhere(document, { it.forOtherApps(activity.applicationContext, document) }) { uri: Uri, type ->
         try {

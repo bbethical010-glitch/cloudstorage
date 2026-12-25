@@ -27,6 +27,8 @@ interface SavedFile {
     fun open(): OutputStream
     fun keep()
     fun drop()
+    /** Where to find it again later (its address), or null if this app won't be allowed to look. */
+    val place: String? get() = null
 }
 
 /**
@@ -71,7 +73,7 @@ class DeviceTransfers(
     }
 
     /** Fetches [document] from [cloud] into [into]. [destination] says where that is, when this app chose it. */
-    fun save(cloud: OtherCloud, document: NativeDocument, into: () -> SavedFile, destination: String?, failed: (Exception) -> Unit): Job =
+    fun save(cloud: OtherCloud, document: NativeDocument, into: () -> SavedFile, destination: String?, saved: (place: String?) -> Unit = {}, failed: (Exception) -> Unit): Job =
         start(document.name, document.size ?: -1, saving = true, destination, failed) { progress ->
             fun <T> here(work: () -> T): T = try { work() } catch (error: Exception) { throw OtherCloudProblem(OtherCloudProblem.Kind.NOT_SAVED_HERE, error.javaClass.simpleName, error) }
             val file = here(into)
@@ -81,6 +83,7 @@ class DeviceTransfers(
                 val count = out.use { cloud.download(CanonicalStoragePath.parse(document.id), document.size ?: 0, it, counted = true, progress = progress) }
                 here { file.keep() }
                 kept = true
+                saved(file.place)
                 count
             } finally { if (!kept) runCatching { file.drop() }.onFailure { DebugEventLogger.failure("OTHER_DEVICE_SAVE_CLEANUP", it) } }
         }
@@ -109,11 +112,17 @@ class DeviceTransfers(
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }) ?: throw IOException("No new file")
             return object : SavedFile {
+                override val place = uri.toString()
                 override fun open() = files.openOutputStream(uri, "w") ?: throw IOException("Not writable")
                 override fun keep() { if (files.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) != 1) throw IOException("Not kept") }
                 override fun drop() { files.delete(uri, null, null) }
             }
         }
+
+        /** Whether the copy at [place] is still on this phone, whole. */
+        fun stillThere(context: Context, place: String, size: Long): Boolean = try {
+            context.contentResolver.openFileDescriptor(Uri.parse(place), "r")?.use { it.statSize == size } == true
+        } catch (_: Exception) { false } // Deleted, in the bin, or no longer this app's to read: then it is fetched again.
 
         /** [uri] is the empty file the person made for it. */
         fun at(context: Context, uri: Uri) = object : SavedFile {
