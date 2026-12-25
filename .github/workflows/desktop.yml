@@ -41,7 +41,20 @@ jobs:
         shell: bash
         env:
           ENABLIT_VHD_TEST: '1'
-        run: ./gradlew --no-daemon --console=plain :desktop:test
+        run: |
+          # Tests that hang say where: what every thread waits for, twice, and then they end instead of using up the job's time.
+          (
+            sleep 1500
+            for p in $(jcmd | awk '/GradleWorkerMain/ {print $1}'); do
+              jstack -l "$p"; sleep 5; jstack -l "$p"
+              if [ "$RUNNER_OS" = "Windows" ]; then taskkill //F //PID "$p"; else kill -9 "$p"; fi
+            done
+          ) > "$RUNNER_TEMP/hanging-tests.txt" 2>&1 &
+          watcher=$!
+          result=0; ./gradlew --no-daemon --console=plain :desktop:test || result=$?
+          kill "$watcher" 2>/dev/null || true
+          cat "$RUNNER_TEMP/hanging-tests.txt"
+          exit "$result"
 
       # A skipped volume test would look like a pass: only the Mac's own eject test may be left out on Windows.
       - name: Test results

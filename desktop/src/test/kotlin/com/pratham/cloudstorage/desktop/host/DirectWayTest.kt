@@ -125,7 +125,8 @@ class DirectWayTest {
             else if (cuts == 1 && it < 50L * MB) for (n in 1..200) { if (way.ready) break; Thread.sleep(50) }
         }
         assertEquals(film.size, cloud.download(path(film.name), film.size, out, true)); assertEquals(film.hash(), out.hash()); assertEquals(2, cuts)
-        assertTrue(wire.made.get() >= 3, "made ${wire.made}"); assertTrue(relayed() < 60L * MB, "the relay carried ${relayed()}")
+        // After the second cut the relay may have sent the last part before a third link is asked for.
+        assertTrue(wire.made.get() >= 2, "made ${wire.made}"); assertTrue(relayed() < 60L * MB, "the relay carried ${relayed()}")
         // Sending: the parts that were on their way are sent again.
         var cut = false
         cloud.upload(Large("sent.mp4", 80L * MB), path(), { sent, _ -> if (sent > 30L * MB && !cut) { cut = true; wire.cut() } })

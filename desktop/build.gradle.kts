@@ -47,7 +47,13 @@ require(Regex("[1-9]\\d{0,2}\\.\\d{1,3}\\.\\d{1,5}").matches(desktopVersion)) { 
 // The drive tests run on real volumes in CI; its log is all there is to see why one failed.
 // Classes side by side, each in a process of its own. Not in CI, where the drive tests share real volumes.
 tasks.withType<Test>().configureEach { if (System.getenv("CI") == null) maxParallelForks = 3 }
-tasks.withType<Test>().configureEach { testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }
+tasks.withType<Test>().configureEach {
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        // One that hangs can only be found when its name was said before it began.
+        if (System.getenv("CI") != null) events("started")
+    }
+}
 
 // The look of the phone app: its colours, type, icons, the weather, the loading screen and the words of the history. One copy, in :app; these files use no Android.
 // What needs the system (font files, "reduce motion") is written twice, under the same names.
