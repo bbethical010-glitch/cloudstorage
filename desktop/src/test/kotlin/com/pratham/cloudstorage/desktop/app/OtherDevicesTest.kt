@@ -214,7 +214,7 @@ class OtherDevicesTest {
         val rest = app.on { view.moving.first { it.files > 3 } }; app.on { stopMoving(rest.id) }; app.waitFor("only what moved") { moving.isEmpty() }
         assertTrue(TransferManager.snapshot.value.items.count { it.source == TransferSource.OTHER_DEVICE && !it.isDownload && it.status == com.pratham.cloudstorage.TransferStatus.CANCELLED } > 3)
         app.on { removeData() }; app.waitFor("nothing") { phase == Phase.SETUP && far.devices.isEmpty() }
-        assertTrue(File(temporary.root, "practice/data").walk().filter { it.isFile }.none { "Laptop" in it.readText() }); assertFalse(File(temporary.root, "practice/data/practice-devices-key").exists())
+        assertTrue(File(temporary.root, "practice/data").walk().filter { it.isFile && it.name != "in-use" /* Locked by the app; Windows lets nobody read it. */ }.none { "Laptop" in it.readText() }); assertFalse(File(temporary.root, "practice/data/practice-devices-key").exists())
         assertIs<Phase>(app.view.phase)
     }
 
