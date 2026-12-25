@@ -44,7 +44,7 @@ jobs:
         run: |
           # Tests that hang say where: what every thread waits for, twice, and then they end instead of using up the job's time.
           (
-            sleep 1500
+            sleep 1920
             for p in $(jcmd | awk '/GradleWorkerMain/ {print $1}'); do
               jstack -l "$p"; sleep 5; jstack -l "$p"
               if [ "$RUNNER_OS" = "Windows" ]; then taskkill //F //PID "$p"; else kill -9 "$p"; fi
