@@ -21,10 +21,10 @@ import com.pratham.cloudstorage.OtherDevice
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 
-private class Choice(val icon: ImageVector, val name: String, val go: () -> Unit)
+internal class Choice(val icon: ImageVector, val name: String, val go: () -> Unit)
 
 @Composable
-private fun Choices(all: List<Choice>, busy: Boolean) = Rows(all.map { choice -> { ListRow(48.dp, 14.dp, 12.dp, onClick = { if (!busy) choice.go() }) { Ic(choice.icon, 19.dp); Head(choice.name, 17f, Modifier.weight(1f)) } } })
+internal fun Choices(all: List<Choice>, busy: Boolean) = Rows(all.map { choice -> { ListRow(48.dp, 14.dp, 12.dp, onClick = { if (!busy) choice.go() }) { Ic(choice.icon, 19.dp); Head(choice.name, 17f, Modifier.weight(1f)) } } })
 
 /** Questions about other devices: adding one, and what to do with its files. */
 @Composable
@@ -62,35 +62,38 @@ internal fun AskedAboutDevice(ask: FarAsk, view: View, acts: Acts) {
 
         is FarAsk.FileMenu -> { val file = ask.file; val device = ask.device
             Question(file.name, (if (file.isFolder) "Folder" else Words.size(file.size)) + " · On ${device.name}", acts, end = { Btn("Close", no) }) { Choices(listOfNotNull(
+                Choice(Lucide.Eye, "Look at it here") { acts.open(file, listOf(file), device) }.takeIf { Shown.can(file, true) && device.may("DOWNLOAD") },
                 Choice(Lucide.ExternalLink, "Open the copy on this computer") { acts.openCopy(device, file) }.takeIf { ask.saved },
                 Choice(Lucide.Folder, if (view.mac) "Show the copy in Finder" else "Show the copy in File Explorer") { acts.showCopy(device, file) }.takeIf { ask.saved },
                 Choice(Lucide.Download, "Save to this computer") { acts.save(device, file) }.takeIf { !file.isFolder && !ask.saved && device.may("DOWNLOAD") },
                 Choice(Lucide.Pencil, "Rename") { acts.ask(FarAsk.Rename(device, file)) }.takeIf { device.may("RENAME") },
-                Choice(Lucide.FolderInput, "Move to another folder") { acts.ask(FarAsk.Move(device, file)) }.takeIf { device.may("RENAME") },
-                Choice(Lucide.Trash2, "Move to the Bin of ${device.name}") { acts.ask(FarAsk.Delete(device, file)) }.takeIf { device.may("DELETE") }), busy) } }
+                Choice(Lucide.FolderInput, "Move to another folder") { acts.ask(FarAsk.Move(device, listOf(file))) }.takeIf { device.may("RENAME") },
+                Choice(Lucide.Trash2, "Move to the Bin of ${device.name}") { acts.ask(FarAsk.Delete(device, listOf(file))) }.takeIf { device.may("DELETE") }), busy) } }
         is FarAsk.NewFolder -> Typing("New folder on ${ask.device.name}", "Its name", "", "Make it", view, acts) { acts.farMakeFolder(ask, it) }
         is FarAsk.Rename -> Typing("Rename", "New name", ask.file.name, "Rename", view, acts) { acts.farRename(ask, it) }
-        is FarAsk.Delete -> Question("Delete it on ${ask.device.name}?", "“${ask.file.name}” moves to the Bin of ${ask.device.name}. You can put it back there for 30 days.", acts,
+        is FarAsk.Delete -> Question(if (ask.files.size == 1) "Delete it on ${ask.device.name}?" else "Delete ${ask.files.size} on ${ask.device.name}?", ask.files.singleOrNull()?.let { "“${it.name}” moves to the Bin of ${ask.device.name}. You can put it back there for 30 days." } ?: "They move to the Bin of ${ask.device.name}. You can put them back there for 30 days.", acts,
             end = { Btn("Cancel", no); Yes("Move to its Bin", !busy) { acts.farDelete(ask) } })
         is FarAsk.SavedBefore -> Question("You already saved this", "“${ask.file.name}” is in your Downloads folder and hasn’t changed since.", acts,
             end = { Btn("Save another copy", { acts.save(ask.device, ask.file, again = true) }); Yes("Show it", !busy) { acts.showCopy(ask.device, ask.file) } })
-        is FarAsk.Move -> MoveTo(ask, view, acts)
+        is FarAsk.Move -> MoveTo(ask.files, ask.device.name, view, acts, { acts.farFolders(ask.device, it) }) { acts.farMove(ask, it) }
     }
 }
 
+/** Which folder to move [files] into. [home] is what the drive is called; [load] shows the folders in one, [done] moves them. */
 @Composable
-private fun MoveTo(ask: FarAsk.Move, view: View, acts: Acts) {
-    val from = LocalCloud.parentOf(ask.file.path); val far = view.far; val shown = far.targets
-    LaunchedEffect(Unit) { acts.farFolders(ask.device, from) }
-    Question("Move “${ask.file.name}”", "To ${far.target.ifEmpty { ask.device.name }.replace("/", " / ")}", acts, problem = view.askProblem,
-        end = { Btn("Cancel", { acts.ask(null) }); Yes(if (far.target == from) "It’s already here" else "Move here", !view.working && far.target != from && shown is Loaded.Here) { acts.farMove(ask, far.target) } }) {
+internal fun MoveTo(files: List<CloudFile>, home: String, view: View, acts: Acts, load: (String) -> Unit, done: (String) -> Unit) {
+    // Files that were searched for can come from many folders.
+    val from = files.map { LocalCloud.parentOf(it.path) }.distinct().singleOrNull(); val shown = view.targets; val moved = files.mapTo(HashSet()) { it.path }
+    LaunchedEffect(Unit) { load(from.orEmpty()) }
+    Question(files.singleOrNull()?.let { "Move “${it.name}”" } ?: "Move ${files.size} items", "To ${view.target.ifEmpty { home }.replace("/", " / ")}", acts, problem = view.askProblem,
+        end = { Btn("Cancel", { acts.ask(null) }); Yes(if (view.working) "Moving…" else if (view.target == from) (if (files.size == 1) "It’s already here" else "They’re already here") else "Move here", !view.working && view.target != from && shown is Loaded.Here) { done(view.target) } }) {
         Column(Modifier.fillMaxWidth().heightIn(max = 280.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
-            if (far.target.isNotEmpty()) Btn("Up one folder", { acts.farFolders(ask.device, LocalCloud.parentOf(far.target)) }, icon = Lucide.ArrowLeft)
+            if (view.target.isNotEmpty()) Btn("Up one folder", { load(LocalCloud.parentOf(view.target)) }, icon = Lucide.ArrowLeft)
             when (shown) {
                 is Loaded.Loading -> AMoment()
-                is Loaded.Failed -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { Say("Its folders didn’t come up.", 16f, Modifier.weight(1f)); ReportLink(acts, shown.problem); Btn("Try again", { acts.farFolders(ask.device, far.target) }) }
-                is Loaded.Here -> { val folders = shown.value.filter { it != ask.file.path }
-                    if (folders.isEmpty()) Say("No folders in here.", 16f) else Rows(folders.map { path -> { ListRow(48.dp, 14.dp, 12.dp, onClick = { acts.farFolders(ask.device, path) }) { Ic(Lucide.Folder, 19.dp); Head(path.substringAfterLast('/'), 17f, Modifier.weight(1f), maxLines = 1); Ic(Lucide.ChevronRight, 18.dp, quiet) } } }) }
+                is Loaded.Failed -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { Say("Its folders didn’t come up.", 16f, Modifier.weight(1f)); ReportLink(acts, shown.problem); Btn("Try again", { load(view.target) }) }
+                is Loaded.Here -> { val folders = shown.value.filter { it !in moved }
+                    if (folders.isEmpty()) Say("No folders in here.", 16f) else Rows(folders.map { path -> { ListRow(48.dp, 14.dp, 12.dp, onClick = { load(path) }) { Ic(Lucide.Folder, 19.dp); Head(path.substringAfterLast('/'), 17f, Modifier.weight(1f), maxLines = 1); Ic(Lucide.ChevronRight, 18.dp, quiet) } } }) }
             }
         }
     }

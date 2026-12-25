@@ -15,6 +15,8 @@ dependencies {
     // The code behind "Show code"; the same version the phone's scanner library brings.
     implementation("com.google.zxing:core:3.4.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.7.3")
+    // Draws PDFs in the window, in plain Java. Nothing of it is on the way of anything else.
+    implementation("org.apache.pdfbox:pdfbox:3.0.8")
     // Win32 volume calls (drive letters, volume GUIDs, drive types), DPAPI and the macOS Keychain.
     implementation("net.java.dev.jna:jna-platform:5.14.0")
 
@@ -82,6 +84,7 @@ tasks.named<Test>("test") {
     dependsOn(":relay:installDist")
     inputs.dir(relay)
     systemProperty("enablit.relay.lib", relay.get().asFile.path)
+    systemProperty("pdfbox.fontcache", temporaryDir.path) // Or the list of fonts ends up in the home folder.
     // What the installer holds, for the check that its licences are listed (LicencesTest).
     val bundled = configurations.named("runtimeClasspath")
     inputs.files(bundled)

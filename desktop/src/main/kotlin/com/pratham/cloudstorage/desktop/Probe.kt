@@ -1,6 +1,7 @@
 package com.pratham.cloudstorage.desktop
 
 import com.pratham.cloudstorage.desktop.app.AppMode
+import com.pratham.cloudstorage.desktop.app.LookCheck
 import com.pratham.cloudstorage.desktop.drives.DriveInfo
 import com.pratham.cloudstorage.desktop.drives.Drives
 import com.pratham.cloudstorage.desktop.host.DirectCheck
@@ -50,9 +51,11 @@ private fun probe(println: (String) -> Unit): Int {
     println("direct …")
     val direct = runCatching { DirectCheck.run() }
     println("direct " + direct.fold({ "ok=true $it" }, { "ok=false ${generateSequence(it) { e -> e.cause }.take(6).joinToString(" < ") { e -> "${e.javaClass.name}: ${e.message}" }}" }))
+    val look = runCatching { LookCheck.run() }
+    println("look " + look.fold({ "ok=true $it" }, { "ok=false ${generateSequence(it) { e -> e.cause }.take(6).joinToString(" < ") { e -> "${e.javaClass.name}: ${e.message}" }}" }))
     val secure = secureConnection()
     println("secureConnection $secure")
-    return if (drives.isSuccess && key.ok && node.isSuccess && direct.isSuccess && !secure.startsWith("ok=false")) 0 else 1
+    return if (drives.isSuccess && key.ok && node.isSuccess && direct.isSuccess && look.isSuccess && !secure.startsWith("ok=false")) 0 else 1
 }
 
 /**

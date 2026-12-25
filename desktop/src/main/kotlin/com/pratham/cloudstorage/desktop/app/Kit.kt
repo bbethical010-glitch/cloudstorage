@@ -243,6 +243,13 @@ fun Segments(names: List<String>, chosen: Int, modifier: Modifier = Modifier, ev
     }
 }
 
+/** The box that says whether something is chosen; what it sits in is what gets pressed. */
+@Composable
+fun Mark(on: Boolean) {
+    val c = GraphiteTheme.colors; val shape = RoundedCornerShape(5.dp)
+    Box(Modifier.size(22.dp).clip(shape).background(if (on) c.secondary else c.surface).border(outlined(), shape), Alignment.Center) { if (on) Ic(Lucide.Check, 15.dp, c.onSecondary) }
+}
+
 @Composable
 fun Dot(color: Color) = Box(Modifier.size(11.dp).clip(CircleShape).background(color))
 
@@ -298,7 +305,7 @@ fun StepMark(done: Boolean, now: Boolean, number: String, size: Dp = 30.dp) {
 
 /** A folder: a card with a tab on its top edge. */
 @Composable
-fun FolderCard(name: String, sub: String?, fill: Color, modifier: Modifier = Modifier, enabled: Boolean = true, tall: Boolean = false, onClick: () -> Unit) {
+fun FolderCard(name: String, sub: String?, fill: Color, modifier: Modifier = Modifier, enabled: Boolean = true, tall: Boolean = false, chosen: Boolean? = null, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }; val hover by source.collectIsHoveredAsState()
     val shape: Shape = RoundedCornerShape(0.dp, 6.dp, 6.dp, 6.dp)
     Box(modifier.padding(top = 9.dp).focusLine(source, 6.dp)) {
@@ -306,7 +313,7 @@ fun FolderCard(name: String, sub: String?, fill: Color, modifier: Modifier = Mod
         val c = GraphiteTheme.colors
         Column(Modifier.fillMaxWidth().then(if (tall) Modifier.fillMaxHeight() else Modifier).clip(shape).background(fill).background(if (hover && enabled) c.text.copy(alpha = .05f) else Color.Transparent)
             .border(outlined(), shape).press(source, enabled, onClick = onClick).padding(15.dp, 13.dp), Arrangement.Center) {
-            Head(name, 17.5f, maxLines = 1, line = 1.35f)
+            Row(verticalAlignment = Alignment.CenterVertically) { Head(name, 17.5f, Modifier.weight(1f), maxLines = 1, line = 1.35f); if (chosen != null) Mark(chosen) }
             Say(sub ?: " ", 14.5f, color = c.text, maxLines = 1)
         }
         Box(Modifier.offset(Line, 0.dp).size(60.dp, Line).background(fill)) // Opens the tab into the card.

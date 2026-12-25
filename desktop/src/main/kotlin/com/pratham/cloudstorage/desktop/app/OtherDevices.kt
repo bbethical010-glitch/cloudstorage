@@ -60,9 +60,6 @@ class FarView {
     var words by mutableStateOf("")
     /** Files in this folder that are on this computer already. */
     var saved by mutableStateOf<Set<String>>(emptySet())
-    /** Choosing where to move something: a folder and the ones in it. */
-    var target by mutableStateOf("")
-    var targets by mutableStateOf<Loaded<List<String>>>(Loaded.Loading)
     val device get() = devices.firstOrNull { it.id == open }
 }
 
@@ -76,8 +73,8 @@ sealed interface FarAsk : Ask {
     data class FileMenu(val device: DeviceCard, val file: CloudFile, val saved: Boolean) : FarAsk
     data class NewFolder(val device: DeviceCard, val folder: String) : FarAsk
     data class Rename(val device: DeviceCard, val file: CloudFile) : FarAsk
-    data class Move(val device: DeviceCard, val file: CloudFile) : FarAsk
-    data class Delete(val device: DeviceCard, val file: CloudFile) : FarAsk
+    data class Move(val device: DeviceCard, val files: List<CloudFile>) : FarAsk
+    data class Delete(val device: DeviceCard, val files: List<CloudFile>) : FarAsk
     data class SavedBefore(val device: DeviceCard, val file: CloudFile) : FarAsk
 }
 
@@ -214,6 +211,7 @@ internal class OtherDevices(
 
     /** Opens the files of a device; null is this computer. */
     fun choose(id: String?) {
+        view.choosing = false; view.chosen = emptyList()
         far.words = ""; far.saved = emptySet(); far.folder = ""; far.files = FarFiles.Loading; far.open = id
         if (id == null) { loading?.cancel(); return }
         view.page = Page.FILES
@@ -221,7 +219,7 @@ internal class OtherDevices(
         // So that the first file finds the direct link made.
         scope.launch(Dispatchers.IO) { store.get(id)?.takeIf { it.sealed != null }?.let { way(it.relay, id).want() } }
     }
-    fun openFolder(path: String) { far.words = ""; far.saved = emptySet(); far.folder = path; far.files = FarFiles.Loading; load() }
+    fun openFolder(path: String) { view.choosing = false; view.chosen = emptyList(); far.words = ""; far.saved = emptySet(); far.folder = path; far.files = FarFiles.Loading; load() }
     fun reload() { far.files = FarFiles.Loading; load(); far.open?.let(::describe) }
     /** Coming back to the page: what was there shows at once and is read again behind it. */
     fun comeBack() { if (far.open != null) load(quietly = far.files is FarFiles.Here); look() }
@@ -242,7 +240,7 @@ internal class OtherDevices(
                 trouble(failure, store.get(id)?.name.orEmpty())
             }
             far.files = got
-            if (got is FarFiles.Here) { online[id] = true; show(); mark(id, got.files) }
+            if (got is FarFiles.Here) { online[id] = true; show(); view.chosen = view.chosen.filter { it in got.files }; mark(id, got.files) }
         }
     }
 
@@ -317,28 +315,37 @@ internal class OtherDevices(
         change(ask.device) { it.rename(path(LocalCloud.parentOf(ask.file.path)), ask.file.name, new) }
         if (inside) openFolder(LocalCloud.parentOf(ask.file.path))
     }
-    suspend fun move(ask: FarAsk.Move, to: String) { left(ask.device, ask.file) { it.move(path(ask.file.path), path(to)) } }
-    suspend fun delete(ask: FarAsk.Delete) { left(ask.device, ask.file) { it.delete(path(ask.file.path)) } }
-    /** [file] is no longer where it was. A folder that is open then gives way to the one it was in. */
-    private suspend fun left(device: DeviceCard, file: CloudFile, work: (OtherCloud) -> Unit) {
-        val inside = far.open == device.id && far.folder == file.path
-        change(device, work)
-        if (inside) openFolder(LocalCloud.parentOf(file.path))
+    suspend fun move(ask: FarAsk.Move, to: String) { left(ask.device, ask.files) { cloud, file -> cloud.move(path(file.path), path(to)) } }
+    suspend fun delete(ask: FarAsk.Delete) { left(ask.device, ask.files) { cloud, file -> cloud.delete(path(file.path)) } }
+    /** The [files] are no longer where they were. A folder that is open then gives way to the one it was in. */
+    private suspend fun left(device: DeviceCard, files: List<CloudFile>, work: (OtherCloud, CloudFile) -> Unit) {
+        val inside = files.firstOrNull { far.open == device.id && far.folder == it.path }
+        change(device) { cloud -> files.forEach { work(cloud, it) } }
+        if (inside != null) openFolder(LocalCloud.parentOf(inside.path))
     }
 
     private var choosing: Job? = null
     /** The folders in [folder], to move something into. */
     fun folders(device: DeviceCard, folder: String) {
-        far.target = folder; far.targets = Loaded.Loading
+        view.target = folder; view.targets = Loaded.Loading
         choosing?.cancel()
         choosing = scope.launch {
-            far.targets = try { Loaded.Here(asking(device.id) { to -> to.cloud.list(path(folder)) }.filter { it.directory && !it.name.startsWith(".") && it.path != VaultPathPolicy.VAULT_FOLDER }.map { it.path }.sortedBy { it.lowercase() }) }
+            view.targets = try { Loaded.Here(asking(device.id) { to -> to.cloud.list(path(folder)) }.filter { it.directory && !it.name.startsWith(".") && it.path != VaultPathPolicy.VAULT_FOLDER }.map { it.path }.sortedBy { it.lowercase() }) }
                 catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) {
                     DebugEventLogger.failure("OTHER_DEVICE_FOLDERS", failure)
                     Loaded.Failed(AppProblem("Another device's folders can't be shown", "OTHER_DEVICE_FOLDERS ${(failure as? FarProblem)?.code ?: failure::class.simpleName}", screen = "other device"))
                 }
         }
     }
+
+    // ---- Looking at files here, without keeping them ----
+
+    /** Larger ones than this take the direct way between the devices, and are listed there like any other. */
+    private val LOOKED_AT = 4L * 1024 * 1024
+    /** Whether the device makes small pictures; asked of it when it was opened. */
+    suspend fun picture(device: DeviceCard, file: CloudFile, pixels: Int): ByteArray? = if (store.get(device.id)?.pictures != true) null else asking(device.id) { it.cloud.picture(file.path, pixels) }
+    suspend fun read(device: DeviceCard, file: CloudFile): ByteArray = asking(device.id) { to -> java.io.ByteArrayOutputStream().also { to.cloud.download(path(file.path), file.size, it, counted = file.size > LOOKED_AT) }.toByteArray() }
+    suspend fun beginning(device: DeviceCard, file: CloudFile, bytes: Int): ByteArray = asking(device.id) { it.cloud.beginning(file.path, file.size, bytes) }
 
     // ---- Saving and sending ----
 
@@ -351,18 +358,34 @@ internal class OtherDevices(
     /** The copy on this computer of a file that was saved before. */
     suspend fun copy(device: DeviceCard, file: CloudFile): Path = withContext(Dispatchers.IO) { copyOf(device.id, file) } ?: throw java.nio.file.NoSuchFileException("")
 
+    private fun keep(from: Connection, device: DeviceCard, file: CloudFile, saved: (String?) -> Unit, ended: () -> Unit = {}) =
+        transfers.save(from.cloud, path(file.path), file.name, file.size, { InDownloads(downloads(), file.name, file.size) }, "Downloads", device.name,
+            saved = { place ->
+                if (place != null) data().savedFiles.remember(device.id, file.path, file.size, file.changedAt, place)
+                scope.launch { if (far.open == device.id) far.saved = far.saved + file.path; saved(place) }
+            }) { failed(from.device, it, "Couldn’t save “${short(file.name)}”", "A file from another device wasn't saved", "OTHER_DEVICE_SAVE"); ended() }
+
+    /** Several at once. What is on this computer already is not fetched again. */
+    fun saveAll(device: DeviceCard, files: List<CloudFile>) { scope.launch {
+        try {
+            val new = withContext(Dispatchers.IO) { files.filter { !it.isFolder && copyOf(device.id, it) == null } }
+            if (new.isEmpty()) { view.toast = Toast("These are in your Downloads folder already"); return@launch }
+            var left = new.size; var arrived = 0; var last: String? = null
+            fun oneDone(place: String?) {
+                left--; if (place != null) { arrived++; last = place }
+                val show = last
+                if (left == 0 && show != null) view.toast = Toast("Saved in Downloads: ${Words.files(arrived)}", act = "Show them" to { showSaved(Paths.get(show)) })
+            }
+            asking(device.id) { from -> new.forEach { keep(from, device, it, ::oneDone) { scope.launch { oneDone(null) } } } }
+            onTheWay("Saving ${Words.files(new.size)}")
+        } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { saidNo(failure, device.name, "OTHER_DEVICE_SAVE", "Files from another device weren't saved") }
+    } }
+
     fun save(device: DeviceCard, file: CloudFile, again: Boolean = false) { scope.launch {
         try {
             if (!again && withContext(Dispatchers.IO) { copyOf(device.id, file) } != null) { view.ask = FarAsk.SavedBefore(device, file); return@launch }
             asking(device.id) { from ->
-                transfers.save(from.cloud, path(file.path), file.name, file.size, { InDownloads(downloads(), file.name, file.size) }, "Downloads", device.name,
-                    saved = { place ->
-                        if (place != null) data().savedFiles.remember(device.id, file.path, file.size, file.changedAt, place)
-                        scope.launch {
-                            if (far.open == device.id) far.saved = far.saved + file.path
-                            if (place != null) view.toast = Toast("Saved in Downloads: ${short(file.name)}", act = "Show it" to { showSaved(Paths.get(place)) })
-                        }
-                    }) { failed(from.device, it, "Couldn’t save “${short(file.name)}”", "A file from another device wasn't saved", "OTHER_DEVICE_SAVE") }
+                keep(from, device, file, { place -> if (place != null) view.toast = Toast("Saved in Downloads: ${short(file.name)}", act = "Show it" to { showSaved(Paths.get(place)) }) })
             }
             onTheWay("Saving ${short(file.name)}")
         } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { saidNo(failure, device.name, "OTHER_DEVICE_SAVE", "A file from another device wasn't saved") }

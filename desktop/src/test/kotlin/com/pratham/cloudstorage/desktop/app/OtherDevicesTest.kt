@@ -171,14 +171,21 @@ class OtherDevicesTest {
         app.on { ask(FarAsk.Rename(device, note)); farRename(view.ask as FarAsk.Rename, "a/b") }; app.waitFor("no slash") { askProblem != null }
         app.on { farRename(view.ask as FarAsk.Rename, "letter.txt") }; app.waitFor("the new name") { here?.contains("letter.txt") == true && ask == null }
         val letter = app.file("letter.txt")
-        app.on { ask(FarAsk.Move(device, letter)); farFolders(device, "") }; app.waitFor("the folders") { far.targets.orNull == listOf("Movies", "Trips", "Work") }
+        app.on { ask(FarAsk.Move(device, listOf(letter))); farFolders(device, "") }; app.waitFor("the folders") { targets.orNull == listOf("Movies", "Trips", "Work") }
         // Another folder is open by the time it is answered.
         app.on { val ask = view.ask as FarAsk.Move; view.far.folder = "Movies"; farMove(ask, "Trips") }; app.waitFor("the move") { here == listOf("film.mp4") && ask == null }; assertEquals("from the laptop", File(far, "Trips/letter.txt").readText())
         app.on { farFolder("Trips") }; app.waitFor("the folder") { here == listOf("letter.txt") }
         // Deleting the folder that is open leads to the one it is in.
-        app.on { ask(FarAsk.Delete(device, CloudFile("Trips", "Trips", true, 0, 0))); farDelete(view.ask as FarAsk.Delete) }; app.waitFor("it to be gone") { far.folder == "" && here == listOf("Movies", "Work", "Contract.pdf") }; assertFalse(File(far, "Trips").exists())
+        app.on { ask(FarAsk.Delete(device, listOf(CloudFile("Trips", "Trips", true, 0, 0)))); farDelete(view.ask as FarAsk.Delete) }; app.waitFor("it to be gone") { far.folder == "" && here == listOf("Movies", "Work", "Contract.pdf") }; assertFalse(File(far, "Trips").exists())
         val gone = CloudFile("gone.txt", "gone.txt", false, 5, 5)
         app.on { save(device, gone) }; app.waitFor("a no that can be reported") { toast?.problem != null }
+        // Several at once; what is here already is not fetched again, and small things can be looked at without keeping them.
+        app.on { ask(null); farFolder("Movies"); view.toast = null }; app.waitFor("the film") { here == listOf("film.mp4") }
+        app.on { chooseAll((view.far.files as FarFiles.Here).files); saveAll(device, view.chosen) }; app.waitFor("it to be saved") { toast?.text == "Saved in Downloads: 1 file" && !choosing }
+        app.on { saveAll(device, (view.far.files as FarFiles.Here).files) }; app.waitFor("not again") { toast?.text == "These are in your Downloads folder already" }; assertEquals(1, downloads.list()!!.size)
+        File(far, "Work/words.txt").writeText("looked at"); app.on { farFolder("Work") }; app.waitFor("the text") { here?.contains("words.txt") == true }; val words = app.file("words.txt")
+        app.on { open(words, listOf(words), device) }; assertIs<Ask.Show>(app.view.ask); assertEquals(listOf("looked at"), assertIs<Shown.Text>(runBlocking { app.look(words, device) }).lines); assertEquals(1, downloads.list()!!.size)
+        app.on { ask(null); view.toast = null; save(device, gone) }; app.waitFor("the no again") { toast?.problem != null }
         // Nobody's file or device in what goes to us.
         app.on { view.toast!!.problem!! }.let { assertFalse("Laptop" in it.title + it.code || "gone.txt" in it.title + it.code, "$it") }; assertTrue("gone.txt" in app.view.toast!!.text); assertTrue(leftovers().isEmpty())
     }
@@ -214,7 +221,7 @@ class OtherDevicesTest {
         val rest = app.on { view.moving.first { it.files > 3 } }; app.on { stopMoving(rest.id) }; app.waitFor("only what moved") { moving.isEmpty() }
         assertTrue(TransferManager.snapshot.value.items.count { it.source == TransferSource.OTHER_DEVICE && !it.isDownload && it.status == com.pratham.cloudstorage.TransferStatus.CANCELLED } > 3)
         app.on { removeData() }; app.waitFor("nothing") { phase == Phase.SETUP && far.devices.isEmpty() }
-        assertTrue(File(temporary.root, "practice/data").walk().filter { it.isFile }.none { "Laptop" in it.readText() }); assertFalse(File(temporary.root, "practice/data/practice-devices-key").exists())
+        assertTrue(File(temporary.root, "practice/data").walk().filter { it.isFile && it.name != "in-use" /* Locked by the app; Windows lets nobody read it. */ }.none { "Laptop" in it.readText() }); assertFalse(File(temporary.root, "practice/data/practice-devices-key").exists())
         assertIs<Phase>(app.view.phase)
     }
 

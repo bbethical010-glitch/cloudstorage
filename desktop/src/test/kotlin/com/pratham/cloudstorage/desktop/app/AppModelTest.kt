@@ -13,6 +13,12 @@ import com.pratham.cloudstorage.desktop.secrets.KeyUnavailable
 import com.pratham.cloudstorage.desktop.secrets.SecretSlot
 import com.pratham.cloudstorage.desktop.secrets.TestSecret
 import kotlinx.coroutines.asCoroutineDispatcher
+import com.pratham.cloudstorage.ListOrder
+import kotlinx.coroutines.runBlocking
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
+import java.nio.charset.Charset
+import javax.imageio.ImageIO
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -154,6 +160,64 @@ class AppModelTest {
         Files.move(stick.toPath(), away.toPath()); Thread.sleep(3_000); assertEquals(Stage.DriveRemoved, app.view.stage); Files.move(away.toPath(), stick.toPath()); app.waitFor("rest") { stage == Stage.Resting }
         assertFalse(app.view.phase == Phase.ON) // Coming back never turns on what was turned off.
         app.goOn(); assertEquals(link, app.view.link)
+    }
+
+    @Test fun `files are found, sorted, moved, chosen and looked at`() {
+        val app = model(relay())
+        fun put(name: String, ago: Long, bytes: ByteArray) = File(stick, name).apply { parentFile.mkdirs(); writeBytes(bytes); setLastModified(System.currentTimeMillis() - ago * 86_400_000) }
+        val photo = ByteArrayOutputStream().also { ImageIO.write(BufferedImage(900, 600, BufferedImage.TYPE_INT_RGB), "png", it) }.toByteArray()
+        put("note.txt", 3, "hello".toByteArray()); put("Photos/beach.jpg", 9, "not a photo".toByteArray()); put("Photos/lake.png", 1, photo); put("Work/Tax.pdf", 5, aPdf(2)); put("big.bin", 20, ByteArray(700_000)); put("Photos/._lake.png", 0, ByteArray(9))
+        app.setUp(); app.goOn(); app.on { go(Page.FILES) }
+        fun names() = app.on { view.files.orNull?.files?.map { it.name } }
+        fun file(name: String) = app.on { view.files.orNull!!.files.first { it.name == name } }
+        fun View.shows(vararg names: String) = files.orNull?.files?.map { it.name } == names.toList()
+
+        app.waitFor("by name") { shows("Photos", "Work", "big.bin", "note.txt") }
+        app.on { sortBy(ListOrder.NEWEST) }; app.waitFor("the newest") { shows("Photos", "Work", "note.txt", "big.bin") || shows("Work", "Photos", "note.txt", "big.bin") }
+        app.on { sortBy(ListOrder.LARGEST) }; app.waitFor("the largest") { files.orNull?.files?.filter { !it.isFolder }?.map { it.name } == listOf("big.bin", "note.txt") }
+        app.waitFor("the search") { counts("Photos") != null }
+        app.on { filter(Kind.RECENT) }; app.waitFor("recent files, none that are hidden") { shows("lake.png", "note.txt", "Tax.pdf", "beach.jpg", "big.bin") }
+        app.on { search("ta") }; app.waitFor("the one looked for") { shows("Tax.pdf") }; app.on { search("") }; app.waitFor("all") { files.orNull?.files?.size == 5 }
+
+        // Looked at, one after the other; what this window can't show opens elsewhere.
+        val seen = app.on { open(view.files.orNull!!.files[0], view.files.orNull!!.files, null); view.ask as Ask.Show }; assertEquals(listOf("lake.png", "note.txt", "Tax.pdf", "beach.jpg"), seen.files.map { it.name })
+        fun look(name: String) = runBlocking { app.look(seen.files.first { it.name == name }, null) }
+        assertEquals(900, assertIs<Shown.Photo>(look("lake.png")).picture.width); assertEquals(listOf("hello"), assertIs<Shown.Text>(look("note.txt")).lines)
+        assertIs<Shown.Pages>(look("Tax.pdf")).pdf.use { assertEquals(2, it.count); assertTrue(assertNotNull(it.page(1, 400)).width in 398..402); it.close(); assertNull(it.page(0, 400)) }
+        assertFalse("beach" in assertIs<Shown.Not>(look("beach.jpg")).problem.let { it.title + it.code })
+        assertEquals(320, assertNotNull(runBlocking { app.small(seen.files[0], null) }).width); assertNull(runBlocking { app.small(seen.files[3], null) })
+
+        // Favorites follow a file that is renamed or moved, and say when it is gone.
+        app.on { favorite(seen.files[0], true) }; app.waitFor("the favorite") { favorites == setOf("Photos/lake.png") }
+        app.on { filter(Kind.FAVORITES) }; app.waitFor("it in the list") { shows("lake.png") }
+        app.on { ask(Ask.Move(view.files.orNull!!.files)); folders("") }; app.waitFor("the folders") { targets.orNull?.toSet() == setOf("Photos", "Work") }
+        app.on { move((view.ask as Ask.Move).files, "Work") }; app.waitFor("it to follow") { ask == null && files.orNull?.files?.singleOrNull()?.path == "Work/lake.png" && favorites == setOf("Work/lake.png") }; assertTrue(File(stick, "Work/lake.png").exists())
+        File(stick, "Work/lake.png").delete(); app.on { reload() }; app.waitFor("it to be missed") { files.orNull?.files?.singleOrNull()?.gone == true }
+        app.on { favorite(view.files.orNull!!.files.single(), false) }; app.waitFor("none") { shows() && favorites.isEmpty() }
+
+        // Several at once. What can't go stays, and is said.
+        app.on { openFolder("") }; app.waitFor("the files") { files.orNull?.files?.size == 4 }
+        app.on { choose(view.files.orNull!!.files.first { it.name == "note.txt" }); choose(view.files.orNull!!.files.first { it.name == "big.bin" }); choose(view.files.orNull!!.files.first { it.name == "big.bin" }) }; assertEquals(listOf("note.txt"), app.view.chosen.map { it.name })
+        app.on { choose(view.files.orNull!!.files.first { it.name == "big.bin" }) }; File(stick, "Photos/note.txt").writeText("another")
+        app.on { move(view.chosen, "Photos") }; app.waitFor("one to stay") { toast?.text?.startsWith("1 of 2 moved. That folder already has") == true && toast?.problem != null && !choosing }
+        assertEquals("hello", File(stick, "note.txt").readText()); assertEquals("another", File(stick, "Photos/note.txt").readText()); assertEquals(700_000, File(stick, "Photos/big.bin").length())
+        app.waitFor("it to be gone here") { shows("Photos", "Work", "note.txt") || shows("Work", "Photos", "note.txt") }; val note = file("note.txt")
+        app.on { ask(Ask.Move(listOf(note))); move(listOf(note), "Photos") }; app.waitFor("why not") { askProblem == "That folder already has something with this name." }
+        app.on { ask(null); chooseAll(view.files.orNull!!.files.filter { it.name != "Photos" }); toBin(view.chosen) }; app.waitFor("both in the Bin") { shows("Photos") && !choosing }
+        app.on { openFolder("Photos"); showPictures(true); choosing(true) }; assertTrue(app.view.choosing); app.on { go(Page.HOME) }; assertFalse(app.view.choosing)
+
+        // The drive goes away under an open question; the way it is shown is kept.
+        app.on { go(Page.FILES); openFolder("Photos") }; app.waitFor("the photos") { files.orNull?.files?.any { it.name == "beach.jpg" } == true }
+        app.on { open(view.files.orNull!!.files.first { it.name == "beach.jpg" }, view.files.orNull!!.files, null) }; Files.move(stick.toPath(), away.toPath()); app.waitFor("it to close") { !driveHere && ask == null }
+        Files.move(away.toPath(), stick.toPath()); val where = names(); assertTrue(where == null || "beach.jpg" in where)
+    }
+
+    @Test fun `the check of the installed app draws a photo and a PDF`() = assertTrue("pdf=300x" in LookCheck.run(), LookCheck.run())
+
+    @Test fun `text is read however it was written`() {
+        for (set in listOf(Charsets.UTF_8, Charsets.UTF_16, Charset.forName("windows-1252"))) assertEquals(listOf("Käse", "für 3 €"), Shown.lines("Käse\r\nfür 3 €".toByteArray(set)), set.name())
+        assertEquals(listOf("für "), Shown.lines("für €".toByteArray().dropLast(1).toByteArray())) // Cut in the middle of a letter.
+        assertEquals(listOf(1_000, 1_000, 500), Shown.lines(ByteArray(2_500) { 'a'.code.toByte() }).map { it.length }); assertEquals(listOf(""), Shown.lines(ByteArray(0)))
     }
 
     @Test fun `the loading screen is for whoever opens Enablit, not for a start with the computer`() {

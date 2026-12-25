@@ -3,8 +3,10 @@ package com.pratham.cloudstorage.desktop.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.ListOrder
 import com.pratham.cloudstorage.desktop.drives.DriveInfo
 import com.pratham.cloudstorage.desktop.host.NewVersion
 import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
@@ -35,7 +37,10 @@ sealed interface Loaded<out T> {
 }
 val <T> Loaded<T>.orNull: T? get() = (this as? Loaded.Here)?.value
 
-enum class Kind { ALL, PHOTOS, DOCUMENTS }
+enum class Kind(val says: String) { ALL("All"), RECENT("Recent"), FAVORITES("Favorites"), PHOTOS("Photos"), DOCUMENTS("Documents");
+    /** Comes in an order of its own: the newest file, or the newest favorite, first. */
+    val ordered get() = this == RECENT || this == FAVORITES
+}
 enum class Mission { OPEN, SEND, SHARE }
 
 sealed interface Ask {
@@ -52,6 +57,11 @@ sealed interface Ask {
     object NewFolder : Ask
     data class ShareFile(val file: CloudFile) : Ask
     data class StopFile(val item: Moving) : Ask
+    object Sort : Ask
+    data class Move(val files: List<CloudFile>) : Ask
+    data class ToBin(val files: List<CloudFile>) : Ask
+    /** Looking at files in this window, one after the other, beginning with the one at [at]. [device]: null is this computer. */
+    data class Show(val files: List<CloudFile>, val at: Int, val device: DeviceCard?) : Ask
     object Invite : Ask
     data class Invited(val name: String, val password: String) : Ask
     data class InviteCode(val name: String, val password: String) : Ask
@@ -137,6 +147,16 @@ class View {
     var words by mutableStateOf("")
     var kind by mutableStateOf(Kind.ALL)
     var counts by mutableStateOf<(String) -> Int?>({ null })
+    var order by mutableStateOf(ListOrder.NAME)
+    /** Files as cards with their pictures instead of rows. */
+    var asPictures by mutableStateOf(false)
+    var favorites by mutableStateOf<Set<String>>(emptySet())
+    /** Several files are being chosen, here or on the device that is open. */
+    var choosing by mutableStateOf(false)
+    var chosen by mutableStateOf<List<CloudFile>>(emptyList())
+    /** Where to move something: a folder and the ones in it. */
+    var target by mutableStateOf("")
+    var targets by mutableStateOf<Loaded<List<String>>>(Loaded.Loading)
     /** The files of other devices. */
     val far = FarView()
     /** Files can be dropped now: on this computer's drive, or on the device that is open. */
@@ -180,7 +200,25 @@ interface Acts {
     fun reload() {}
     fun pickFiles() {}
     fun addFiles(files: List<Path>) {}
+    /** Shows it in this window when it can, with the others in [among] to go on to; else opens it as [openFile] does. */
+    fun open(file: CloudFile, among: List<CloudFile>, device: DeviceCard?) {}
+    /** In the program this computer uses for it. */
     fun openFile(file: CloudFile) {}
+    /** What to show of a file. Null only where there is no app behind the screen. */
+    suspend fun look(file: CloudFile, device: DeviceCard?): Shown? = null
+    /** The small picture of a photo, if it has one. */
+    suspend fun small(file: CloudFile, device: DeviceCard?): ImageBitmap? = null
+    fun sortBy(order: ListOrder) {}
+    fun showPictures(on: Boolean) {}
+    fun favorite(file: CloudFile, on: Boolean) {}
+    fun choosing(on: Boolean) {}
+    /** Into the chosen ones, or out again. */
+    fun choose(file: CloudFile) {}
+    fun chooseAll(files: List<CloudFile>) {}
+    /** The folders to choose from, for moving something. */
+    fun folders(folder: String) {}
+    fun move(files: List<CloudFile>, folder: String) {}
+    fun toBin(files: List<CloudFile>) {}
     fun showInFolder(file: CloudFile) {}
     fun rename(file: CloudFile, name: String) {}
     fun makeFolder(name: String) {}
@@ -208,6 +246,7 @@ interface Acts {
     fun farDelete(what: FarAsk.Delete) {}
     /** [again]: also when it was saved before. */
     fun save(device: DeviceCard, file: CloudFile, again: Boolean = false) {}
+    fun saveAll(device: DeviceCard, files: List<CloudFile>) {}
     fun openCopy(device: DeviceCard, file: CloudFile) {}
     fun showCopy(device: DeviceCard, file: CloudFile) {}
     fun forgetNotFinished(id: String) {}

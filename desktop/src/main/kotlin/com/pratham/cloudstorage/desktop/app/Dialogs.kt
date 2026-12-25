@@ -47,6 +47,7 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.pratham.cloudstorage.DebugEventLogger
+import com.pratham.cloudstorage.ListOrder
 import com.pratham.cloudstorage.ProblemKind
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
@@ -110,11 +111,20 @@ fun Asked(view: View, acts: Acts) {
 
         is Ask.FileMenu -> { val file = ask.file
             Question(file.name, if (file.isFolder) null else "${Words.size(file.size)} · ${Words.day(file.changedAt)}", acts, end = { Btn("Close", no) }) {
-                val rows = listOf<Triple<ImageVector, String, () -> Unit>>(Triple(Lucide.ExternalLink, "Open") { if (file.isFolder) { no(); acts.openFolder(file.path) } else acts.openFile(file) },
-                    Triple(Lucide.Link, "Share a link") { acts.ask(Ask.ShareFile(file)) }, Triple(Lucide.Pencil, "Rename") { acts.ask(Ask.Rename(file)) },
-                    Triple(Lucide.Folder, if (view.mac) "Show in Finder" else "Show in File Explorer") { acts.showInFolder(file) }, Triple(Lucide.Trash2, "Move to Bin") { acts.toBin(file) })
-                Rows(rows.map { (icon, name, go) -> { ListRow(48.dp, 14.dp, 12.dp, onClick = { if (!busy) go() }) { Ic(icon, 19.dp); Head(name, 17f, Modifier.weight(1f)) } } })
+                val shown = Shown.can(file, false); val favorite = file.path in view.favorites
+                Choices(listOfNotNull(
+                    if (file.isFolder) Choice(Lucide.FolderOpen, "Open") { no(); acts.openFolder(file.path) } else if (shown) Choice(Lucide.Eye, "Open") { acts.open(file, listOf(file), null) } else null,
+                    Choice(Lucide.ExternalLink, if (shown) "Open in your usual program" else "Open") { acts.openFile(file) }.takeIf { !file.isFolder },
+                    Choice(Lucide.Link, "Share a link") { acts.ask(Ask.ShareFile(file)) },
+                    Choice(Lucide.Star, if (favorite) "Remove from Favorites" else "Add to Favorites") { acts.favorite(file, !favorite) },
+                    Choice(Lucide.Pencil, "Rename") { acts.ask(Ask.Rename(file)) }, Choice(Lucide.FolderInput, "Move to another folder") { acts.ask(Ask.Move(listOf(file))) },
+                    Choice(Lucide.Folder, if (view.mac) "Show in Finder" else "Show in File Explorer") { acts.showInFolder(file) }, Choice(Lucide.Trash2, "Move to Bin") { acts.toBin(file) }), busy)
             } }
+        is Ask.Move -> MoveTo(ask.files, view.drive.name, view, acts, acts::folders) { acts.move(ask.files, it) }
+        is Ask.ToBin -> Question("Move ${ask.files.size} items to the Bin?", "You can put them back for 30 days.", acts, end = { Btn("Cancel", no); Yes(if (busy) "Moving…" else "Move to Bin", !busy) { acts.toBin(ask.files) } })
+        Ask.Sort -> Question("What comes first?", acts = acts, end = { Btn("Close", no) }) { val all = listOf(ListOrder.NAME, ListOrder.NEWEST, ListOrder.LARGEST)
+            Pick(listOf("By name, A to Z", "The newest", "The largest"), all.indexOf(view.order)) { acts.sortBy(all[it]) } }
+        is Ask.Show -> Viewer(ask, view, acts)
         is Ask.Rename -> Typing("Rename", "New name", ask.file.name, "Rename", view, acts) { acts.rename(ask.file, it) }
         Ask.NewFolder -> Typing("New folder", "Its name", "", "Make it", view, acts, acts::makeFolder)
         is Ask.ShareFile -> { var long by remember { mutableStateOf(1) }
