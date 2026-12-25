@@ -71,18 +71,21 @@ class CheckIns(
     suspend fun checkInIfDue() = checkIn("periodic", if (states.value.lastError != null || service() != Service.OPEN) SOON_MS else EVERY_MS)
     suspend fun checkInAtStart() = checkIn("turned_on", ControlPolicy.MIN_START_INTERVAL_MS)
 
-    private suspend fun checkIn(reason: String, every: Long) = withContext(Dispatchers.IO) { requests.withLock {
-        if (serviceUrl == null || system == null || forgotten || !cloudIsOn()) return@withLock
+    private suspend fun checkIn(reason: String, every: Long) = withContext(Dispatchers.IO) { requests.withLock { checkInNow(reason, every) } }
+
+    /** Only while [requests] is held. */
+    private fun checkInNow(reason: String, every: Long) {
+        if (serviceUrl == null || system == null || forgotten || !cloudIsOn()) return
         val now = clock(); val last = states.value
         // A clock that was set back must not stop the check-ins until it has caught up.
-        if (last.lastAttemptAt <= now && !ControlPolicy.shouldCheckIn(last, now, every)) return@withLock
+        if (last.lastAttemptAt <= now && !ControlPolicy.shouldCheckIn(last, now, every)) return
         val answer = post(signed("/v1/node/checkin", ControlCheckinProtocol.body(CheckinPayload(
             appVersionName = appVersion, notificationsEnabled = false, platform = system.platform, osName = system.name, osVersion = system.version, traffic = data.traffic.totals(),
         ))))
         val next = ControlPolicy.afterAttempt(states.value, answer.status, ControlCheckinProtocol.parse(answer.text), clock(), answer.error)
         save(next)
         DebugEventLogger.log("CONTROL_CHECKIN reason=$reason status=${answer.status ?: "none"} error=${next.lastError ?: "none"} remoteAccess=${next.remoteAccessEnabled} blocked=${next.blocked}")
-    } }
+    }
 
     /** Deletes what the service keeps about this computer and stops the check-ins, which would only create it again. */
     suspend fun forget() = withContext(Dispatchers.IO) { requests.withLock {
@@ -95,10 +98,11 @@ class CheckIns(
         data.traffic.forget()
     } }
 
-    suspend fun startAgain() {
-        if (!withContext(Dispatchers.IO) { data.settings.edit().putBoolean(FORGOTTEN, false).commit() }) throw IOException("commit")
-        checkIn("turned_on_again", 0)
-    }
+    /** One step, so that a check-in that is due can't come in between and be sent as well. */
+    suspend fun startAgain() = withContext(Dispatchers.IO) { requests.withLock {
+        if (!data.settings.edit().putBoolean(FORGOTTEN, false).commit()) throw IOException("commit")
+        checkInNow("turned_on_again", 0)
+    } }
 
     /**
      * Carries out a [change] after which this computer has another key or none. Nobody could delete the old record
