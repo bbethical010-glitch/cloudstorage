@@ -13,3 +13,8 @@ Items 7 to 12, 14 and 15 of the owner's list, on top of pull request 76. How it 
 
 ## Checks
 
+- JVM tests: app 599, node-core 79, relay 105, desktop 173 (one runs on Windows only); none failed on the final code. An older test still said that computers make no small pictures; corrected.
+- Browser suite 433 of 433. Debug and release APK, bundle, both lints, `check:artifacts`, `tokens:check`, `check_secrets.py`.
+- Every new screen drawn in light and dark and looked at.
+- On GitHub's Mac two tests of pull request 76 failed for their own reasons: one expected a second link that a fast machine had no time to make, one gave up when macOS first refused to let go of a disk image. Both wait now.
+- Not run: a message of the system from an installed app. This macOS (27.2) still has the part of the system that Java uses for them; whether one appears has to be seen (F5).

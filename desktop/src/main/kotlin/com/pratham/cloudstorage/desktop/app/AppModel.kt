@@ -598,7 +598,7 @@ class AppModel(
     override suspend fun look(file: CloudFile, device: DeviceCard?): Shown = try {
         withContext(Dispatchers.IO) {
             // Fonts that a PDF doesn't bring along are looked up once, and the list of them is kept with Enablit's own data.
-            System.setProperty("pdfbox.fontcache", mode.folder.toString())
+            if (System.getProperty("pdfbox.fontcache") == null) System.setProperty("pdfbox.fontcache", mode.folder.toString())
             Shown.read(file) { most ->
                 if (device == null) (node?.drive?.value?.storage?.input(CanonicalStoragePath.parse(file.path)) ?: throw java.nio.file.NoSuchFileException("")).use { if (most == null) it.readBytes() else it.readNBytes(most) }
                 else if (most == null) far.read(device, file) else far.beginning(device, file, most)
