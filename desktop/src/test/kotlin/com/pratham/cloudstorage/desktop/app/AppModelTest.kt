@@ -14,6 +14,12 @@ import com.pratham.cloudstorage.desktop.secrets.SecretSlot
 import com.pratham.cloudstorage.desktop.secrets.TestSecret
 import kotlinx.coroutines.asCoroutineDispatcher
 import com.pratham.cloudstorage.ListOrder
+import com.pratham.cloudstorage.TransferItem
+import com.pratham.cloudstorage.TransferStatus
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -51,12 +57,15 @@ class AppModelTest {
     @Volatile private var network = true
     /** How much later it is for the check-ins. */
     @Volatile private var later = 0L
+    @Volatile private var looking = false; private val told = java.util.concurrent.CopyOnWriteArrayList<String>()
     private var copied: String? = null; private var hidden = 0; private var ended = 0
     private val window = object : WindowSide {
         override val canHide = true
         override fun pickFiles(done: (List<Path>) -> Unit) = done(emptyList())
         override fun pickFolder(done: (Path?) -> Unit) = done(null)
         override fun copy(text: String) { copied = text }
+        override val inFront get() = looking
+        override fun tell(title: String, line: String) { told += title }
         override fun hide() { hidden++ }
         override fun end() { ended++ }
     }
@@ -80,7 +89,7 @@ class AppModelTest {
         stick.mkdirs().let { File(stick, "Photos").mkdirs(); File(stick, "Photos/beach.jpg").writeText("sun"); File(stick, "note.txt").writeText("hello") }
         val usual = AppMode.practice(File(temporary.root, "practice"), relay)
         val mode = AppMode(true, usual.folder, secret?.let { { _: Path -> it } } ?: usual.key, relay, usual.drives, { ejector }, null, control, usual.devicesKey, usual.downloads)
-        return AppModel(mode, window, ui.asCoroutineDispatcher(), { network }, readMs = 0, awakeMs = 50, giveUpMs = giveUp, checkMs = 100, version = version, clock = { System.currentTimeMillis() + later }).also { closing += it::shutDown; it.on { open() } }
+        return AppModel(mode, window, ui.asCoroutineDispatcher(), { network }, readMs = 0, awakeMs = 50, giveUpMs = giveUp, times = TellTimes(longMs = 0, quietMs = 200, goneMs = 300), checkMs = 100, version = version, clock = { System.currentTimeMillis() + later }).also { closing += it::shutDown; it.on { open() } }
     }
     private fun <T> AppModel.on(work: AppModel.() -> T): T = ui.submit<T> { work() }.get()
     private fun AppModel.waitFor(what: String, seconds: Long = 40, done: View.() -> Boolean) {
@@ -214,6 +223,41 @@ class AppModelTest {
 
     @Test fun `the check of the installed app draws a photo and a PDF`() = assertTrue("pdf=300x" in LookCheck.run(), LookCheck.run())
 
+    @Test fun `the system tells what happened while nobody is looking`() {
+        val app = model(relay()); app.setUp(); app.goOn(); app.on { go(Page.FILES) }; assertEquals(emptyList(), told)
+        fun gone(name: String) { Files.move(stick.toPath(), away.toPath()); app.waitFor("the drive to be missed $name") { face == Face.DRIVE_AWAY && !driveHere }; Files.move(away.toPath(), stick.toPath()); app.waitFor("it to be back") { face == Face.ON } }
+        gone("once"); assertEquals(listOf("Your cloud can’t be reached", "Your cloud is back"), told.toList()); told.clear()
+        looking = true; gone("in sight"); looking = false; app.on { setTells(false) }; gone("unwanted"); assertEquals(emptyList(), told); app.on { setTells(true) }
+        // What the owner does is no news to them.
+        app.on { removeDrive() }; app.waitFor("it to be let go") { face == Face.REMOVED }; app.on { turnOff() }; Thread.sleep(800); assertEquals(emptyList(), told)
+    }
+
+    @Test fun `one message for all that moved together`() = runBlocking {
+        val said = mutableListOf<String>(); var clock = 0L; val scope = CoroutineScope(coroutineContext + Job()); val tells = Tells(scope, { clock }, TellTimes(10_000, 30, 30)) { title, line -> said += "$title: $line" }
+        fun item(id: String, status: TransferStatus, download: Boolean = false) = TransferItem(id = id, filename = "$id.jpg", isDownload = download, totalBytes = 10, bytesTransferred = 5, lastUpdateMs = 0, status = status)
+        tells.moving(listOf(item("old", TransferStatus.COMPLETED))); delay(60); assertEquals(emptyList(), said) // Finished before Enablit was opened.
+        tells.moving(listOf(item("a", TransferStatus.ACTIVE))); clock += 2_000; tells.moving(listOf(item("a", TransferStatus.COMPLETED))); delay(60); assertEquals(emptyList(), said) // Took a moment only.
+        tells.moving(listOf(item("a", TransferStatus.COMPLETED), item("b", TransferStatus.ACTIVE))); clock += 6_000; tells.moving(listOf(item("b", TransferStatus.COMPLETED))); clock += 1; tells.moving(listOf(item("b", TransferStatus.COMPLETED), item("c", TransferStatus.ACTIVE)))
+        clock += 6_000; tells.moving(listOf(item("b", TransferStatus.COMPLETED), item("c", TransferStatus.COMPLETED))); delay(60); assertEquals(listOf("All done: 2 files have finished."), said); said.clear()
+        // A visitor who stops a download is no news; a file that doesn't arrive is, however short it took.
+        tells.moving(listOf(item("d", TransferStatus.ACTIVE, true))); clock += 20_000; tells.moving(listOf(item("d", TransferStatus.INTERRUPTED, true))); delay(60); assertEquals(emptyList(), said)
+        tells.moving(listOf(item("e", TransferStatus.ACTIVE))); tells.moving(listOf(item("e", TransferStatus.FAILED))); delay(60); assertEquals(listOf("A file didn’t finish: Open Enablit to see what to do."), said); said.clear()
+        // The connection may be away for a moment.
+        tells.face(Face.RECONNECTING, "Stick"); tells.face(Face.ON, "Stick"); delay(60); assertEquals(emptyList(), said)
+        tells.face(Face.NO_INTERNET, "Stick"); delay(60); tells.face(Face.RECONNECTING, "Stick"); delay(60); tells.face(null, "Stick"); tells.face(Face.ON, "Stick"); assertEquals(1, said.size)
+        scope.cancel()
+    }
+
+    @Test fun `a forgotten password is replaced at this computer, and the people stay`() {
+        val app = model(relay()); app.setUp(); app.goOn(); val link = app.view.link!!
+        app.on { ask(Ask.Invite); invite("Priya", 0) }; app.waitFor("the invitation") { ask is Ask.Invited }; val priya = (app.view.ask as Ask.Invited).password
+        app.on { ask(Ask.NewPassword); newPassword("short", "short") }; app.waitFor("at least 8") { askProblem?.contains("8 characters") == true }
+        app.on { newPassword("another long one", "another long two") }; app.waitFor("the same twice") { askProblem?.startsWith("The two aren’t") == true }; assertEquals(200, signIn(link, "maya", PASSWORD))
+        app.on { newPassword("another long one", "another long one") }; app.waitFor("the new one") { toast?.text == "Your new password is set" && ask == null }; app.waitFor("the old one to be over") { signIn(link, "maya", PASSWORD) == 401 } // It is away for a moment first.
+        assertEquals(link, app.view.link); assertEquals(200, signIn(link, "maya", "another long one")); assertEquals(200, signIn(link, "Priya", priya))
+        assertEquals(setOf("Maya", "Priya"), app.view.people.map { it.name }.toSet()); app.on { go(Page.FILES) }; app.waitFor("the files") { files.orNull?.files?.isNotEmpty() == true }
+    }
+
     @Test fun `text is read however it was written`() {
         for (set in listOf(Charsets.UTF_8, Charsets.UTF_16, Charset.forName("windows-1252"))) assertEquals(listOf("Käse", "für 3 €"), Shown.lines("Käse\r\nfür 3 €".toByteArray(set)), set.name())
         assertEquals(listOf("für "), Shown.lines("für €".toByteArray().dropLast(1).toByteArray())) // Cut in the middle of a letter.
@@ -343,7 +387,7 @@ class AppModelTest {
     @Test fun `password, link, closing and forgetting`() {
         val app = model(relay()); app.setUp(); app.goOn(); val link = app.view.link!!
         app.on { ask(Ask.Password); changePassword("wrong", "another password") }; app.waitFor("no") { askProblem != null }
-        app.on { changePassword(PASSWORD, "another password") }; app.waitFor("the new password") { ask == null && !working }
+        app.on { changePassword(PASSWORD, "another password") }; app.waitFor("the new password") { ask == null && !working }; assertEquals("Maya", app.view.people.single { it.you }.name)
         app.waitFor("to be reachable") { face == Face.ON }; app.waitFor("sign-in") { signIn(link, "maya", "another password") == 200 }; assertEquals(401, signIn(link, "maya", PASSWORD))
         app.on { go(Page.FILES) }; app.waitFor("the window's own session to start again") { files.orNull?.files?.isNotEmpty() == true }
         app.on { ask(Ask.NewLink); newLink() }; app.waitFor("the new link") { this.link != link && ask == null }

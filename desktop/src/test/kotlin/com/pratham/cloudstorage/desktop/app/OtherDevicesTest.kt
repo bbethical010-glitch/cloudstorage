@@ -58,6 +58,8 @@ class OtherDevicesTest {
         override fun pickFiles(done: (List<Path>) -> Unit) = done(picks)
         override fun pickFolder(done: (Path?) -> Unit) = done(null)
         override fun copy(text: String) = Unit
+        override val inFront = true
+        override fun tell(title: String, line: String) = Unit
         override fun hide() = Unit
         override fun end() = Unit
     }

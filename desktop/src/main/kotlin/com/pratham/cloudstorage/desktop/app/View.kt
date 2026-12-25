@@ -57,6 +57,7 @@ sealed interface Ask {
     object NewFolder : Ask
     data class ShareFile(val file: CloudFile) : Ask
     data class StopFile(val item: Moving) : Ask
+    object NewPassword : Ask
     object Sort : Ask
     data class Move(val files: List<CloudFile>) : Ask
     data class ToBin(val files: List<CloudFile>) : Ask
@@ -168,6 +169,7 @@ class View {
     var look by mutableStateOf(ThemeMode.SYSTEM)
     var atLogin by mutableStateOf(false)
     var stayAwake by mutableStateOf(false)
+    var tells by mutableStateOf(true)
     var mac by mutableStateOf(true)
 }
 
@@ -255,9 +257,13 @@ interface Acts {
     fun changeRight(person: Person, right: Int) {}
     fun removePerson(person: Person) {}
     fun changePassword(now: String, next: String) {}
+    /** For an owner who forgot the one they have. Whoever sits at this computer has the drive in their hands anyway. */
+    fun newPassword(next: String, again: String) {}
     fun chooseLook(mode: ThemeMode) {}
     fun setAtLogin(on: Boolean) {}
     fun setStayAwake(on: Boolean) {}
+    /** Messages of the system while the window isn’t in front. */
+    fun setTells(on: Boolean) {}
     fun newLink() {}
     fun removeData() {}
     fun deleteRecord() {}

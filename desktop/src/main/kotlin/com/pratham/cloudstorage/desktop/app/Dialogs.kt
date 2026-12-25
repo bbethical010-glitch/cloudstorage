@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -164,7 +165,12 @@ fun Asked(view: View, acts: Acts) {
 
         Ask.Password -> { var now by remember { mutableStateOf("") }; var next by remember { mutableStateOf("") }; val go = { if (!busy && now.isNotEmpty() && next.isNotEmpty()) acts.changePassword(now, next) }
             Question("Change your password", "Your phone and other browsers will ask for the new one.", acts, problem = view.askProblem, end = { Btn("Cancel", no); Yes(if (busy) "Changing…" else "Change it", !busy && now.isNotEmpty() && next.isNotEmpty(), go) }) {
-                Field("Password now", now, { now = it }, first(), hidden = true, limit = 1024); Field("New password", next, { next = it }, Modifier.fillMaxWidth(), hidden = true, limit = 1024, onEnter = go); Say("At least 8 characters. Forgot the one you have now? Choose Advanced, then Remove Enablit’s data, and set it up again. Your files stay on the drive.", 14.5f) } }
+                Field("Password now", now, { now = it }, first(), hidden = true, limit = 1024); Field("New password", next, { next = it }, Modifier.fillMaxWidth(), hidden = true, limit = 1024, onEnter = go); Say("At least 8 characters.", 14.5f)
+                Btn("I forgot the one I have now", { acts.ask(Ask.NewPassword) }, kind = BtnKind.LINK, size = 15f, pad = PaddingValues(0.dp)) } }
+        Ask.NewPassword -> { var next by remember { mutableStateOf("") }; var again by remember { mutableStateOf("") }; val ready = !busy && next.isNotEmpty() && again.isNotEmpty(); val go = { if (ready) acts.newPassword(next, again) }
+            Question("Set a new password", "You sign in as “${view.owner}”. Your files, your link and the people you invited stay as they are.", acts, problem = view.askProblem, end = { Btn("Cancel", no); Yes(if (busy) "Setting it…" else "Set it", ready, go) }) {
+                Field("New password", next, { next = it }, first(), hidden = true, limit = 1024); Field("The same again", again, { again = it }, Modifier.fillMaxWidth(), hidden = true, limit = 1024, onEnter = go)
+                Say("At least 8 characters. Everyone is signed out and signs in again: you with this one, the others with their own.", 14.5f) } }
         Ask.Look -> Question("Light or dark", acts = acts, end = { Yes("Done", onClick = no) }) { val modes = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
             Pick(listOf("Same as my computer", "Always light", "Always dark"), modes.indexOf(view.look)) { acts.chooseLook(modes[it]) } }
         Ask.Advanced -> Question("Advanced", acts = acts, end = { Btn("Close", no) }) { Rows(listOf(

@@ -79,7 +79,8 @@ private fun manual() = AppProblem("Reported by the owner", "MANUAL", ProblemKind
 
 @Composable
 private fun KeepRunning(view: View, acts: Acts, modifier: Modifier) = Group("Keep it running", modifier, listOf(
-    { Switch("Start with my computer", "So your cloud is on by itself", view.atLogin, acts::setAtLogin) }, { Switch("Keep my computer awake", "Your drive is offline while it sleeps", view.stayAwake, acts::setStayAwake) }))
+    { Switch("Start with my computer", "So your cloud is on by itself", view.atLogin, acts::setAtLogin) }, { Switch("Keep my computer awake", "Your drive is offline while it sleeps", view.stayAwake, acts::setStayAwake) },
+    { Switch("Tell me what happened", "When files finish or your cloud stops", view.tells, acts::setTells) }))
 @Composable
 private fun You(view: View, acts: Acts, modifier: Modifier) = Group("You", modifier, listOf(
     { Go("Change my password", "Your other devices sign in again") { acts.ask(Ask.Password) } },

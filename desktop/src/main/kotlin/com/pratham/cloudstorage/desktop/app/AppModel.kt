@@ -72,6 +72,10 @@ interface WindowSide {
     fun pickFiles(done: (List<Path>) -> Unit)
     fun pickFolder(done: (Path?) -> Unit)
     fun copy(text: String)
+    /** The person is looking at the window right now. */
+    val inFront: Boolean
+    /** A message of the system, for when they aren't. */
+    fun tell(title: String, line: String)
     fun hide()
     fun end()
 }
@@ -88,7 +92,7 @@ class AppModel(
     ui: CoroutineDispatcher = Dispatchers.Main,
     private val network: () -> Boolean = ThisComputer::hasNetwork,
     /** The least time each step of waking up stays readable, and "Your cloud is on!" before Home arrives. */
-    private val readMs: Long = 450, private val awakeMs: Long = 1_150, private val giveUpMs: Long = 90_000,
+    private val readMs: Long = 450, private val awakeMs: Long = 1_150, private val giveUpMs: Long = 90_000, times: TellTimes = TellTimes(),
     /** How often it looks whether a check-in is due, and by which clock. */
     private val checkMs: Long = 60_000, private val watchMs: Long = 10_000, private val version: String = Reports.VERSION, private val clock: () -> Long = System::currentTimeMillis,
 ) : Acts {
@@ -140,7 +144,7 @@ class AppModel(
                 }
                 view.look = settings!!.getString(LOOK, null)?.let { saved -> ThemeMode.entries.firstOrNull { it.name == saved } } ?: ThemeMode.SYSTEM
                 view.atLogin = settings!!.getBoolean(LOGIN, false)
-                view.stayAwake = settings!!.getBoolean(AWAKE, false)
+                view.stayAwake = settings!!.getBoolean(AWAKE, false); view.tells = settings!!.getBoolean(TELLS, true)
                 view.order = ListOrder.of(settings!!.getString(ORDER, null)); view.asPictures = settings!!.getBoolean(PICTURES, false)
                 view.owner = opened.third.orEmpty()
                 view.forgotten = checkIns!!.forgotten
@@ -189,7 +193,7 @@ class AppModel(
                     faceOf(drive, eject, net, state.tunnel == TunnelStatus.Connected, moving, service)
                 }.collectLatest { raw ->
                     val hold = faceHoldMs(view.face, raw); if (hold > 0) delay(hold)
-                    view.face = raw
+                    view.face = raw; tellFace()
                 }
             }
             launch { checkIns!!.state.collect { _ -> service.value = checkIns!!.service(); view.note = checkIns!!.note() } }
@@ -348,7 +352,7 @@ class AppModel(
         if (justSetUp) save { putBoolean(MISSIONS, true) }
         loadMissions()
         justSetUp = false
-        view.phase = Phase.ON
+        view.phase = Phase.ON; tellFace()
         waking = null
         keepAwake()
         scope.launch { checkingIn { checkInAtStart() } }
@@ -357,7 +361,15 @@ class AppModel(
     private suspend fun readable(since: Long) { val left = readMs - (now() - since); if (left > 0) delay(left) }
     private fun now() = System.nanoTime() / 1_000_000
 
-    private fun giveUp(why: Trouble) { trouble = why; wanted = false; waking = null; rest() }
+    private fun giveUp(why: Trouble) { trouble = why; wanted = false; waking = null; rest(); tell("Your cloud didn’t turn on", "Open Enablit to see why.") }
+
+    private val tells = Tells(scope, ::now, times, ::tell)
+    private fun tell(title: String, line: String) {
+        if (!view.tells || window.inFront) return
+        // The words name a file or the drive, so only what kind it was goes into the log.
+        DebugEventLogger.log("TELL"); try { window.tell(title, line) } catch (failure: Exception) { DebugEventLogger.failure("TELL", failure) }
+    }
+    private fun tellFace() = tells.face(view.face.takeIf { view.phase == Phase.ON }, view.drive.name)
     private fun setUpAgain() { wanted = false; waking = null; view.step = SetupStep.WELCOME; view.phase = Phase.SETUP; watchDrivesForSetup() }
 
     override fun turnOff(sure: Boolean) {
@@ -366,7 +378,7 @@ class AppModel(
         wanted = false; waitingForInternet = false; trouble = null
         waking?.cancel(); waking = null
         view.ask = null; view.restSettings = false
-        rest(); view.phase = Phase.OFF
+        rest(); view.phase = Phase.OFF; tellFace()
         turningOff = scope.launch {
             // Nothing goes on that nobody sees any more.
             try { far.stopAll(); node.stop() } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { say("Your cloud didn’t turn off properly", "TURN_OFF", failure) }
@@ -790,8 +802,8 @@ class AppModel(
         val (others, own) = order.map { now.getValue(it) }.partition { it.source == TransferSource.OTHER_DEVICE }
         val one = withOther(others, ::row) + own.map(::row)
         view.moving = if (together) listOf(adding.row(items.filter { it.source == TransferSource.LOCAL && !it.status.terminal }.sumOf { it.bytesTransferred }, at)) + one else one
-        movingNow.value = view.moving.isNotEmpty()
-        view.notFinished = items.filter { it.status in setOf(TransferStatus.FAILED, TransferStatus.INTERRUPTED, TransferStatus.NEEDS_REVIEW, TransferStatus.PAUSED) && (!it.isDownload || it.source == TransferSource.OTHER_DEVICE) && it.id !in dismissed }
+        movingNow.value = view.moving.isNotEmpty(); tells.moving(items)
+        view.notFinished = items.filter { it.needsALook() && it.id !in dismissed }
             .sortedByDescending { it.lastUpdateMs }.take(3).map { NotFinished(it.id, it.filename, !it.isDownload, it.scope.device) }
         items.filter { it.source == TransferSource.OTHER_DEVICE && it.status == TransferStatus.COMPLETED }.map { it.id }.let { if (it != savedOrSent) { savedOrSent = it; showHistory() } }
         keepAwake()
@@ -877,12 +889,20 @@ class AppModel(
         loadPeople()
     }
 
+    override fun newPassword(next: String, again: String) = carryOut("PASSWORD_NEW", "Your password didn’t change", "Your new password is set") {
+        if (next.length < 8) throw Typed("The new password needs at least 8 characters.")
+        if (next != again) throw Typed("The two aren’t the same. Type them again.")
+        node!!.newPassword(next)
+        loadPeople()
+    }
+
     // ---- Settings ----
 
     private fun save(change: KeyValueStore.Editor.() -> Unit) {
         val store = settings ?: return
         if (!store.edit().apply(change).commit()) say("This couldn’t be saved", "SETTINGS_SAVE", IOException("commit"))
     }
+    override fun setTells(on: Boolean) { view.tells = on; save { putBoolean(TELLS, on) } }
     override fun chooseLook(mode: ThemeMode) { view.look = mode; save { putString(LOOK, mode.name) } }
     override fun setAtLogin(on: Boolean) {
         view.atLogin = on
@@ -920,7 +940,7 @@ class AppModel(
                 far.stopAll()
                 checkIns!!.changingKey(scope) { node!!.forget() }
                 far.forgotten()
-                view.ask = null; view.restSettings = false; view.link = null; view.atLogin = false; view.stayAwake = false; view.look = ThemeMode.SYSTEM
+                view.ask = null; view.restSettings = false; view.link = null; view.atLogin = false; view.stayAwake = false; view.tells = true; view.look = ThemeMode.SYSTEM
                 view.happened = emptyList(); view.missions = emptySet(); view.owner = ""; view.driveHere = false; view.forgotten = false; trouble = null; justSetUp = false
                 view.step = SetupStep.WELCOME; view.phase = Phase.SETUP; watchDrivesForSetup()
             } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { view.ask = null; say("Not everything could be removed", "FORGET", failure) } finally { view.working = false }
@@ -987,7 +1007,7 @@ class AppModel(
 
     companion object {
         val ROLES = listOf("VIEWER", "EDITOR", "MANAGER")
-        private const val LOOK = "desktop_look"; private const val LOGIN = "desktop_at_login"; private const val AWAKE = "desktop_stay_awake"
+        private const val LOOK = "desktop_look"; private const val LOGIN = "desktop_at_login"; private const val AWAKE = "desktop_stay_awake"; private const val TELLS = "desktop_tells"
         private const val ORDER = "desktop_files_order"; private const val PICTURES = "desktop_files_pictures"
         private const val MISSIONS = "desktop_missions"; private const val DONE = "desktop_missions_done"; private const val SEEN = "desktop_seen_people"; private const val CLOSED = "desktop_closed_once"
         private const val NETWORK_MS = 3_000L; private const val LOOK_AGAIN_MS = 10_000L
