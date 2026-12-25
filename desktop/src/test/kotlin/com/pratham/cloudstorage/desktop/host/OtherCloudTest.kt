@@ -98,7 +98,7 @@ class OtherCloudTest {
         assertEquals(1_203, other.list(path("Many")).map { it.path }.toSet().size)
         assertEquals("note 0007.txt", other.find(path("Many"), "NOTE 0007.txt")?.name)
         assertEquals(Kind.GONE, problem { other.list(path("Nowhere")) })
-        assertFalse(other.drive()!!.makesPictures)
+        assertTrue(other.drive()!!.makesPictures)
         assertNull(runBlocking { other.picture("Photos/beach 1.txt", 160) })
         assertEquals("sun", String(runBlocking { other.beginning("Photos/beach 1.txt", 11, 3) }))
         assertEquals("sun and sea", String(runBlocking { other.beginning("Photos/beach 1.txt", 11, 5_000) }))
@@ -208,7 +208,8 @@ class OtherCloudTest {
         runBlocking { node.start() }; waitFor("the internet again") { cloud().online() }
         assertEquals(1, other.list(path()).size)
         relay.close()
-        assertEquals(Kind.NO_INTERNET, problem { other.list(path()) })
+        // A connection that is still open from before can break first; that says the service is gone, which is as true.
+        waitFor("nobody to be there") { problem { other.list(path()) }.also { assertTrue(it == Kind.NO_INTERNET || it == Kind.SERVICE_DOWN, "$it") } == Kind.NO_INTERNET }
     }
 
     /** Half a film must never look like a film. */

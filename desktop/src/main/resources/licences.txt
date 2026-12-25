@@ -17,7 +17,7 @@ Typesafe Config: Copyright Lightbend Inc.
 Jansi: Copyright FuseSource Corp. and the original authors
 webrtc-java: Copyright Alex Andres and contributors
 ALPN API: Copyright Mort Bay Consulting Pty. Ltd.
-Apache Commons Codec, Compress, IO and Lang: Copyright The Apache Software Foundation. These products include software developed at The Apache Software Foundation (https://www.apache.org/).
+Apache PDFBox, FontBox and JBIG2, Apache Commons Codec, Compress, IO, Lang and Logging: Copyright The Apache Software Foundation. These products include software developed at The Apache Software Foundation (https://www.apache.org/).
 
 MIT LICENSE
 SLF4J: Copyright (c) 2004-2022 QOS.ch

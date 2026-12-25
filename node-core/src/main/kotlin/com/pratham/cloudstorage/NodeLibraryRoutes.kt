@@ -78,6 +78,14 @@ class FavoritesStore(private val prefs: KeyValueStore, private val clock: () -> 
     }
 }
 
+/** What was renamed or moved stays a favorite of everyone who had it. A list that can't be written never undoes the change. */
+internal fun keepFavorites(store: KeyValueStore, from: String, to: String) {
+    try {
+        val favorites = FavoritesStore(store)
+        NodeSecurity.listProfiles(store).forEach { favorites.moved(it.profileId, from, to) }
+    } catch (e: Exception) { NodeLog.w("NodeFiles", "Favorites did not follow a change (${e::class.simpleName})") }
+}
+
 /**
  * Favorites and Recent for the web console. Mounted under /api after [nodeAuthorization], which has already checked
  * the session, the BROWSE permission and (for POST/DELETE) the `path` query parameter against the person's scope.

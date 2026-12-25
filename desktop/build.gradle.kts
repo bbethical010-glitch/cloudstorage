@@ -15,6 +15,10 @@ dependencies {
     // The code behind "Show code"; the same version the phone's scanner library brings.
     implementation("com.google.zxing:core:3.4.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.7.3")
+    // Draws PDFs in the window, in plain Java. Nothing of it is on the way of anything else.
+    implementation("org.apache.pdfbox:pdfbox:3.0.8")
+    // Many scanners pack their pages this way; without it such a page stays white.
+    runtimeOnly("org.apache.pdfbox:jbig2-imageio:3.0.4")
     // Win32 volume calls (drive letters, volume GUIDs, drive types), DPAPI and the macOS Keychain.
     implementation("net.java.dev.jna:jna-platform:5.14.0")
 
@@ -43,7 +47,13 @@ require(Regex("[1-9]\\d{0,2}\\.\\d{1,3}\\.\\d{1,5}").matches(desktopVersion)) { 
 // The drive tests run on real volumes in CI; its log is all there is to see why one failed.
 // Classes side by side, each in a process of its own. Not in CI, where the drive tests share real volumes.
 tasks.withType<Test>().configureEach { if (System.getenv("CI") == null) maxParallelForks = 3 }
-tasks.withType<Test>().configureEach { testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }
+tasks.withType<Test>().configureEach {
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        // One that hangs can only be found when its name was said before it began.
+        if (System.getenv("CI") != null) events("started")
+    }
+}
 
 // The look of the phone app: its colours, type, icons, the weather, the loading screen and the words of the history. One copy, in :app; these files use no Android.
 // What needs the system (font files, "reduce motion") is written twice, under the same names.
@@ -82,6 +92,7 @@ tasks.named<Test>("test") {
     dependsOn(":relay:installDist")
     inputs.dir(relay)
     systemProperty("enablit.relay.lib", relay.get().asFile.path)
+    systemProperty("pdfbox.fontcache", temporaryDir.path) // Or the list of fonts ends up in the home folder.
     // What the installer holds, for the check that its licences are listed (LicencesTest).
     val bundled = configurations.named("runtimeClasspath")
     inputs.files(bundled)

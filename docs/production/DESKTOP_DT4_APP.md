@@ -43,7 +43,7 @@ The owner approved the final mock-up on 2026-12-23 ("Yes, build it"). The app is
       Sharing wait until the cloud is on. Choosing another drive there never turns the cloud on by itself;
     - Safely remove is also in the menu bar menu;
     - with "reduce motion" on, it is a short fade. In the app, each step must follow what really happened, never a timer;
-  - Left out of the phone's More page until the owner says otherwise: Connect another phone, guests seeing the Public folder, phone performance.
+  - Left out of the phone's More page until the owner says otherwise: Connect another phone, guests seeing the Public folder ([why](DESKTOP_FILES.md#decisions)), phone performance.
   - More work than the version before: a Files page in the app itself (folders, search, add, rename, share, Bin), Getting started, and stopping a file that is moving.
 - Asked with it: opening at sign-in and staying awake are both **off** until the person switches them on.
 - **The loading screen (owner, 2026-12-24):** the same as the phone's and the web console's, "enablit" drawing itself in, then a short fade. One copy: `EnablitLoader.kt` in `:app`, through `sharedLook`.

@@ -152,9 +152,23 @@ class ComputerNode(
         withContext(Dispatchers.IO) {
             val name = NodeSecurity.getStoredUsername(data.accounts) ?: throw SetupUnfinished()
             if (!NodeSecurity.verifyPasswordAndUpgradeIfNeeded(data.accounts, name, now)) return@withContext false
-            whileOff { NodeSecurity.replaceLocalPassword(data.accounts, now, next) }
+            whileOff { keepPassword(name, next) }
             true
         }
+    }
+
+    /** Like [changePassword], for an owner who forgot the one they have: the window asks first, and nothing on the network leads here. */
+    suspend fun newPassword(next: String) = turns.withLock {
+        withContext(Dispatchers.IO) {
+            val name = NodeSecurity.getStoredUsername(data.accounts) ?: throw SetupUnfinished()
+            whileOff { keepPassword(name, next) }
+        }
+    }
+
+    /** [name] is how the owner signs in, in small letters. They keep the one they typed, "Maya", in the list of people. */
+    private fun keepPassword(name: String, next: String) {
+        val typed = NodeSecurity.listProfiles(data.accounts).firstOrNull { it.isOwner }?.displayName?.takeIf { it.trim().lowercase(java.util.Locale.ROOT) == name }
+        NodeSecurity.storePassword(data.accounts, typed ?: name, next)
     }
 
     /** A new address. The link so far, and every link to a file, stop working. */

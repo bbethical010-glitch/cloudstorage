@@ -24,7 +24,9 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.onExternalDrag
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Notification
 import androidx.compose.ui.window.Tray
+import androidx.compose.ui.window.TrayState
 import androidx.compose.ui.window.LocalWindowExceptionHandlerFactory
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowExceptionHandler
@@ -64,6 +66,9 @@ private class TheWindow : WindowSide {
 
     fun show() { open = true; frame?.run { if (extendedState and Frame.ICONIFIED != 0) extendedState = Frame.NORMAL; isVisible = true; toFront() } }
     override fun hide() { open = false }
+    val tray = TrayState()
+    override val inFront get() = open && frame?.isActive == true
+    override fun tell(title: String, line: String) { if (canHide) tray.sendNotification(Notification(title, line)) }
     /** Everything ends cleanly first: the window goes at once, the rest takes a moment. */
     override fun end() {
         if (ending) return
@@ -116,7 +121,7 @@ fun runEnablit(atLogin: Boolean) {
         LaunchedEffect(Unit) { model.open(atLogin) }
         LaunchedEffect(window.running) { if (!window.running) exitApplication() }
         val view = model.view
-        if (window.canHide) Tray(icon = remember { SmallCloud() }, tooltip = "Enablit", onAction = window::show) {
+        if (window.canHide) Tray(icon = remember { SmallCloud() }, state = window.tray, tooltip = "Enablit", onAction = window::show) {
             when (view.phase) {
                 Phase.ON -> {
                     Item("Your cloud is on", enabled = false, onClick = {}); Separator()

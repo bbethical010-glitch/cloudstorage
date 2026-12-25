@@ -4,6 +4,10 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-26 — The rest of the list for computers, branch `feat/computer-files-and-more`.** Owner's list, items 7 to 12, 14 and 15: Recent and Favorites, moving, sorting, picture view and small pictures, choosing several, looking at photos, PDFs and texts in the window, messages of the system, and a new password for an owner who forgot theirs. How it works and its limits: [DESKTOP_FILES](DESKTOP_FILES.md).
+  - **Now:** built and tested on a Mac. Version 1.0.5, not published. Session [`session/20261226_032000/`](../../session/20261226_032000/).
+  - **Next:** the owner decides on item 13 (the Public folder: no page shows it to a visitor, on the phone neither) and confirms how a forgotten password is replaced; then the checks F1 to F8 in the [ledger](DEVICE_TEST_LEDGER.md). Item 17 (updates that install themselves) waits for paid signing.
+  - **Evidence:** see the session notes. Not run: Windows with a person, messages of the installed app on a real Mac or PC, a drive with thousands of photos.
 - **2026-12-26 — Other devices in the computer app, branch `feat/computer-other-devices`.** Owner's list, item 4, mock-up approved. The computer app opens, saves, sends and changes files on another computer or phone: [OTHER_DEVICES](OTHER_DEVICES.md#on-a-computer-2026-12-26-branch-featcomputer-other-devices). Files go straight between the two, with the online service as the way out: [DIRECT_FIRST](DIRECT_FIRST.md) step 5.
   - **Now:** built and tested on a Mac. Version 1.0.4, not published. Session [`session/20261226_020500/`](../../session/20261226_020500/).
   - **Next:** two real computers ([ledger](DEVICE_TEST_LEDGER.md), O1 to O8), then items 7 to 10 of the list.

@@ -17,7 +17,8 @@ data class SearchQuery(
     val modifiedAfter: Long? = null,
     val modifiedBefore: Long? = null,
     val offset: Int = 0,
-    val limit: Int = 50
+    val limit: Int = 50,
+    val order: ListOrder = ListOrder.NAME
 )
 
 class SearchIndexUnavailableException : IllegalStateException("Search index unavailable")
@@ -40,7 +41,7 @@ object ScopedSearchIndex {
         query.maxSize?.let { max -> results = results.filter { it.size <= max } }
         query.modifiedAfter?.let { after -> results = results.filter { it.modifiedAt >= after } }
         query.modifiedBefore?.let { before -> results = results.filter { it.modifiedAt <= before } }
-        val matched = results.toList()
+        val matched = (query.order.found?.let(results::sortedWith) ?: results).toList()
         val start = query.offset.coerceAtLeast(0)
         val limit = query.limit.coerceIn(0, 500)
         val end = (start.toLong() + limit).coerceAtMost(matched.size.toLong()).toInt()

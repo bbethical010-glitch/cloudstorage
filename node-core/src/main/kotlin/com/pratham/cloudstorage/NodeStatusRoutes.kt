@@ -97,7 +97,8 @@ fun Route.nodeSearchRoutes(host: NodeHost) = with(host) {
             modifiedAfter = modifiedAfter,
             modifiedBefore = modifiedBefore,
             offset = offset,
-            limit = limit
+            limit = limit,
+            order = ListOrder.of(call.request.queryParameters["sort"])
         )
 
         try {

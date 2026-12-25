@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.pratham.cloudstorage.ListOrder
 import com.pratham.cloudstorage.OtherDevice
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
@@ -129,34 +130,24 @@ private fun ColumnScope.InTheWay(it: FarFiles.Trouble, device: DeviceCard, acts:
 private fun ColumnScope.FarList(all: List<CloudFile>, device: DeviceCard, view: View, acts: Acts) {
     val c = GraphiteTheme.colors; val far = view.far
     if (all.isEmpty()) { Nothing(Lucide.Folder, "Nothing in here yet", if (device.may("UPLOAD")) "Drop files here to send them to ${device.name}." else "Files show up here once someone adds them on ${device.name}."); return }
-    Field(null, far.words, { far.words = it }, Modifier.fillMaxWidth(), hint = "Search this folder", size = 15.5f, icon = Lucide.Search, pad = PaddingValues(14.dp, 11.dp)) {
+    val search: @Composable (Modifier) -> Unit = { Field(null, far.words, { far.words = it }, it, hint = "Search this folder", size = 15.5f, icon = Lucide.Search, pad = PaddingValues(14.dp, 11.dp)) {
         if (far.words.isNotEmpty()) Btn("Clear", { far.words = "" }, kind = BtnKind.LINK, size = 14.5f, pad = PaddingValues(4.dp, 0.dp))
-    }
-    val words = far.words.trim()
-    val (folders, files) = remember(all, words) { all.filter { words.isEmpty() || it.name.contains(words, ignoreCase = true) }.partition { it.isFolder } }
-    if (folders.isEmpty() && files.isEmpty()) { Nothing(Lucide.Search, "Nothing found", "This looks through this folder only. Try fewer letters, or another folder."); return }
-    key(device.id, far.folder) {
-        val state = rememberLazyGridState()
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxSize(), state, horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
-                itemsIndexed(folders, { _, folder -> folder.path }) { n, folder ->
-                    FolderCard(folder.name, "Folder", c.tint(n), Modifier.padding(top = 2.dp, bottom = if (n / 4 == (folders.size - 1) / 4) 18.dp else 9.dp)) { acts.farFolder(folder.path) }
-                }
-                files.forEachIndexed { n, file -> wide(file.path) { Slice(n == 0, n == files.lastIndex) { FarRow(file, device, file.path in far.saved, acts) } } }
-            }
-            VerticalScrollbar(rememberScrollbarAdapter(state), Modifier.align(Alignment.CenterEnd).fillMaxHeight().offset(16.dp))
-        }
-    }
-}
-
-@Composable
-private fun FarRow(file: CloudFile, device: DeviceCard, saved: Boolean, acts: Acts) {
-    val c = GraphiteTheme.colors
-    val menu = { acts.ask(FarAsk.FileMenu(device, file, saved)) }
-    ListRow(57.dp, onClick = menu) {
-        FileTile(file.name, false); TwoLines(file.name, listOfNotNull(Words.size(file.size), file.changedAt.takeIf { it > 0 }?.let { Words.day(it) }).joinToString(" · "))
-        if (saved) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Ic(Lucide.Check, 17.dp, c.success); Say("Saved here", 14.5f, color = c.success) }
-        if (device.may("DOWNLOAD")) Btn("Save", { acts.save(device, file) }, icon = Lucide.Download)
-        IconBtn(Lucide.EllipsisVertical, "More for ${file.name}", menu)
+    } }
+    val words = far.words.trim(); val order = view.order
+    val files = remember(all, words, order) { all.filter { words.isEmpty() || it.name.contains(words, ignoreCase = true) }.let { found -> when (order) {
+        ListOrder.NAME -> found; ListOrder.NEWEST -> found.sortedByDescending { it.changedAt }; ListOrder.LARGEST -> found.sortedByDescending { if (it.isFolder) 0 else it.size }
+    } } }
+    if (view.choosing) ChosenBar(view, acts, files) { chosen -> val toSave = chosen.filter { !it.isFolder }
+        if (device.may("DOWNLOAD")) Btn(if (toSave.isEmpty()) "Save" else "Save ${Words.files(toSave.size)}", { acts.saveAll(device, toSave) }, icon = Lucide.Download, enabled = toSave.isNotEmpty())
+        if (device.may("RENAME")) Btn("Move", { acts.ask(FarAsk.Move(device, chosen)) }, icon = Lucide.FolderInput, enabled = chosen.isNotEmpty())
+        if (device.may("DELETE")) Btn("Move to its Bin", { acts.ask(FarAsk.Delete(device, chosen)) }, icon = Lucide.Trash2, enabled = chosen.isNotEmpty())
+    } else Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { search(Modifier.weight(1f)); ListTools(view, acts) }
+    if (files.isEmpty()) { Nothing(Lucide.Search, "Nothing found", "This looks through this folder only. Try fewer letters, or another folder."); return }
+    key(device.id, far.folder, order) {
+        FileList(files, view, acts, device, { "Folder" }, { acts.farFolder(it.path) }, { acts.ask(FarAsk.FileMenu(device, it, it.path in far.saved)) },
+            { file -> listOfNotNull(Words.size(file.size), file.changedAt.takeIf { it > 0 }?.let { Words.day(it) }).joinToString(" · ") }, { file ->
+                if (file.path in far.saved) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Ic(Lucide.Check, 17.dp, c.success); Say("Saved here", 14.5f, color = c.success) }
+                if (device.may("DOWNLOAD")) Btn("Save", { acts.save(device, file) }, icon = Lucide.Download)
+            })
     }
 }

@@ -57,6 +57,7 @@ class DriveStorage(
     val bin = BinStore(File(dataFolder, "bin-index-v1.json"), this, rootKey = { offlineHash(rootId.toByteArray()) })
     private val unfinished = UnfinishedFiles(File(dataFolder, "unfinished-files-v1.txt"))
     private val open = OpenFiles()
+    private val pictures = SmallPictures()
     /** Publishing a file and giving something a name happen one at a time, so two never take the same name. */
     private val names = Any()
 
@@ -160,6 +161,7 @@ class DriveStorage(
     private fun space(read: (java.nio.file.FileStore) -> Long): Long? =
         drive.place()?.let { place -> runCatching { read(Files.getFileStore(place.root)) }.getOrNull() }
 
+    override val makesThumbnails: Boolean get() = true
     override fun mimeTypeForExtension(extension: String): String? = FileTypes.ofExtension(extension)
 
     private inner class Node(val names: List<String>, private val row: Row? = null) : HostNode {
@@ -177,6 +179,7 @@ class DriveStorage(
         override fun children(): List<HostNode> = rows(names).map { Node(names + it.name, it) }
         override fun child(name: String): HostNode? = Node(names + name).takeIf { single(name) && it.exists() }
         override fun input(): InputStream? = read(names)
+        override fun thumbnail(maxPixels: Int): ByteArray? = if (!isFile) null else pictures.of(id, name, size, lastModified, maxPixels) { read(names) }
         override fun output(): OutputStream? = locate(names, accepting())?.takeIf { Files.isRegularFile(it, NOFOLLOW_LINKS) }
             ?.let { Written(FileChannel.open(it, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING, NOFOLLOW_LINKS)) }
         override fun createFolder(name: String): HostNode? = if (single(name) && makeFolder(names + name)) Node(names + name) else null
