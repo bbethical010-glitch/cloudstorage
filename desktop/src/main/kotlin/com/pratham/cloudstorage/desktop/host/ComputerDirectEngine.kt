@@ -30,6 +30,11 @@ import dev.onvoid.webrtc.RTCTcpCandidatePolicy
 import dev.onvoid.webrtc.SetSessionDescriptionObserver
 import dev.onvoid.webrtc.media.audio.HeadlessAudioDeviceModule
 import java.nio.ByteBuffer
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import kotlin.concurrent.thread
 
 /** WebRTC on a Mac or PC for `DirectPeers`. */
 class ComputerDirectEngine private constructor() : DirectEngine {
@@ -58,7 +63,23 @@ class ComputerDirectEngine private constructor() : DirectEngine {
 
     companion object {
         /** Null where the library doesn't work; the cloud then goes on through the relay alone. */
-        fun orNull(): ComputerDirectEngine? = try { ComputerDirectEngine() } catch (failure: Exception) { failed(failure) } catch (failure: LinkageError) { failed(failure) }
+        fun orNull(): ComputerDirectEngine? = if (stuck) null else try { inTime(LOAD_MS, ComputerDirectEngine::close, ::ComputerDirectEngine) }
+            catch (late: TimeoutException) { stuck = true; failed(late) } catch (failure: Exception) { failed(failure) } catch (failure: LinkageError) { failed(failure) }
+
+        /** Loading didn't come back once. Trying again would only leave one more thread waiting. */
+        @Volatile private var stuck = false
+        private const val LOAD_MS = 15_000L
+
+        /** The connection to the relay waits for this, so a library that hangs must not hold it up. What comes too late is thrown away. */
+        internal fun <T : Any> inTime(ms: Long, tooLate: (T) -> Unit, make: () -> T): T {
+            val made = CompletableFuture<T>()
+            thread(isDaemon = true, name = "direct-engine") {
+                try { val it = make(); if (!made.complete(it)) tooLate(it) } catch (failure: Throwable) { made.completeExceptionally(failure) }
+            }
+            try { return made.get(ms, TimeUnit.MILLISECONDS) }
+            catch (late: TimeoutException) { if (made.completeExceptionally(late)) throw late; return made.get() }
+            catch (failed: ExecutionException) { throw failed.cause ?: failed }
+        }
         private fun failed(failure: Throwable): Nothing? {
             DebugEventLogger.failure("DIRECT_ENGINE", failure)
             NodeLog.e("ComputerDirectEngine", "Direct connections don't work on this computer", failure)
