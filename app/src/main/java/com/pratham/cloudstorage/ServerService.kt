@@ -267,17 +267,7 @@ class ServerService : Service() {
         // Broadcast activity events to all connected browsers for real-time updates
         scope.launch {
             activityLog.events.collect { event ->
-                relayTunnelClient?.getPeerManager()?.webRTCPeer?.broadcastEvent(
-                    mapOf(
-                        "type" to "push",
-                        "event" to "activity",
-                        "action" to event.action,
-                        "fileName" to event.fileName,
-                        "actor" to event.actor,
-                        "timestamp" to event.timestamp,
-                        "details" to event.details
-                    ), roles = setOf("OWNER", "MANAGER"), paths = event.authorizationPaths
-                )
+                relayTunnelClient?.getPeerManager()?.direct?.announce(event)
             }
         }
     }

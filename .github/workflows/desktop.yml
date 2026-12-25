@@ -84,7 +84,7 @@ jobs:
           $out = Join-Path $env:RUNNER_TEMP 'probe.txt'
           $p = Start-Process -FilePath $exe.FullName -ArgumentList "--probe-out=$out" -PassThru
           $null = $p.Handle # Without it the exit code can stay empty.
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error 'The probe did not finish in 2 minutes'; exit 1 }
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); Get-Content $out -ErrorAction SilentlyContinue; Write-Error 'The probe did not finish in 2 minutes'; exit 1 }
           Get-Content $out
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
 

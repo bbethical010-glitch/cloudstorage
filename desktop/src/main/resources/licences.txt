@@ -15,6 +15,7 @@ ZXing: Copyright ZXing authors
 Java Native Access (JNA): Copyright Timothy Wall and others. Used under the Apache License
 Typesafe Config: Copyright Lightbend Inc.
 Jansi: Copyright FuseSource Corp. and the original authors
+webrtc-java: Copyright Alex Andres and contributors
 ALPN API: Copyright Mort Bay Consulting Pty. Ltd.
 Apache Commons Codec, Compress, IO and Lang: Copyright The Apache Software Foundation. These products include software developed at The Apache Software Foundation (https://www.apache.org/).
 
@@ -27,6 +28,7 @@ The loading screen, from Uiverse.io: Copyright (c) SelfMadeSystem (SelfMadeSyste
 The web page’s loading squares, from Uiverse.io: Copyright (c) ZacharyCrespin (Zachary Crespin)
 
 BSD LICENSE
+WebRTC: Copyright (c) 2011, The WebRTC project authors. With libjpeg-turbo, libvpx, libaom, dav1d, Opus, BoringSSL, Abseil, libsrtp and libyuv
 Skia: Copyright (c) 2011 Google Inc. With FreeType, HarfBuzz, ICU, libjpeg-turbo, libpng, libwebp, Expat and zlib. This software is based in part on the work of the Independent JPEG Group and of the FreeType Team (https://freetype.org).
 
 SIL OPEN FONT LICENSE 1.1

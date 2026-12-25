@@ -135,7 +135,7 @@ class ComputerNodeTest {
         assertEquals("bytes 300000-699999/700000", rest.headers().firstValue("Content-Range").get())
         assertTrue(whole.headers().firstValue("X-File-Version").get().startsWith("700000-"))
         assertEquals(whole.headers().firstValue("X-File-Version"), rest.headers().firstValue("X-File-Version"))
-        // One upload, two whole downloads and the rest of one. A computer has no direct connection yet.
+        // One upload, two whole downloads and the rest of one. This browser has no direct connection.
         val traffic = data.traffic.totals()
         assertEquals(0L to 0L, traffic.direct to traffic.turn); assertTrue(traffic.relay in 2_500_000L..2_700_000L, "counted ${traffic.relay}")
         val share = far.json(far.send("POST", "/api/shares", """{"path":"Photos"}""".toByteArray(), "Content-Type" to "application/json"))["token"].asString

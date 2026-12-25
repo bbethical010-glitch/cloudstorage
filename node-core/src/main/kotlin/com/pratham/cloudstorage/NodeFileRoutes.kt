@@ -174,7 +174,7 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
 
             val targetFile = resolveFilePath(rootDoc, requestedPath)
                 ?: run {
-                    NodeLog.e("FileContent", "File not found: $requestedPath")
+                    NodeLog.w("FileContent", "File not found")
                     call.respond(
                         HttpStatusCode.NotFound,
                         mapOf("error" to "file_not_found", "path" to requestedPath)

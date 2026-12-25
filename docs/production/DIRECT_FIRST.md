@@ -13,11 +13,11 @@ The target is not reached yet. Steps 1 and 2 are built and passed on one phone, 
 | 1 | Count the data by route | Built |
 | 2 | Web console: downloads and previews go direct first | Built |
 | 3 | Web console: uploads | Not started |
-| 4 | Computers as hosts (they only have the relay today) | Not started |
+| 4 | Computers as hosts | Built; not tried between two networks |
 | 5 | The phone app opening another device | Not started |
 | 6 | Share links | Not started |
 
-Until 3 to 6 are done, 99% is out of reach: all of those still use Render.
+Until 3, 5 and 6 are done, 99% is out of reach: all of those still use Render.
 
 ## How a download travels
 
@@ -42,6 +42,17 @@ then saved like any other download. It needs free space for the file twice for a
 
 **Protecting Render.** A file over 64 MiB must *start* on the direct link; otherwise the person is told. After a break it may *finish*
 over the relay. So one bad connection can still send a large rest through Render; watch the relay's share in the dashboard.
+
+## Computers (step 4)
+
+The protocol is the phone's own, moved to node-core as `DirectPeers`; each app only brings its WebRTC library behind `DirectEngine`. On a computer that is
+`webrtc-java` (Apache 2.0, with Google's WebRTC inside), one library file for each system in the installer, about 9 MB.
+
+- **No question about the microphone:** the library is made for calls, so it gets a silent sound device.
+- **UDP only.** Waiting for TCP connections would make a firewall ask about Enablit. Windows may still ask once; the way out works without a yes, and TURN after that.
+- **macOS asks once** whether Enablit may find devices on the local network, when a browser on the same network connects. "Don't allow" costs speed there, nothing else.
+- **If the library doesn't load,** the cloud goes on over the relay, and it is in the log (`DIRECT_ENGINE`). `Enablit --probe` connects the installed app to itself, in CI on both systems.
+- **`X-Forwarded-For` is taken out** of what comes over a direct link, on the phone too: a page could name a new address with each try and so escape the limit on sign-ins per address.
 
 ## What doesn't change route in the middle
 
@@ -95,4 +106,5 @@ Merging to `main` rebuilds the relay on Render, so step 3 happens with the merge
 ## Tests
 
 `direct-downloads.spec.ts` uses a real WebRTC connection inside one page, with a stand-in for the phone's side. `ComputerNodeTest` checks
-the version, the rest of a file and the counted bytes through the real relay. Neither replaces a phone on a real network; that is in the ledger.
+the version, the rest of a file and the counted bytes through the real relay. `DirectDownloadTest` connects a browser's stand-in to a computer's cloud through the real relay and
+gets 70 MB past it. None of them replaces a phone on a real network; that is in the ledger.

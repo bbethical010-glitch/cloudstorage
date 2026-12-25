@@ -128,7 +128,7 @@ easy-storage-cloud/
 │           │   ├── MainActivity.kt               # Compose shell, WebView bridge, node lifecycle
 │           │   ├── ServerService.kt              # Embedded Ktor server and Android node API
 │           │   ├── RelayTunnelClient.kt          # Relay WebSocket tunnel client
-│           │   ├── WebRTCPeer.kt                 # Android-side WebRTC responder and DataChannel handler
+│           │   ├── PhoneDirectEngine.kt          # Android's WebRTC library for node-core's DirectPeers
 │           │   ├── TransferManager.kt            # Aggregate transfer state for native overlays
 │           │   ├── TransferRegistry.kt           # Chunk-upload registry for HTTP uploads
 │           │   ├── ServerUtils.kt                # URL, share-code, and networking helpers
@@ -281,7 +281,7 @@ npm --prefix ui run build:embedded
 | Browser signaling path | Derived in `useWebRTC.ts` | `/signal/{shareCode}` | Browser-side WebRTC signaling socket | P2P negotiation never starts |
 | Android node HTTP port | Kotlin constant `DEFAULT_PORT` in `ServerUtils.kt` | `8080` | Local Ktor server bind port | WebView, local API access, and relay forwarding break |
 | HTTP upload chunk size | React constants in `WebConsole.tsx` and `AndroidBrowser.tsx`; Kotlin mirror in `ServerService.kt` | `5 * 1024 * 1024` bytes | Application-level upload slicing for large files | Upload offsets, progress math, and chunk finalization become inconsistent |
-| P2P packet chunk size | `CHUNK_SIZE` in `p2pTransport.ts` and `WebRTCPeer.kt` | `64 * 1024` bytes | DataChannel packet size used during P2P transfers | Large transfers may become unstable or memory-heavy |
+| P2P packet chunk size | `CHUNK_SIZE` in `p2pTransport.ts` and `DirectPeers.kt` | `64 * 1024` bytes | DataChannel packet size used during P2P transfers | Large transfers may become unstable or memory-heavy |
 | WebRTC stage timeouts | `useWebRTC.ts` | `3s` offer, `5s` ICE, `6s` DataChannel open | Browser fallback policy from P2P to relay | Slow peers may fall back too early, or failures may hang too long |
 | Relay WebSocket timeout | `RelayServer.kt` Ktor WebSocket config | `60s` | Server-side WebSocket timeout window | Idle sessions may disconnect unexpectedly |
 | Ping interval | Explicit agent ping loop in `RelayServer.kt` plus Ktor ping periods | `25s` explicit agent ping, `20s` relay WS ping period, `15s` Android OkHttp ping | Keeps Render and long-lived sockets active | Connections can be dropped during inactivity windows |

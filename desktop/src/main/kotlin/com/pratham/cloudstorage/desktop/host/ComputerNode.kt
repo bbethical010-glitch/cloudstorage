@@ -2,6 +2,7 @@ package com.pratham.cloudstorage.desktop.host
 
 import com.pratham.cloudstorage.CanonicalStoragePath
 import com.pratham.cloudstorage.DebugEventLogger
+import com.pratham.cloudstorage.DirectPeers
 import com.pratham.cloudstorage.FileTransferJournal
 import com.pratham.cloudstorage.LOCAL_BIND_HOST
 import com.pratham.cloudstorage.NodeActivityLog
@@ -265,6 +266,7 @@ class ComputerNode(
                 DebugEventLogger.log("COMPUTER_NODE_ON")
                 if (internet) goOnline(fresh)
                 scope.launch { while (isActive) { delay(HEARTBEAT_MS); tellRelay(fresh) } }
+                scope.launch { activity.events.collect { (fresh.tunnel?.peers as? DirectPeers)?.announce(it) } }
             } catch (failure: Throwable) { scope.cancel(); throw failure }
         } catch (failure: Throwable) {
             withContext(NonCancellable) { stopNow() }
@@ -311,7 +313,7 @@ class ComputerNode(
     private fun goOnline(run: Run) {
         var client: RelayTunnelClient? = null
         client = RelayTunnelClient(
-            RelayTunnelHost(data.accounts, data.signer::signChallenge, data.cache.toFile(), elapsedMs = { System.nanoTime() / 1_000_000 }, openPeers = { null }, onPing = { pings.value = it }, localPort = run.port, traffic = data.traffic),
+            RelayTunnelHost(data.accounts, data.signer::signChallenge, data.cache.toFile(), elapsedMs = { System.nanoTime() / 1_000_000 }, openPeers = { send -> direct(run, send) }, onPing = { pings.value = it }, localPort = run.port, traffic = data.traffic),
             relayBaseUrl, run.id,
             onStatusChange = { status ->
                 // A tunnel that is being closed still reports; by then this is not its cloud any more.
@@ -322,6 +324,11 @@ class ComputerNode(
             })
         run.tunnel = client
         client.start()
+    }
+
+    /** Browsers connected straight to this computer, without the relay in between: the only way for large files. */
+    private fun direct(run: Run, send: suspend (String) -> Unit): DirectPeers? = ComputerDirectEngine.orNull()?.let { engine ->
+        DirectPeers(engine, data.accounts, data.cache.toFile(), run.port, data.traffic, send)
     }
 
     /** Space on the drive and whether the cloud is listed, as the phone reports them. */

@@ -1696,3 +1696,10 @@ How it works: [PHONE_LAYOUT](PHONE_LAYOUT.md). Test files only in an own subfold
 - [ ] Download 60 or more files at once from a computer in Chrome on another computer and on a phone: all arrive, and Transfers lists each one.
 - [ ] Choose the same files again: the page offers only the new ones.
 - [ ] Phone app: save a file from a computer, save it again: it asks. Delete it from Downloads, save it again: it doesn't.
+
+## Direct connections from a computer (2026-12-26, DEFERRED_TESTS)
+
+- [ ] Mac: a browser on the same Wi-Fi downloads a file over 64 MB. macOS asks once about the local network; try it with a yes and with a no.
+- [ ] Mac: the same from a phone on mobile data. The console's `[ROUTE]` line says which way it took.
+- [ ] Windows: both of the above. Does the firewall ask, and does a download still arrive after "Cancel"?
+- [ ] Phone as the host, after the move of its code: H1 and H2 once more.

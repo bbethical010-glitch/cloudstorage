@@ -3,8 +3,10 @@ package com.pratham.cloudstorage.desktop
 import com.pratham.cloudstorage.desktop.app.AppMode
 import com.pratham.cloudstorage.desktop.drives.DriveInfo
 import com.pratham.cloudstorage.desktop.drives.Drives
+import com.pratham.cloudstorage.desktop.host.DirectCheck
 import com.pratham.cloudstorage.desktop.host.NodeCheck
 import com.pratham.cloudstorage.desktop.secrets.KeyCheck
+import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
 /**
@@ -20,10 +22,19 @@ fun main() {
  * Windows) to check its bundled runtime. Returns the exit code.
  */
 fun runProbe(outFile: java.io.File? = null): Int {
-    val lines = mutableListOf<String>()
-    fun println(line: String) { kotlin.io.println(line); lines += line }
-    try { return probe(::println) } finally { outFile?.writeText(lines.joinToString("\n", postfix = "\n")) }
+    // Written at once, so that a check that hangs shows how far it came.
+    outFile?.writeText("")
+    fun println(line: String) { kotlin.io.println(line); outFile?.appendText(line + "\n") }
+    thread(isDaemon = true, name = "probe-watch") {
+        Thread.sleep(HANGS_AFTER_MS)
+        println("HANGS after ${HANGS_AFTER_MS / 1000} s")
+        Thread.getAllStackTraces().filterValues { it.isNotEmpty() }.forEach { (thread, stack) -> println("  ${thread.name} ${thread.state}\n" + stack.take(25).joinToString("\n") { "      at $it" }) }
+        Runtime.getRuntime().halt(3) // An ordinary exit could hang as well.
+    }
+    return probe(::println).also { println("done") }
 }
+
+private const val HANGS_AFTER_MS = 90_000L
 
 private fun probe(println: (String) -> Unit): Int {
     println("os=${System.getProperty("os.name")} ${System.getProperty("os.version")} arch=${System.getProperty("os.arch")} java=${System.getProperty("java.version")}")
@@ -36,9 +47,12 @@ private fun probe(println: (String) -> Unit): Int {
     println("keyStore ok=${key.ok} ms=${key.millis} nodeId=${key.nodeId?.let { "${it.take(6)}…(${it.length} hex)" }} detail=${key.detail}")
     val node = runCatching { NodeCheck.run() }
     println("node " + node.fold({ "ok=true $it" }, { "ok=false ${generateSequence(it) { e -> e.cause }.take(6).joinToString(" < ") { e -> "${e.javaClass.name}: ${e.message}" }}" }))
+    println("direct …")
+    val direct = runCatching { DirectCheck.run() }
+    println("direct " + direct.fold({ "ok=true $it" }, { "ok=false ${generateSequence(it) { e -> e.cause }.take(6).joinToString(" < ") { e -> "${e.javaClass.name}: ${e.message}" }}" }))
     val secure = secureConnection()
     println("secureConnection $secure")
-    return if (drives.isSuccess && key.ok && node.isSuccess && !secure.startsWith("ok=false")) 0 else 1
+    return if (drives.isSuccess && key.ok && node.isSuccess && direct.isSuccess && !secure.startsWith("ok=false")) 0 else 1
 }
 
 /**

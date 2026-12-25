@@ -18,6 +18,13 @@ dependencies {
     // Win32 volume calls (drive letters, volume GUIDs, drive types), DPAPI and the macOS Keychain.
     implementation("net.java.dev.jna:jna-platform:5.14.0")
 
+    // Direct connections to browsers (WebRTC): the Java part, and the library for the computer this is built on, as with Compose.
+    val webrtc = "dev.onvoid.webrtc:webrtc-java:1.0.2"
+    implementation(webrtc) { isTransitive = false }
+    val os = org.gradle.internal.os.OperatingSystem.current()
+    val system = when { os.isMacOsX -> "macos"; os.isWindows -> "windows"; else -> "linux" }
+    runtimeOnly("$webrtc:$system-${when (System.getProperty("os.arch")) { "aarch64", "arm64" -> "aarch64"; else -> "x86_64" }}") { isTransitive = false }
+
     testImplementation(kotlin("test-junit"))
     // What a screen reader is told about each screen (ScreensTest).
     @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class) testImplementation(compose.desktop.uiTestJUnit4)
@@ -102,7 +109,9 @@ compose.desktop {
                 infoPlist {
                     val why = "Enablit puts the drive or folder you choose online for the people you allow."
                     extraKeysRawXml = listOf("RemovableVolumes", "NetworkVolumes", "DesktopFolder", "DocumentsFolder", "DownloadsFolder")
-                        .joinToString("\n") { "<key>NS${it}UsageDescription</key><string>$why</string>" }
+                        .joinToString("\n") { "<key>NS${it}UsageDescription</key><string>$why</string>" } +
+                        // Asked when a browser on the same network is about to connect directly.
+                        "\n<key>NSLocalNetworkUsageDescription</key><string>Enablit sends files straight to your other devices on this network, which is faster.</string>"
                 }
             }
             windows {

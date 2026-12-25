@@ -81,7 +81,7 @@ class ActivityRingBuffer(private val capacity: Int = 50) {
     }
 }
 
-/** The direct browser connections a host may offer next to the relay (WebRTC on the phone; none on a computer yet). */
+/** The direct browser connections a host may offer next to the relay ([DirectPeers]). */
 interface PeerSignaling {
     fun handleSignalingMessage(json: String)
     fun updateIceServers(servers: List<Map<String, String>>)
