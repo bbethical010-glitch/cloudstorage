@@ -1714,3 +1714,4 @@ Needs the installed app, a real drive and a browser on another device.
 - A4: quit and open Enablit: the history is still there. "Remove Enablit's data": it is gone.
 - A5: ordinary Chrome profile, several files at once: Chrome's own question about several downloads is answered with "Allow", and all of them arrive.
 - A6: on the phone, a file opened over the relay and closed halfway: "Didn't finish" is said at most once for it.
+- A7: with a VPN on in the computer, download a file over 64 MB from it on another network: note whether it arrives, and over which route.
