@@ -1,8 +1,10 @@
 package com.pratham.cloudstorage.desktop.host
 
+import com.pratham.cloudstorage.AuditLogger
 import com.pratham.cloudstorage.CanonicalStoragePath
 import com.pratham.cloudstorage.DebugEventLogger
 import com.pratham.cloudstorage.DirectPeers
+import com.pratham.cloudstorage.FileAuditJournal
 import com.pratham.cloudstorage.FileTransferJournal
 import com.pratham.cloudstorage.LOCAL_BIND_HOST
 import com.pratham.cloudstorage.NodeActivityLog
@@ -111,6 +113,7 @@ class ComputerNode(
     }
 
     init {
+        AuditLogger.attachJournal(FileAuditJournal(data.history.toFile()))
         TransferManager.attachJournal(FileTransferJournal(data.transfers.toFile()))
         DriveChoice.load(data.settings)?.let(::open)
     }
@@ -242,6 +245,7 @@ class ComputerNode(
                     // While the drive is here: the notes about unfinished files go next.
                     opened?.let { runCatching { it.hosting.storage.tidyUp() }; it.work.cancel() }
                     TransferManager.clear()
+                    runCatching { AuditLogger.erase() }.onFailure { DebugEventLogger.failure("HISTORY_ERASE", it) } // Its folder goes too.
                 }
             } finally { opened = null; drives.value = null; states.value = NodeState() }
         }

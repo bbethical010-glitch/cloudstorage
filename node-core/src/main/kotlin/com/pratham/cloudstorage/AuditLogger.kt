@@ -51,6 +51,7 @@ interface AuditJournal {
     /** Oldest first. */
     fun load(): List<AuditEvent>
     fun append(event: AuditEvent)
+    fun clear()
 }
 
 /** One event per line in a private file of this device. It names files and people, so it never leaves the device with a report. */
@@ -72,9 +73,12 @@ class FileAuditJournal(directory: File, private val keep: Int = AuditLogger.MAX_
     private fun whole(event: AuditEvent) = event.id != null && event.actor != null && event.action != null && event.path != null && event.status != null
 
     override fun append(event: AuditEvent) {
+        file.parentFile?.mkdirs()
         file.appendText(gson.toJson(event) + "\n")
         if (++lines > 2 * keep) load()
     }
+
+    override fun clear() { if (!file.delete() && file.exists()) throw IOException("The history could not be deleted"); lines = 0 }
 
     private fun rewrite(events: List<AuditEvent>) {
         val next = File(file.parentFile, file.name + ".tmp")
@@ -150,6 +154,12 @@ object AuditLogger {
     }
 
     private fun publish() { _history.value = ringBuffer.toList().asReversed() }
+
+    /** Everything, for good: this device's cloud is being removed. */
+    fun erase() {
+        val store = synchronized(lock) { ringBuffer.clear(); publish(); journal } ?: return
+        saving.submit { store.clear() }.get(10, TimeUnit.SECONDS)
+    }
 
     fun query(from: Long?, to: Long?, action: String?, limit: Int?): List<AuditEvent> {
         synchronized(lock) {

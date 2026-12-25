@@ -121,6 +121,21 @@ class TransferTrackerTest {
         assertEquals(0L, item.recentSpeed(now + 3001))
     }
 
+    /** 10 MB/s in uneven steps, some of them a thousandth of a second apart: the speed must not jump, or the time left does. */
+    @Test fun theSpeedIsSteadyWhileTheStepsAreNot() {
+        var now = 0L; val tracker = TransferTracker { now }
+        tracker.startTransfer("id", "film", 1_000_000_000, true)
+        var sent = 0L; val seen = mutableListOf<Long>()
+        repeat(100) {
+            for (step in listOf(1L, 1L, 98L, 100L)) { now += step; sent += 500_000; tracker.updateProgress("id", sent) }
+            if (now >= 1000) seen += tracker.getActiveTransfers().single().recentSpeed(now)
+        }
+        assertTrue("from ${seen.minOrNull()} to ${seen.maxOrNull()}", seen.all { it in 9_000_000..11_000_000 })
+        tracker.phase("id", TransferStatus.WAITING); tracker.phase("id", TransferStatus.ACTIVE)
+        now += 200; tracker.updateProgress("id", sent + 1) // Not the speed from before the wait.
+        assertEquals(0L, tracker.getActiveTransfers().single().recentSpeed(now))
+    }
+
     @Test fun clearHistoryDoesNotCancelActiveWorkAndTerminalHistoryIsBounded() {
         var now = 0L; val tracker = TransferTracker { ++now }
         repeat(120) { tracker.startTransfer("$it", "file", 1, false); tracker.completeTransfer("$it") }

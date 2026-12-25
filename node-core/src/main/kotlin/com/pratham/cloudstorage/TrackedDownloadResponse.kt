@@ -82,7 +82,7 @@ val DropConnection = AttributeKey<() -> Unit>("EnablitDropConnection")
  * Ktor's respondOutputStream ends the body normally even when its block throws, so a download that failed halfway
  * (a drive pulled out, a bad read) looked finished to the browser. Here a failure drops the connection instead.
  */
-private suspend fun ApplicationCall.respondStreamOrFail(
+internal suspend fun ApplicationCall.respondStreamOrFail(
     contentType: ContentType?, status: HttpStatusCode?, contentLength: Long?, body: suspend OutputStream.() -> Unit
 ) = respondBytesWriter(contentType, status, contentLength) {
     val channel = this

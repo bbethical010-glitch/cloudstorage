@@ -388,6 +388,20 @@ class NodeServerOnAComputerTest {
         } finally { TransferManager.clear(); AuditLogger.forget() }
     }
 
+    /** Over the relay a browser asks for a whole file with a plain request. Without an entry the computer fell asleep halfway and quit without a question. */
+    @Test fun aFileSentOverTheRelayShowsInActivity() = computer { token ->
+        TransferManager.clear(); AuditLogger.forget()
+        try {
+            File(drive, "empty.txt").writeText("")
+            suspend fun get(path: String) = client.get("/api/file-content?path=$path") { header("X-Session-Token", token) }
+            assertEquals("sun and sea", get("Photos/beach.txt").bodyAsText()); assertEquals("", get("empty.txt").bodyAsText())
+            val item = TransferManager.snapshot.value.items.single()
+            assertEquals("beach.txt", item.filename); assertEquals(TransferStatus.COMPLETED, item.status); assertTrue(item.isDownload)
+            assertEquals(11L, item.bytesTransferred); assertEquals(11L, item.totalBytes)
+            assertEquals(listOf("empty.txt", "Photos/beach.txt"), AuditLogger.history.value.map { it.path })
+        } finally { TransferManager.clear(); AuditLogger.forget() }
+    }
+
     @Test fun aStoppedDownloadGetsNoMoreOnEitherRoute() = computer { token ->
         TransferManager.clear()
         try {

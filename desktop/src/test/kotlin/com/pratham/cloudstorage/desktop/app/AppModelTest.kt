@@ -2,6 +2,7 @@ package com.pratham.cloudstorage.desktop.app
 
 import com.google.gson.JsonParser
 import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.AuditLogger
 import com.pratham.cloudstorage.DebugEventLogger
 import com.pratham.cloudstorage.desktop.ControlService
 import com.pratham.cloudstorage.desktop.host.NewVersion
@@ -13,6 +14,7 @@ import com.pratham.cloudstorage.desktop.secrets.SecretSlot
 import com.pratham.cloudstorage.desktop.secrets.TestSecret
 import kotlinx.coroutines.asCoroutineDispatcher
 import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -53,7 +55,19 @@ class AppModelTest {
         override fun end() { ended++ }
     }
 
-    @After fun tidy() { closing.asReversed().forEach { it() }; ui.shutdown() }
+    @Before fun fresh() = AuditLogger.forget()
+    @After fun tidy() { closing.asReversed().forEach { it() }; ui.shutdown(); AuditLogger.forget() }
+
+    /** Quit and opened again, the history is still there; removed from this computer, it isn't. */
+    @Test fun `who did what is known after a restart until Enablit is removed`() {
+        val where = relay(); val first = model(where); first.setUp(); first.goOn()
+        val film = File(temporary.root, "Film.mp4").apply { writeText("film") }
+        first.on { addFiles(listOf(film.toPath())) }; first.waitFor("the line") { happened.any { it.text == "You added Film.mp4" } }
+        closing.removeAt(closing.lastIndex)(); AuditLogger.forget()
+        val again = model(where); again.waitFor("the line from before") { happened.any { it.text == "You added Film.mp4" } }
+        again.on { removeData() }; again.waitFor("nothing") { phase == Phase.SETUP && happened.isEmpty() }
+        assertFalse(File(temporary.root, "practice").walk().any { it.name == "history-v1.jsonl" })
+    }
 
     private fun relay() = LocalRelay(temporary.root).also { closing += it::close }.url
     private fun model(relay: String, secret: SecretSlot? = null, ejector: EjectResult = EjectResult.SAFE_TO_UNPLUG, giveUp: Long = 60_000, control: String? = null, version: String = "from source"): AppModel {
@@ -105,7 +119,7 @@ class AppModelTest {
         app.on { addFiles(listOf(film.toPath(), trip.toPath())) }
         app.waitFor("the added files") { files.orNull?.files.orEmpty().map { it.name }.containsAll(listOf("Film.mp4", "Trip")) && Mission.SEND in missions }
         assertTrue(film.readBytes().contentEquals(File(stick, "Film.mp4").readBytes())); assertEquals("a", File(stick, "Trip/Day 1/a.txt").readText())
-        assertEquals(1, app.view.happened.count { it.text == "You added Film.mp4" }) // Said once.
+        app.waitFor("one line for both") { happened.count { it.text == "You added 2 files" } == 1 }; assertTrue(app.view.moving.none { it.id == Adding.ID })
         app.on { addFiles(listOf(film.toPath())) }; app.waitFor("both") { files.orNull?.files.orEmpty().any { it.name == "Film (2).mp4" } }; assertEquals(300_000, File(stick, "Film.mp4").length())
         app.waitFor("the search") { counts("Trip") == 1 }
         app.on { search("bea") }; app.waitFor("what was looked for") { files.orNull?.files?.map { it.path } == listOf("Photos/beach.jpg") }

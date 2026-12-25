@@ -52,6 +52,8 @@ The protocol is the phone's own, moved to node-core as `DirectPeers`; each app o
 - **UDP only.** Waiting for TCP connections would make a firewall ask about Enablit. Windows may still ask once; the way out works without a yes, and TURN after that.
 - **macOS asks once** whether Enablit may find devices on the local network, when a browser on the same network connects. "Don't allow" costs speed there, nothing else.
 - **If the library doesn't load,** the cloud goes on over the relay, and it is in the log (`DIRECT_ENGINE`). `Enablit --probe` connects the installed app to itself, in CI on both systems.
+- **A VPN on the computer** can block its own network. Seen on 2026-12-26 on the owner's Mac: with an IPsec VPN as the default route the Mac could not even reach its own addresses. Then only TURN is left for a direct link, and that is not tried yet; without it, files over 64 MB don't arrive.
+- **The self-check hung in two Windows builds out of four:** each end called the other from its own WebRTC thread and waited for it. The two ends now pass messages through a queue (`DirectCheck`). `DirectPeers` was never affected: it sends without waiting, and the browser is another program.
 - **`X-Forwarded-For` is taken out** of what comes over a direct link, on the phone too: a page could name a new address with each try and so escape the limit on sign-ins per address.
 
 ## What doesn't change route in the middle

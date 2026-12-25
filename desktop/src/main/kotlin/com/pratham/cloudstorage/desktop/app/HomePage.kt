@@ -84,7 +84,7 @@ private fun Hero(view: View, acts: Acts, modifier: Modifier) {
     val computer = if (view.mac) "Your Mac" else "Windows"
     val (title, line) = when (face) {
         Face.ON -> "Your cloud is on" to "Open your drive on any phone or computer."
-        Face.MOVING -> "Your cloud is on" to when (view.moving.size) { 0 -> "Open your drive on any phone or computer."; 1 -> "1 file is on its way."; else -> "${view.moving.size} files are on their way." }
+        Face.MOVING -> "Your cloud is on" to when (view.movingFiles) { 0 -> "Open your drive on any phone or computer."; 1 -> "1 file is on its way."; else -> "${view.movingFiles} files are on their way." }
         Face.RECONNECTING -> "Reconnecting…" to "Your cloud comes back by itself. Your files still open on this computer."
         Face.NO_INTERNET -> "Waiting for internet" to "Your cloud comes back when your internet does. Your files still open on this computer."
         Face.DRIVE_AWAY -> "Can’t find your drive" to "Plug it back in and it goes online by itself."

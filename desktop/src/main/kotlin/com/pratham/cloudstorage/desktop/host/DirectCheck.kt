@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.desktop.host
 
+import com.pratham.cloudstorage.DebugEventLogger
 import com.pratham.cloudstorage.DirectChannel
 import com.pratham.cloudstorage.DirectChannelEvents
 import com.pratham.cloudstorage.DirectLinkEvents
@@ -21,6 +22,8 @@ import dev.onvoid.webrtc.SetSessionDescriptionObserver
 import dev.onvoid.webrtc.media.audio.HeadlessAudioDeviceModule
 import java.nio.ByteBuffer
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -28,28 +31,37 @@ import java.util.concurrent.TimeUnit
  * the installed app. Nothing leaves the computer.
  */
 object DirectCheck {
-    fun run(): String {
+    /** [openMs]: how long the connection may take. A VPN on this computer can keep it from reaching itself. */
+    fun run(openMs: Long = 20_000): String {
         val engine = checkNotNull(ComputerDirectEngine.orNull()) { "The library for direct connections doesn't work" }
         val heard = CompletableFuture<String>()
         lateinit var caller: Caller
+        // The two ends never call each other from their own threads: each call waits for the other end's thread, and when
+        // both did so at the same moment, both waited forever. Between two programs the network does this.
+        val post = Executors.newSingleThreadExecutor { work -> Thread(work, "direct-check").apply { isDaemon = true } }
+        fun pass(what: () -> Unit) { try { post.execute(what) } catch (over: RejectedExecutionException) { DebugEventLogger.log("DIRECT_CHECK a late message") } }
         try {
             val link = checkNotNull(engine.open(emptyList(), object : DirectLinkEvents {
-                override fun candidate(mid: String?, line: Int, sdp: String) = caller.candidate(mid.orEmpty(), line, sdp)
+                override fun candidate(mid: String?, line: Int, sdp: String) = pass { caller.candidate(mid.orEmpty(), line, sdp) }
                 override fun channel(channel: DirectChannel) = channel.listen(object : DirectChannelEvents {
                     override fun text(text: String) { channel.send(ByteBuffer.wrap(text.reversed().toByteArray()), binary = false) }
                 })
                 override fun state(state: DirectLinkState) {}
                 override fun routeChanged() {}
             }))
-            caller = Caller(listOf("control"), onCandidate = { link.addCandidate(it.sdpMid, it.sdpMLineIndex, it.sdp) }, onText = { _, text -> heard.complete(text) })
+            caller = Caller(listOf("control"), onCandidate = { pass { link.addCandidate(it.sdpMid, it.sdpMLineIndex, it.sdp) } }, onText = { _, text -> heard.complete(text) })
             try {
-                caller.call { offer -> link.answer(offer, onAnswer = caller::answered, onFailure = { heard.completeExceptionally(IllegalStateException(it)) }) }
-                caller.open.get(20, TimeUnit.SECONDS)
+                caller.call { offer -> pass { link.answer(offer, onAnswer = { pass { caller.answered(it) } }, onFailure = { heard.completeExceptionally(IllegalStateException(it)) }) } }
+                caller.open.get(openMs, TimeUnit.MILLISECONDS)
                 caller.send("control", "hello")
                 val answer = heard.get(10, TimeUnit.SECONDS)
                 check(answer == "olleh") { "It answered $answer" }
                 return "connected to itself"
-            } finally { link.close(); caller.close() }
+            } finally {
+                // What is still on its way is dropped first: it would come to an end that is gone.
+                post.shutdownNow(); post.awaitTermination(5, TimeUnit.SECONDS)
+                link.close(); caller.close()
+            }
         } finally { engine.close() }
     }
 }

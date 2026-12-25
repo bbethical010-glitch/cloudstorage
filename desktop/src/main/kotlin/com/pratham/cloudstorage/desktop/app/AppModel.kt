@@ -1,13 +1,17 @@
 package com.pratham.cloudstorage.desktop.app
 
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.pratham.cloudstorage.ActivityEvent
 import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.AuditAction
+import com.pratham.cloudstorage.AuditLogger
 import com.pratham.cloudstorage.CanonicalStoragePath
 import com.pratham.cloudstorage.DebugEventLogger
 import com.pratham.cloudstorage.KeyValueStore
 import com.pratham.cloudstorage.NodeSecurity
 import com.pratham.cloudstorage.StorageRefusal
 import com.pratham.cloudstorage.TransferManager
+import com.pratham.cloudstorage.TransferSource
 import com.pratham.cloudstorage.TransferStatus
 import com.pratham.cloudstorage.TunnelStatus
 import com.pratham.cloudstorage.UploadRefused
@@ -26,6 +30,7 @@ import com.pratham.cloudstorage.desktop.secrets.AlreadyRunning
 import com.pratham.cloudstorage.desktop.secrets.ComputerData
 import com.pratham.cloudstorage.desktop.secrets.KeyUnavailable
 import com.pratham.cloudstorage.desktop.secrets.StoreDamaged
+import com.pratham.cloudstorage.ui_v2.copy.historyRows
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.FileTypeClass
 import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
@@ -192,7 +197,10 @@ class AppModel(
                 delay(checkMs)
             } }
             launch { TransferManager.snapshot.sample(300).collect { show(it.items) } }
+            // Without news for a while the speed and the time left are no longer true.
+            launch { while (isActive) { delay(1000); if (movingNow.value) show(TransferManager.snapshot.value.items) } }
             launch { node.activity.events.collect { happened(it) } }
+            launch { AuditLogger.history.sample(300).collect { showHistory() } }
             launch { node.filesChanged.sample(400).collect { if (view.phase == Phase.ON) refreshFiles() } }
             launch {
                 // Search and the numbers of files follow soon after a change, but reading a large drive again takes a
@@ -612,14 +620,21 @@ class AppModel(
         val folder = if (view.page == Page.FILES) view.folder else ""
         scope.launch {
             val refused = mutableListOf<Pair<String, StorageRefusal>>(); var failed: Exception? = null; var added = 0
-            for ((file, into) in withContext(Dispatchers.IO) { everyFile(files, folder) }) {
-                try {
-                    val name = withContext(Dispatchers.IO) { ensureFolder(into); node.add(file, CanonicalStoragePath.parse(into)) }
-                    added++; node.activity.emit("upload", name, view.owner)
-                } catch (stopped: CancellationException) { if (!isActive) throw stopped }
-                catch (no: UploadRefused) { DebugEventLogger.log("ADD_REFUSED ${no.reason}"); refused += file.fileName.toString() to no.reason }
-                catch (failure: Exception) { DebugEventLogger.failure("ADD_FILE", failure); failed = failure; if (!view.driveHere || view.phase != Phase.ON) break }
-            }
+            val all = withContext(Dispatchers.IO) { everyFile(files, folder).map { (file, into) -> Triple(file, into, runCatching { Files.size(file) }.onFailure { DebugEventLogger.failure("ADD_SIZE", it) }.getOrDefault(0L)) } }
+            val batch = adding.begin(all.size, all.sumOf { it.third })
+            try {
+                for ((file, into, size) in all) {
+                    if (batch.stopped) break
+                    try {
+                        val name = withContext(Dispatchers.IO) { ensureFolder(into); node.add(file, CanonicalStoragePath.parse(into)) }
+                        added++; node.activity.emit("upload", name, view.owner)
+                        AuditLogger.done(AuditAction.FILE_UPLOAD, if (into.isEmpty()) name else "$into/$name", view.owner, size)
+                    } catch (stopped: CancellationException) { if (!isActive) throw stopped }
+                    catch (no: UploadRefused) { DebugEventLogger.log("ADD_REFUSED ${no.reason}"); refused += file.fileName.toString() to no.reason }
+                    catch (failure: Exception) { DebugEventLogger.failure("ADD_FILE", failure); failed = failure; if (!view.driveHere || view.phase != Phase.ON) break }
+                    adding.oneDone(size)
+                }
+            } finally { adding.end(batch); show(TransferManager.snapshot.value.items) }
             if (added > 0) did(Mission.SEND)
             when {
                 failed != null -> say(if (added == 0) "Your files weren’t added" else "Some files weren’t added", "ADD_FILE", failed)
@@ -650,14 +665,24 @@ class AppModel(
 
     // ---- What moves and what happened ----
 
+    /** Several files added here are one row with one total: nobody follows 300 rows that come and go. */
+    private val adding = Adding()
+    /** In the order they began, so that rows keep their place while they move. */
+    private var order = emptyList<String>()
+
     private fun show(items: List<com.pratham.cloudstorage.TransferItem>) {
         val at = System.currentTimeMillis()
-        view.moving = items.filter { !it.status.terminal }.sortedByDescending { it.lastUpdateMs }.map {
+        val together = adding.many
+        val now = items.filter { !it.status.terminal && !(together && it.source == TransferSource.LOCAL) }.associateBy { it.id }
+        order = order.filter { it in now } + now.values.filter { it.id !in order }.sortedBy { it.lastUpdateMs }.map { it.id }
+        val one = order.map { now.getValue(it) }.map {
+            val speed = it.recentSpeed(at)
             Moving(it.id, it.filename, it.percent, it.isDownload, when (it.status) {
                 TransferStatus.WAITING -> "Waiting"; TransferStatus.VERIFYING -> "Almost done"; TransferStatus.CANCEL_REQUESTED -> "Stopping"
-                else -> Words.left(it.totalBytes - it.bytesTransferred, it.recentSpeed(at))
-            }, it.canCancel && it.status != TransferStatus.CANCEL_REQUESTED)
+                else -> if (it.totalBytes < 0) "" else Words.left(it.totalBytes - it.bytesTransferred, speed)
+            }, it.canCancel && it.status != TransferStatus.CANCEL_REQUESTED, Words.sizeOf(it.bytesTransferred, it.totalBytes), speed)
         }
+        view.moving = if (together) listOf(adding.row(items.filter { it.source == TransferSource.LOCAL && !it.status.terminal }.sumOf { it.bytesTransferred }, at)) + one else one
         movingNow.value = view.moving.isNotEmpty()
         view.notFinished = items.filter { it.status in setOf(TransferStatus.FAILED, TransferStatus.INTERRUPTED, TransferStatus.NEEDS_REVIEW, TransferStatus.PAUSED) && !it.isDownload && it.id !in dismissed }
             .sortedByDescending { it.lastUpdateMs }.take(3).map { NotFinished(it.id, it.filename, it.isDownload) }
@@ -665,7 +690,11 @@ class AppModel(
     }
     private val dismissed = HashSet<String>()
     override fun forgetNotFinished(id: String) { dismissed += id; view.notFinished = view.notFinished.filter { it.id != id } }
-    override fun stopMoving(id: String) { view.ask = null; scope.launch(Dispatchers.IO) { TransferManager.requestCancellation(id) } }
+    override fun stopMoving(id: String) {
+        view.ask = null
+        val ids = if (id != Adding.ID) listOf(id) else { adding.stop(); TransferManager.snapshot.value.active.filter { it.source == TransferSource.LOCAL }.map { it.id } }
+        scope.launch(Dispatchers.IO) { ids.forEach(TransferManager::requestCancellation) }
+    }
 
     private fun happened(event: ActivityEvent) {
         val you = event.actor.equals(view.owner, ignoreCase = true)
@@ -676,28 +705,15 @@ class AppModel(
         }
         if (event.action == "upload") did(Mission.SEND)
         if (event.action == "delete" || event.action.startsWith("bin_")) if (view.page == Page.BIN) loadBin()
-        view.happened = node!!.activity.history.getAll().mapNotNull { said(it) }
     }
-
-    private fun said(event: ActivityEvent): Happened? {
-        val who = if (event.actor.equals(view.owner, ignoreCase = true)) "You" else event.actor
-        val what = event.fileName.substringAfterLast('/')
-        val (icon, tint, text) = when (event.action) {
-            "upload" -> Triple(Lucide.ArrowUp, 2, "$who added $what")
-            "download" -> Triple(Lucide.ArrowDown, 1, "$who downloaded $what")
-            "login" -> Triple(Lucide.User, 3, "$who signed in")
-            "invite_redeemed" -> Triple(Lucide.User, 3, "$who joined")
-            "delete" -> Triple(Lucide.Trash2, 0, "$who deleted $what")
-            "bulk_delete" -> Triple(Lucide.Trash2, 0, "$who deleted $what")
-            "rename" -> Triple(Lucide.Pencil, 1, "$who renamed $what")
-            "create_folder" -> Triple(Lucide.Folder, 4, "$who made the folder $what")
-            "bulk_move" -> Triple(Lucide.Folder, 4, "$who moved $what")
-            "bin_restore" -> Triple(Lucide.Trash2, 0, "$who put back $what")
-            "bin_empty" -> Triple(Lucide.Trash2, 0, "$who emptied the Bin")
-            "invite_created" -> Triple(Lucide.Link, 2, "$who made an invitation")
-            else -> return null
-        }
-        return Happened(icon, tint, text, event.timestamp)
+    /** The phone's words, from the one file that has them. */
+    private fun showHistory() { view.happened = historyRows(AuditLogger.history.value, view.owner).map { Happened(it.icon, tintOf(it.icon), it.title, it.at, it.place) } }
+    private fun tintOf(icon: ImageVector) = when (icon) {
+        Lucide.Upload, Lucide.Link -> 2
+        Lucide.User, Lucide.Users -> 3
+        Lucide.FolderPlus, Lucide.FolderInput -> 4
+        Lucide.Trash2, Lucide.FolderX, Lucide.RotateCcw, Lucide.Lock, Lucide.Link2Off -> 0
+        else -> 1
     }
 
     private fun loadMissions() { view.missions = settings?.getString(DONE, null).orEmpty().split("\n").mapNotNull { saved -> Mission.entries.firstOrNull { it.name == saved } }.toSet() }

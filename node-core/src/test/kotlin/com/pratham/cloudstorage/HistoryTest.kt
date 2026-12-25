@@ -18,6 +18,14 @@ class HistoryTest {
 
     @Before @After fun fresh() = AuditLogger.forget()
 
+    @Test fun nothingIsLeftOnceItIsErasedAndNewThingsAreKeptAgain() {
+        AuditLogger.attachJournal(journal())
+        AuditLogger.done(AuditAction.FILE_UPLOAD, "a.txt", "Sam"); AuditLogger.erase()
+        assertEquals(emptyList<AuditEvent>(), AuditLogger.history.value); assertEquals(false, file.exists())
+        AuditLogger.done(AuditAction.FILE_UPLOAD, "b.txt", "Sam"); AuditLogger.forget()
+        assertEquals(listOf("b.txt"), paths())
+    }
+
     @Test fun aRestartBringsTheHistoryBackNewestFirst() {
         AuditLogger.attachJournal(journal())
         AuditLogger.done(AuditAction.FILE_UPLOAD, "a.txt", "Sam", 5); AuditLogger.done(AuditAction.FILE_MOVE, "Docs/a.txt", "Bob")
