@@ -119,7 +119,11 @@ class DirectWayTest {
     @Test fun `a link that breaks costs no byte and is used again`() = runBlocking {
         val wire = Wire(); val cloud = other({ wire }, { wire }); val film = Large("film.mp4", 90L * MB); File(pen, film.name).fill(film)
         var cuts = 0
-        val out = Arriving { if (it > 20L * MB && cuts == 0 || it > 50L * MB && cuts == 1) { cuts++; wire.cut() } }
+        val out = Arriving {
+            if (it > 20L * MB && cuts == 0 || it > 50L * MB && cuts == 1) { cuts++; wire.cut() }
+            // Or the relay next door has sent the rest before there is a second link to cut.
+            else if (cuts == 1 && it < 50L * MB) for (n in 1..200) { if (way.ready) break; Thread.sleep(50) }
+        }
         assertEquals(film.size, cloud.download(path(film.name), film.size, out, true)); assertEquals(film.hash(), out.hash()); assertEquals(2, cuts)
         assertTrue(wire.made.get() >= 3, "made ${wire.made}"); assertTrue(relayed() < 60L * MB, "the relay carried ${relayed()}")
         // Sending: the parts that were on their way are sent again.
