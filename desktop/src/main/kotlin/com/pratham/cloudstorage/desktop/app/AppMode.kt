@@ -33,6 +33,10 @@ class AppMode(
     val reportsTo: String?,
     /** The control service ([com.pratham.cloudstorage.desktop.host.CheckIns]); null: this computer never checks in. */
     val control: String? = null,
+    /** Where the key for the sign-ins to other devices is. */
+    val devicesKey: (Path) -> SecretSlot,
+    /** Where files from other devices are saved. Only the installed app writes to the owner's own Downloads. */
+    val downloads: () -> Path,
 ) {
     companion object {
         internal const val SERVICE = "https://easy-storage-control-api.pratham07work.workers.dev"
@@ -46,13 +50,15 @@ class AppMode(
         private fun installed() = System.getProperty("jpackage.app-path") != null
 
         private fun live() = AppMode(false, ComputerData.defaultFolder(), { systemSecret("node-key", it) },
-            ComputerNode.LIVE_RELAY, Drives.forThisOs(), DriveEjector.forThisOs(), SERVICE, SERVICE)
+            ComputerNode.LIVE_RELAY, Drives.forThisOs(), DriveEjector.forThisOs(), SERVICE, SERVICE,
+            devicesKey = { systemSecret("devices-key", it) }, downloads = ThisComputer::downloads)
 
         fun practice(base: File, relay: String = System.getenv("ENABLIT_PRACTICE_RELAY") ?: "http://127.0.0.1:8787", control: String? = System.getenv("ENABLIT_PRACTICE_CONTROL")): AppMode {
             for (address in listOfNotNull(relay, control)) require(URI(address).host in setOf("127.0.0.1", "localhost")) { "Practising uses services on this computer" }
             val drives = File(base, "drives").apply { mkdirs() }
             return AppMode(true, base.toPath().resolve("data"), { FileSecret(it.resolve("practice-key")) }, relay,
-                FolderDrives(drives), { EjectResult.SAFE_TO_UNPLUG }, reportsTo = null, control = control)
+                FolderDrives(drives), { EjectResult.SAFE_TO_UNPLUG }, reportsTo = null, control = control,
+                devicesKey = { FileSecret(it.resolve("practice-devices-key")) }, downloads = { File(base, "downloads").toPath() })
         }
     }
 }

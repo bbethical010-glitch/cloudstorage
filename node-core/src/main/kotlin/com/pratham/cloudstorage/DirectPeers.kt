@@ -73,6 +73,12 @@ internal fun selectedCandidateTypes(stats: Map<String, StatsEntry>): Pair<String
 
 private const val CHUNK_SIZE = 16348 // 16,384 bytes (Safari MTU) - 36 bytes (Max Header) = 16,348 bytes
 
+/** The only thing that may be sent with PUT over a direct link: a part of a verified upload. */
+private val UPLOAD_PART = Regex("/api/uploads/v1/[a-f0-9]{64}/chunk")
+private const val MAX_PART_BYTES = 5L * 1024 * 1024
+/** Of one device at the same time; it sends two. */
+private const val MAX_PARTS = 8
+
 private suspend fun readBoundedInlineBody(channel: io.ktor.utils.io.ByteReadChannel): ByteArray {
     val output = java.io.ByteArrayOutputStream()
     val buffer = ByteArray(64 * 1024)
@@ -325,6 +331,8 @@ class DirectPeers(
                     peerChunkSizes[browserId] = negotiated
                     NodeLog.i(TAG, "[P2P] Negotiated MTU for $browserId: $negotiated bytes")
                 }
+                // Another device with Enablit asks what this one can do; a web page doesn't.
+                if (msg["answer"] == true) sendText(dc, gson.toJson(mapOf("type" to "handshake_ack", "parts" to true)))
             }
             "heartbeat" -> {
                 sendText(dc, gson.toJson(mapOf("type" to "heartbeat_ack", "ts" to msg["ts"])))
@@ -569,6 +577,11 @@ class DirectPeers(
                         val fileSize = (meta["contentLength"] as? Double)?.toLong() ?: -1L
                         val path = meta["path"] as? String ?: "/api/upload/archive"
                         val query = meta["query"] as? String ?: ""
+                        val part = meta["method"] == "PUT"
+                        if (part && (!UPLOAD_PART.matches(path) || fileSize !in 0..MAX_PART_BYTES || uploadSessions.size >= MAX_PARTS)) {
+                            answerPart(browserId, uploadId, 400, "{\"error\":\"PART_REFUSED\"}".toByteArray())
+                            return@launch
+                        }
                         val headers = try {
                             LocalForwardingPolicy.url(path, query)
                             (meta["headers"] as? Map<*, *>)?.mapNotNull { (k, v) ->
@@ -577,10 +590,20 @@ class DirectPeers(
                                 key to value
                             }?.toMap()?.let(::fromBrowser) ?: emptyMap()
                         } catch (error: IllegalArgumentException) {
-                            sendUploadError(dc, uploadId, 4, error.message ?: "FORWARDING_POLICY_DENIED")
+                            if (part) answerPart(browserId, uploadId, 400, "{\"error\":\"PART_REFUSED\"}".toByteArray()) else sendUploadError(dc, uploadId, 4, error.message ?: "FORWARDING_POLICY_DENIED")
                             return@launch
                         }
 
+                        if (part) {
+                            // A part of a verified upload, which has its own entry in Activity and checks the part itself.
+                            uploadSessions[uploadId] = StreamingUploadProxySession(
+                                scope = peerScopes[browserId] ?: signalingScope, localClient = localClient, method = "PUT", path = path, query = query, headers = headers,
+                                contentLength = fileSize, tempFile = LocalForwardingPolicy.uploadFile(cacheDir, uploadId), port = localPort,
+                                onResponse = { status, _, body -> uploadSessions.remove(uploadId); answerPart(browserId, uploadId, status, body) },
+                                onFailure = { uploadSessions.remove(uploadId); answerPart(browserId, uploadId, 502, ByteArray(0)) }
+                            ).also { it.handlePacket(type, seqNum, payload) }
+                            return@launch
+                        }
                         TransferManager.startTransfer(uploadId.toString(), fileName, fileSize, isDownload = false, source = TransferSource.HOST_WEBRTC,
                             expectedSha256 = TransferIntegrity.expectedHash(headers))
                         
@@ -832,6 +855,12 @@ class DirectPeers(
 
     private fun sendBinary(dc: DirectChannel, data: ByteBuffer) {
         dc.send(data, binary = true)
+    }
+
+    /** Tells the device that sent a part of a file how that went, the way a small reply is told. */
+    private fun answerPart(browserId: String, id: UUID, status: Int, body: ByteArray) {
+        val control = controlChannels[browserId] ?: return
+        sendText(control, gson.toJson(mapOf("type" to "res", "id" to id.toString(), "status" to status, "headers" to emptyMap<String, String>(), "body" to java.util.Base64.getEncoder().encodeToString(body))))
     }
 
     private fun sendUploadError(dc: DirectChannel, uploadId: UUID, type: Int, message: String) {

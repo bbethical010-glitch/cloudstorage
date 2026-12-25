@@ -29,7 +29,7 @@ fun ActivityPage(view: View, acts: Acts) = PageBody {
     if (view.notFinished.isNotEmpty()) Column {
         PartHead("Needs a look")
         Rows(view.notFinished.map { item -> { ListRow {
-            Tile(Lucide.TriangleAlert, c.tintRed); TwoLines("${item.name} didn’t finish", "Send it again from where you sent it. It carries on where it stopped.")
+            Tile(Lucide.TriangleAlert, c.tintRed); TwoLines("${item.name} didn’t finish", if (item.other == null) "Send it again from where you sent it. It carries on where it stopped." else if (item.leaving) "Nothing of it is on ${item.other}. Send it again from Files." else "Nothing of it is on this computer. Save it again from ${item.other}.")
             ReportLink(acts, AppProblem("A file didn't finish", "TRANSFER_NOT_FINISHED", screen = "activity")); IconBtn(Lucide.X, "Hide ${item.name}", { acts.forgetNotFinished(item.id) })
         } } })
     }

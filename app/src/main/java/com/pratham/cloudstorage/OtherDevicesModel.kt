@@ -346,7 +346,7 @@ class OtherDevicesModel(
     fun save(target: Target, document: NativeDocument, into: () -> SavedFile, destination: String?) {
         val title = "Couldn't save “${document.name}”"
         val from = signedOut(target, title) ?: return
-        fun fetch() { transfers.save(from.cloud, document, into, destination, { place ->
+        fun fetch() { transfers.save(from.cloud, document, into, destination, from.device.name, { place ->
             if (place != null) saved?.remember(target.nodeId, document.id, document.size, document.modified, place)
         }) { failed(from.device, "SAVE", title, it) } }
         scope.launch(io) {
@@ -367,7 +367,7 @@ class OtherDevicesModel(
     fun send(target: Target, file: FileToSend, size: Long) {
         val title = "Couldn't add “${file.name}”"
         val to = signedOut(target, title) ?: return
-        transfers.send(to.cloud, file, size, target.folder,
+        transfers.send(to.cloud, file, size, target.folder, to.device.name,
             arrived = { scope.launch { synchronized(this@OtherDevicesModel) { controllers[target.nodeId] }?.let { if (it.state.value.path == target.folder) it.refreshQuietly(keepNotice = true) } } }) { failed(to.device, "SEND", title, it) }
     }
     /** A picked file that can't even be looked at. */

@@ -4,9 +4,15 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -55,6 +61,10 @@ class OtherCloudProblem(val kind: Kind, val code: String, cause: Throwable? = nu
         INCOMPLETE,
         /** This device couldn't keep what arrived: it is full, say. */
         NOT_SAVED_HERE,
+        /** Too large for the online service, and there is no direct link; OLD_APP when the other device can't have one. */
+        NEEDS_DIRECT,
+        /** Someone pressed Stop on the other device. */
+        STOPPED_THERE,
         REFUSED
     }
 }
@@ -67,6 +77,8 @@ data class OtherCloudDrive(val name: String, val totalBytes: Long, val freeBytes
 /** A file to send. It is read twice: once for its size and fingerprint, once to send it. */
 interface FileToSend {
     val name: String
+    /** When it is known without reading it all. */
+    val size: Long? get() = null
     fun open(): InputStream
 }
 
@@ -86,6 +98,8 @@ class OtherCloud(
     /** How long the sleeping online service gets to wake up. */
     private val patienceMs: Long = 40_000,
     private val pollMs: Long = 1_500,
+    /** The way for files that doesn't lead through the online service, where this app has one. */
+    private val direct: DirectWay? = null,
 ) {
     private val base: HttpUrl
     /** Changes are never sent twice, not even by the network library. */
@@ -133,6 +147,7 @@ class OtherCloud(
             code == "NAME_NOT_ALLOWED_ON_DRIVE" -> OtherCloudProblem.Kind.NAME_NOT_ALLOWED
             code == "NAME_DIFFERS_ONLY_IN_CASE" || code == "UPLOAD_CONFLICT" -> OtherCloudProblem.Kind.NAME_TAKEN
             code in SILENT -> OtherCloudProblem.Kind.DRIVE_SILENT
+            code == TransferTracker.STOPPED -> OtherCloudProblem.Kind.STOPPED_THERE
             code == "NODE_BLOCKED" -> OtherCloudProblem.Kind.BLOCKED
             // Known, but it did not answer in time: a change may have been made all the same.
             code == "NODE_UNREACHABLE" || code == "NODE_DISCONNECTED" || answer.status == 504 -> if (change) OtherCloudProblem.Kind.NOT_CONFIRMED else OtherCloudProblem.Kind.OFF
@@ -198,6 +213,15 @@ class OtherCloud(
                 given["permissions"].asJsonArray.mapTo(LinkedHashSet()) { it.asString })
         } catch (error: RuntimeException) { throw unreadable() }
     }
+
+    /** Who helps to make a direct link: the relay's own list, with TURN when it has any. */
+    fun helpers(): List<Map<String, String>> = try {
+        val given = ask(url("api/turn-credentials")).takeIf { it.ok }?.let { JsonParser.parseString(it.body).asJsonArray.toList() }.orEmpty()
+        given.map { it.asJsonObject }.flatMap { one ->
+            val urls = one["urls"].let { if (it.isJsonArray) it.asJsonArray.map { url -> url.asString } else listOf(it.asString) }
+            urls.map { url -> listOf("username", "credential").mapNotNull { name -> one[name]?.asString?.let { name to it } }.toMap() + ("urls" to url) }
+        }
+    } catch (error: Exception) { DebugEventLogger.failure("DIRECT_HELPERS", error); emptyList<Map<String, String>>() }.ifEmpty { listOf(mapOf("urls" to "stun:stun.l.google.com:19302")) }
 
     fun signOut() { change(request(url("api/auth/logout")).post(NOTHING)) }
 
@@ -270,6 +294,11 @@ class OtherCloud(
      * early is INCOMPLETE. [counted]: the other device lists it among its transfers; not for files only looked at.
      */
     suspend fun download(path: CanonicalStoragePath, size: Long, out: OutputStream, counted: Boolean, progress: (Long) -> Unit = {}): Long {
+        if (direct != null && counted) {
+            val large = size > RELAY_MOST
+            if (direct.wait(if (large) LARGE_WAIT_MS else WAIT_MS, insist = large)) straight(direct, path, large, out, progress)?.let { return it }
+            if (large) throw OtherCloudProblem(OtherCloudProblem.Kind.NEEDS_DIRECT, "NOT_CONNECTED")
+        }
         val address = if (counted) url("api/download", "path" to CanonicalStoragePath.parse(path.segments.dropLast(1).joinToString("/")).relative, "file" to path.segments.last())
             else url("api/file-content", "path" to path.relative)
         // Compressed on the way, the length would be of something else than the file.
@@ -295,6 +324,90 @@ class OtherCloud(
             find(CanonicalStoragePath.parse(path.segments.dropLast(1).joinToString("/")), path.segments.last())?.size == count
         }
         if (!whole) throw OtherCloudProblem(OtherCloudProblem.Kind.INCOMPLETE, "LENGTH")
+        return count
+    }
+
+    /**
+     * The file over the direct link. When that breaks, the online service sends the rest from the very next byte, until the
+     * link is back. The parts are joined only when both are of the same version of the file. Null when nothing came:
+     * the link broke before the first byte, or the other app is too old to say which version it sends. A [large] file has
+     * no other way to start, so for it the link is made anew, and what is wrong is said.
+     */
+    private suspend fun straight(way: DirectWay, path: CanonicalStoragePath, large: Boolean, out: OutputStream, progress: (Long) -> Unit): Long? {
+        val address = url("api/file-content", "path" to path.relative)
+        var count = 0L; var total = -1L; var version: String? = null
+        var breaks = 0; var proven = 0L; var newsAt = System.nanoTime(); var tries = 0
+        var refused: Answer? = null // Such as a drive that is away; not a fault of the link.
+        fun mayGoStraight() = breaks < MOST_BREAKS && way.ready
+        fun keep(bytes: ByteArray, size: Int) {
+            try { out.write(bytes, 0, size) } catch (error: IOException) { throw OtherCloudProblem(OtherCloudProblem.Kind.NOT_SAVED_HERE, error.javaClass.simpleName, error) }
+            count += size; newsAt = System.nanoTime(); tries = 0
+            progress(count)
+        }
+        fun sameFile(range: String?, given: String?) {
+            if (range != "bytes $count-${total - 1}/$total" || given != version) throw OtherCloudProblem(OtherCloudProblem.Kind.INCOMPLETE, "FILE_CHANGED")
+        }
+        fun rest() = request(address).header("Accept-Encoding", "identity").apply { if (count > 0) header("Range", "bytes=$count-") }.build()
+
+        while (total < 0 || count < total) {
+            currentCoroutineContext().ensureActive()
+            if (mayGoStraight()) {
+                try {
+                    val reply = rest().let { way.get(it.url.encodedPath, it.url.encodedQuery.orEmpty(), it.headers.toMap()) }
+                    try {
+                        when {
+                            reply.status == 200 && count == 0L -> {
+                                version = reply.header(FILE_VERSION_HEADER) ?: if (large) throw OtherCloudProblem(OtherCloudProblem.Kind.NEEDS_DIRECT, "OLD_APP") else return null
+                                total = reply.header("Content-Length")?.toLongOrNull() ?: return null
+                            }
+                            reply.status == 206 -> sameFile(reply.header("Content-Range"), reply.header(FILE_VERSION_HEADER))
+                            else -> {
+                                val answer = Answer(reply.status, buildString { while (true) append(String(reply.read() ?: break)) })
+                                if (reply.status < 500) throw failure(answer, change = false)
+                                throw WayLost("ANSWER_${reply.status}").also { refused = answer }
+                            }
+                        }
+                        withContext(Dispatchers.IO) {
+                            while (true) {
+                                val bytes = reply.read() ?: break
+                                keep(bytes, bytes.size)
+                                proven += bytes.size; if (proven >= PROVEN) breaks = 0
+                            }
+                        }
+                        if (count < total) throw WayLost("SHORT")
+                    } finally { reply.cancel() }
+                } catch (lost: WayLost) {
+                    breaks++; proven = 0; if (lost.message?.startsWith("ANSWER_") != true) refused = null
+                    DebugEventLogger.log("OTHER_CLOUD_DIRECT broke ${lost.message} breaks=$breaks"); way.want()
+                }
+            } else {
+                if (total < 0) {
+                    if (large && breaks < MOST_BREAKS && way.wait(LARGE_WAIT_MS, insist = true)) continue
+                    if (large) refused?.let { throw failure(it, change = false) }
+                    return null
+                }
+                way.want()
+                try {
+                    exchange(client, rest()) { response ->
+                        if (response.code != 206 && !(count == 0L && response.code == 200)) throw if (response.isSuccessful) OtherCloudProblem(OtherCloudProblem.Kind.INCOMPLETE, "FILE_CHANGED") else failure(read(response), change = false)
+                        if (response.code == 206) sameFile(response.header("Content-Range"), response.header(FILE_VERSION_HEADER))
+                        else if (response.header(FILE_VERSION_HEADER) != version) throw OtherCloudProblem(OtherCloudProblem.Kind.INCOMPLETE, "FILE_CHANGED")
+                        val buffer = ByteArray(64 * 1024)
+                        val input = response.body!!.byteStream()
+                        while (count < total && !(mayGoStraight() && total - count > WORTH_CHANGING)) {
+                            val read = try { input.read(buffer, 0, minOf(buffer.size.toLong(), total - count).toInt()) } catch (error: IOException) { throw OtherCloudProblem(OtherCloudProblem.Kind.INCOMPLETE, "BROKE", error) }
+                            if (read < 0) throw OtherCloudProblem(OtherCloudProblem.Kind.INCOMPLETE, "BROKE")
+                            keep(buffer, read)
+                        }
+                    }
+                } catch (problem: OtherCloudProblem) {
+                    // A new relay takes up to a minute and a half to know the other device again.
+                    val passes = problem.kind in setOf(OtherCloudProblem.Kind.NO_INTERNET, OtherCloudProblem.Kind.SERVICE_DOWN, OtherCloudProblem.Kind.OFF, OtherCloudProblem.Kind.BUSY) || problem.code == "BROKE"
+                    if (!passes || System.nanoTime() - newsAt > GIVE_UP_MS * 1_000_000) throw problem
+                    delay(minOf(5_000L, 250L shl minOf(tries++, 5)))
+                }
+            }
+        }
         return count
     }
 
@@ -391,21 +504,34 @@ class OtherCloud(
      * gets a number. Stopping takes back what was already sent.
      */
     suspend fun upload(file: FileToSend, folder: CanonicalStoragePath, progress: (sent: Long, total: Long) -> Unit = { _, _ -> }, checking: () -> Unit = {}): String {
+        // Too large to go another way: said before a long file is read twice.
+        suspend fun straightOnly(size: Long) {
+            if (direct == null || size <= RELAY_MOST) return
+            direct.wait(LARGE_WAIT_MS, insist = true)
+            // Over a slow link the other app's word that it takes parts may come a moment later.
+            for (i in 1..20) if (direct.ready && !direct.takesParts) delay(200)
+            if (!direct.takesParts) throw OtherCloudProblem(OtherCloudProblem.Kind.NEEDS_DIRECT, if (direct.ready) "OLD_APP" else "NOT_CONNECTED")
+        }
+        file.size?.let { straightOnly(it) } ?: direct?.want()
         val (size, hash) = withContext(Dispatchers.IO) { file.open().use { TransferIntegrity.sha256Hex(it) } }
         val name = withContext(Dispatchers.IO) { freeName(folder, file.name) }
         progress(0, size)
         val storage = withContext(Dispatchers.IO) { get(url("api/uploads/v1/context")) }["storageId"]?.asString ?: throw unreadable()
         fun call(url: HttpUrl) = request(url).header("X-Storage-Context", storage)
+        straightOnly(size)
+        if (size <= RELAY_MOST) direct?.wait(WAIT_MS)
         val chunks = maxOf(1, ((size + CHUNK - 1) / CHUNK).toInt())
         val fingerprint = offlineHash(UUID.randomUUID().toString().toByteArray())
         val body = JsonObject().apply {
             addProperty("version", 1); addProperty("filename", name); addProperty("targetPath", folder.relative); addProperty("totalSize", size)
             addProperty("totalChunks", chunks); addProperty("chunkSize", CHUNK); addProperty("sha256", hash); addProperty("fingerprint", fingerprint)
         }
-        val id = send(call(url("api/uploads/v1/init")).post(body.toString().toRequestBody(JSON)))["uploadId"]?.asString
+        // Stopped in the middle of this, nobody would know the id, and the other device would go on waiting for the file.
+        val id = toTheEnd { send(call(url("api/uploads/v1/init")).post(body.toString().toRequestBody(JSON))) }["uploadId"]?.asString
             ?.takeIf { it.matches(Regex("[a-f0-9]{64}")) } ?: throw unreadable()
         var publishing = false
         try {
+            currentCoroutineContext().ensureActive()
             file.open().use { input ->
                 val reading = Mutex()
                 val counting = Mutex()
@@ -421,7 +547,7 @@ class OtherCloud(
                                     if (index >= chunks) null
                                     else index to withContext(Dispatchers.IO) { piece(input, minOf(CHUNK.toLong(), size - index * CHUNK.toLong()).toInt()) }
                                 } ?: break
-                                val answer = sendPiece(call(url("api/uploads/v1/$id/chunk", "chunkIndex" to "$index")).header("X-Chunk-Sha256", offlineHash(bytes)).put(bytes.toRequestBody(BYTES)))
+                                val answer = sendPiece(call(url("api/uploads/v1/$id/chunk", "chunkIndex" to "$index")).header("X-Chunk-Sha256", offlineHash(bytes)), bytes)
                                 if (answer["chunkIndex"]?.asInt != index) throw OtherCloudProblem(OtherCloudProblem.Kind.INCOMPLETE, "CHUNK_MISMATCH")
                                 counting.withLock { sent += bytes.size; progress(sent, size) }
                             }
@@ -441,10 +567,18 @@ class OtherCloud(
         } catch (error: Throwable) {
             // While it is being put in place, the other device finishes or throws it away by itself.
             if (!publishing) withContext(NonCancellable) {
-                runCatching { send(call(url("api/uploads/v1/$id")).delete()) }
+                runCatching { withTimeoutOrNull(STOP_MS) { send(call(url("api/uploads/v1/$id")).delete()) } ?: DebugEventLogger.log("OTHER_CLOUD_UPLOAD_CLEANUP no answer") }
                     .onFailure { DebugEventLogger.log("OTHER_CLOUD_UPLOAD_CLEANUP ${(it as? OtherCloudProblem)?.code ?: it.javaClass.simpleName}") }
             }
             throw error
+        }
+    }
+
+    /** Does [work] even when it is stopped on the way, but then waits no longer than a person would. */
+    private suspend fun <T> toTheEnd(work: suspend () -> T): T {
+        val going = CoroutineScope(currentCoroutineContext() + NonCancellable).async { work() }
+        return try { going.await() } catch (stopped: CancellationException) {
+            withContext(NonCancellable) { if (withTimeoutOrNull(STOP_MS) { going.join() } == null) { going.cancel(); throw stopped }; going.await() }
         }
     }
 
@@ -454,7 +588,15 @@ class OtherCloud(
     }
 
     /** The one thing that may be sent again: a piece says which one it is, and arrives once however often it is sent. */
-    private suspend fun sendPiece(request: Request.Builder): JsonObject {
+    private suspend fun sendPiece(piece: Request.Builder, bytes: ByteArray): JsonObject {
+        if (direct?.takesParts == true) try {
+            val (status, text) = piece.build().let { direct.put(it.url.encodedPath, it.url.encodedQuery.orEmpty(), it.headers.toMap() + ("Content-Type" to "application/octet-stream"), bytes) }
+            val answer = Answer(status, text)
+            if (answer.ok) return answer.json ?: throw unreadable()
+            // What another try may put right is asked for over the online service.
+            if (status < 500 && status != 429 && status != 400) throw failure(answer, change = true)
+        } catch (lost: WayLost) { DebugEventLogger.log("OTHER_CLOUD_DIRECT part ${lost.message}") } else direct?.want()
+        val request = piece.put(bytes.toRequestBody(BYTES))
         for (wait in listOf(1_000L, 3_000L, 8_000L)) {
             try { return send(request) } catch (problem: OtherCloudProblem) {
                 if (problem.kind !in setOf(OtherCloudProblem.Kind.NOT_CONFIRMED, OtherCloudProblem.Kind.NO_INTERNET, OtherCloudProblem.Kind.BUSY)) throw problem
@@ -516,6 +658,17 @@ class OtherCloud(
         /** As the console sends them (uploadContract.ts). */
         const val CHUNK = 5 * 1024 * 1024
         private const val CHUNKS_AT_ONCE = 2
+        /** The most that starts over the online service when there can be a direct link, as in the web console. After a break a larger file may end there. */
+        const val RELAY_MOST = 64L * 1024 * 1024
+        /** Shorter than a person waits before they wonder; a large file has no other way. */
+        private const val WAIT_MS = 4_000L
+        private const val STOP_MS = 8_000L
+        private const val LARGE_WAIT_MS = 17_000L
+        /** The rest as in fileDownload.ts. */
+        private const val MOST_BREAKS = 3
+        private const val PROVEN = 8L * 1024 * 1024
+        private const val WORTH_CHANGING = 1024 * 1024
+        private const val GIVE_UP_MS = 120_000L
         private const val MAX_ANSWER = 4 * 1024 * 1024
         private const val MAX_PICTURE = 1024 * 1024
         private val SILENT = setOf("STORAGE_NOT_ANSWERING", "STORAGE_ROOT_CHANGED", "STORAGE_UNAVAILABLE", "UPLOAD_STORAGE_UNAVAILABLE", "BIN_UNAVAILABLE")

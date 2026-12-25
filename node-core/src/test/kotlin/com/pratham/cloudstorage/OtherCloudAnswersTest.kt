@@ -3,6 +3,10 @@ package com.pratham.cloudstorage
 import com.pratham.cloudstorage.OtherCloudProblem.Kind
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import java.net.InetAddress
@@ -106,5 +110,34 @@ class OtherCloudAnswersTest {
         problem { cloud().list(path()) }.let { assertEquals("NONE_500", it.code); assertTrue("secret" !in it.toString()) }
         cloud().let { assertTrue("the-sign-in" !in it.mediaAddress("A b/c&d.mp4")); assertEquals("Bearer the-sign-in", it.mediaHeaders()["Authorization"]) }
         assertFailsWith<IllegalArgumentException> { OtherCloud("http://example.com", "AB".repeat(32)) }
+    }
+
+    /** Else the other device would go on waiting for a file that nobody sends. */
+    @Test fun aStopWhileTheFileIsAnnouncedTakesItBack() = runBlocking {
+        val id = "ab".repeat(32); val announced = CompletableDeferred<Unit>()
+        answer = { what, _ -> when {
+            what == "GET /api/uploads/v1/context" -> 200 to """{"storageId":"s"}"""
+            what == "POST /api/uploads/v1/init" -> { announced.complete(Unit); Thread.sleep(300); 200 to """{"uploadId":"$id"}""" }
+            what.startsWith("DELETE") -> 200 to "{}"
+            else -> folder()
+        } }
+        val sending = launch(Dispatchers.Default) { cloud().upload(object : FileToSend { override val name = "a.txt"; override fun open() = "a".byteInputStream() }, path()) }
+        announced.await(); sending.cancelAndJoin()
+        assertEquals("DELETE /api/uploads/v1/$id", asked.last()); assertTrue(asked.none { "chunk" in it })
+    }
+
+    @Test fun aStopDoesNotWaitForASilentService() = runBlocking {
+        val announced = CompletableDeferred<Unit>()
+        answer = { what, _ -> if (what == "GET /api/uploads/v1/context") 200 to """{"storageId":"s"}""" else if (what == "POST /api/uploads/v1/init") { announced.complete(Unit); Thread.sleep(20_000); 200 to "{}" } else folder() }
+        val sending = launch(Dispatchers.Default) { cloud().upload(object : FileToSend { override val name = "a.txt"; override fun open() = "a".byteInputStream() }, path()) }
+        announced.await(); val began = System.nanoTime(); sending.cancelAndJoin()
+        assertTrue(System.nanoTime() - began < 14_000_000_000)
+    }
+
+    /** As the relay's /api/turn-credentials gives them. */
+    @Test fun theRelaysOwnHelpersAreUsedForADirectLink() {
+        answer = { what, _ -> assertEquals("GET /api/turn-credentials", what); 200 to """[{"urls":"stun:stun.example:3478"},{"urls":"turn:turn.example:3478?transport=udp","username":"18:AB","credential":"c2Vj"}]""" }
+        assertEquals(listOf(mapOf("urls" to "stun:stun.example:3478"), mapOf("username" to "18:AB", "credential" to "c2Vj", "urls" to "turn:turn.example:3478?transport=udp")), cloud().helpers())
+        for (none in listOf(502 to """{"error":"turn_provider_unavailable"}""", 200 to "{}", 200 to "[]")) { answer = { _, _ -> none }; assertEquals(listOf("stun:stun.l.google.com:19302"), cloud().helpers().map { it["urls"] }) }
     }
 }

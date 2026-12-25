@@ -4,7 +4,9 @@ import com.pratham.cloudstorage.KeyValueStore
 import com.pratham.cloudstorage.NodeIdentityMaterial
 import com.pratham.cloudstorage.NodeSecurity
 import com.pratham.cloudstorage.NodeSigner
+import com.pratham.cloudstorage.OtherDeviceStore
 import com.pratham.cloudstorage.RouteTraffic
+import com.pratham.cloudstorage.SavedFiles
 import java.io.Closeable
 import java.io.IOException
 import java.nio.channels.FileChannel
@@ -27,13 +29,14 @@ class ForgetIncomplete(val problems: List<Throwable>) : IOException("Not everyth
  * the screen (macOS), so not from the window's own thread.
  */
 class ComputerData private constructor(
-    private val folder: Path, private val lock: FileChannel, private val key: SecretSlot
+    private val folder: Path, private val lock: FileChannel, private val key: SecretSlot, private val devicesKey: SecretSlot?
 ) : Closeable {
     // The same two stores under the same names as on the phone.
     private val accountsFile = FileStore(folder.resolve(NodeSecurity.PREFS_NAME + ".json"))
     private val settingsFile = FileStore(folder.resolve("cloud_storage_app.json"))
     private val vault = ComputerKeyVault(key) { settings }
     private val trafficFile = FileStore(folder.resolve("route_traffic.json"))
+    private val savedFile = FileStore(folder.resolve("saved_files.json"))
 
     /** Accounts, sessions and invitations, for [NodeSecurity]. Throws [StoreDamaged]: don't offer a new setup then. */
     val accounts: KeyValueStore get() = accountsFile.usable()
@@ -44,6 +47,15 @@ class ComputerData private constructor(
     val traffic: RouteTraffic by lazy {
         try { trafficFile.usable() } catch (_: StoreDamaged) { trafficFile.clear() }
         RouteTraffic(trafficFile)
+    }
+
+    private var knownDevices: OtherDeviceStore? = null
+    /** The other devices this computer opens, with their sign-ins sealed under a key of their own. Reading them asks for no key. */
+    val devices: OtherDeviceStore get() = synchronized(this) { knownDevices ?: OtherDeviceStore(work("devices").toFile(), SlotTokenSeal { devicesKey ?: error("No place for that key") }).also { knownDevices = it } }
+    /** Which of their files were saved on this computer already. Only a convenience: a file that can't be read starts again empty. */
+    val savedFiles: SavedFiles by lazy {
+        try { savedFile.usable() } catch (_: StoreDamaged) { savedFile.clear() }
+        SavedFiles(savedFile)
     }
 
     /** Unfinished uploads. */
@@ -65,7 +77,7 @@ class ComputerData private constructor(
     fun newAddress(stopHosting: () -> Unit): NodeIdentityMaterial { stopHosting(); return signer.rotate() }
 
     /**
-     * Forget this computer: its key, accounts, sessions, links, settings and unfinished uploads. The files on the drive
+     * Forget this computer: its key, accounts, sessions, links, settings and unfinished uploads, and the other devices it opens. The files on the drive
      * are not touched. Each part is tried even if another fails, and [ForgetIncomplete] says so.
      */
     fun forget(stopHosting: () -> Unit) {
@@ -77,17 +89,20 @@ class ComputerData private constructor(
         part { settingsFile.clear() }
         part { vault.delete() }
         part { traffic.forget(); trafficFile.clear() }
+        part { devicesKey?.delete() }
+        part { savedFile.clear() }
         part { accountsFile.clear(); NodeSecurity.resetLocalOwner(accountsFile) }
         part { PrivateFiles.removeLeftovers(folder) }
-        for (name in listOf("uploads", "cache", "transfers", "history", "drives")) part { deleteTree(folder.resolve(name)) }
+        for (name in listOf("uploads", "cache", "transfers", "history", "drives", "devices")) part { deleteTree(folder.resolve(name)) }
+        synchronized(this) { knownDevices = null }
         if (problems.isNotEmpty()) throw ForgetIncomplete(problems.distinctBy { it.message })
     }
 
     override fun close() = synchronized(openHere) { lock.close(); openHere.remove(folder); Unit }
 
     companion object {
-        /** Opens the data of this computer account, or throws [AlreadyRunning]. */
-        fun open(folder: Path = defaultFolder(), key: (Path) -> SecretSlot = { systemSecret("node-key", it) }): ComputerData {
+        /** Opens the data of this computer account, or throws [AlreadyRunning]. Without a [devicesKey] no other device can be added. */
+        fun open(folder: Path = defaultFolder(), devicesKey: ((Path) -> SecretSlot)? = null, key: (Path) -> SecretSlot = { systemSecret("node-key", it) }): ComputerData {
             PrivateFiles.folder(folder)
             val here = folder.toRealPath()
             synchronized(openHere) {
@@ -97,7 +112,7 @@ class ComputerData private constructor(
                 try {
                     lock.tryLock() ?: throw AlreadyRunning()
                     PrivateFiles.removeLeftovers(here)
-                    return ComputerData(here, lock, key(here)).also { openHere.add(here) }
+                    return ComputerData(here, lock, key(here), devicesKey?.invoke(here)).also { openHere.add(here) }
                 } catch (error: Throwable) { lock.close(); throw error }
             }
         }

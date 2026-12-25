@@ -31,10 +31,10 @@ internal fun historyRows(events: List<AuditEvent>, owner: String?, most: Int = 6
     return groups.map { it.row(owner) }
 }
 
-/** Files this phone saved from another device or sent to one. The history of this phone's own drive doesn't have them. */
-internal fun deviceRows(done: List<TransferItem>): List<HistoryRow> = done.filter { it.source == TransferSource.OTHER_DEVICE && it.status == TransferStatus.COMPLETED }.map {
-    if (it.isDownload) HistoryRow("transfer:${it.id}", Lucide.Download, "You saved ${it.filename}", "To this phone", it.lastUpdateMs, 1)
-    else HistoryRow("transfer:${it.id}", Lucide.Upload, "You sent ${it.filename}", "To another device", it.lastUpdateMs, 1)
+/** Files saved [here] from another device or sent to one. The history of this device's own drive doesn't have them. */
+internal fun deviceRows(done: List<TransferItem>, here: String = "this phone"): List<HistoryRow> = done.filter { it.source == TransferSource.OTHER_DEVICE && it.status == TransferStatus.COMPLETED }.map {
+    if (it.isDownload) HistoryRow("transfer:${it.id}", Lucide.Download, "You saved ${it.filename}" + it.scope.device?.let { from -> " from $from" }.orEmpty(), "To $here", it.lastUpdateMs, 1)
+    else HistoryRow("transfer:${it.id}", Lucide.Upload, "You sent ${it.filename}" + it.scope.device?.let { to -> " to $to" }.orEmpty(), if (it.scope.device == null) "To another device" else "From $here", it.lastUpdateMs, 1)
 }
 
 private fun sameDay(a: Long, b: Long): Boolean {
