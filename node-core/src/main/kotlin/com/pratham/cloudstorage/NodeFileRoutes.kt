@@ -109,7 +109,7 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
             // Sorted before a page is cut from it: the newest file may be the last by name.
             val order = ListOrder.of(call.request.queryParameters["sort"])
             val listed = folderListings.list(folderId) { storage.list(it).sortedWith(LISTING_ORDER) }
-            for (entry in if (order == ListOrder.NAME) listed else listed.sortedWith(order.entries)) {
+            for (entry in if (order == ListOrder.NAME) listed else listed.sortedWith(order.listed)) {
                 if (entry.name.startsWith(".Trash")) continue
                 if (q != null && !entry.name.contains(q, ignoreCase = true)) continue
                 val itemPath = "$basePath/${entry.name}"
