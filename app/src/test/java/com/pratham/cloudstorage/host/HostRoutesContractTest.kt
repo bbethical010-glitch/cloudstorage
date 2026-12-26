@@ -10,6 +10,7 @@ import android.provider.DocumentsContract
 import com.pratham.cloudstorage.AuditAction
 import com.pratham.cloudstorage.AuditLogger
 import com.pratham.cloudstorage.DEFAULT_PORT
+import com.pratham.cloudstorage.NodeActivity
 import com.pratham.cloudstorage.NodeSecurity
 import com.pratham.cloudstorage.ServerService
 import com.pratham.cloudstorage.nodeAuthStore
@@ -141,9 +142,16 @@ class HostRoutesContractTest {
                 if (bytes.size > 3 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) zip(bytes) else bytes.toString(Charsets.UTF_8)
             }
         } catch (failure: java.io.IOException) { "<connection ended: ${failure.javaClass.simpleName}>" }
+        finished("$method ${stable(path)}")
         val answer = stable(text).trimEnd()
         log.append(if (path == "/api/files?path=Private") inLabelOrder(answer) else answer).append("\n\n")
         return text
+    }
+
+    /** A download is written into the history after its last byte has gone out. Asking for the next thing before that can swap the two entries. */
+    private fun finished(what: String) {
+        val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
+        while (NodeActivity.tracker.activeCount() > 0) { assertTrue("The node is still busy with $what", System.nanoTime() < until); Thread.sleep(1) }
     }
 
     /** Private holds one folder per person, named by a random ID, so its name order differs every run: list it by label. */
