@@ -13,6 +13,15 @@ Owner report: connecting to someone else's device was too hard to find and took 
 - **Connecting:** paste the whole message. The app finds the link and the name in it and asks only for the password. A link alone works too, in every form Enablit shows one.
 - `node-core/.../Invitation.kt` writes and reads the message, one copy for both apps; `EasyPassword.kt` makes the password.
 
+## Names, and staying connected (2026-12-27, branch `feat/look-around-and-names`)
+
+Owner request: people name their devices, and a connection doesn't end because one's own cloud is off.
+
+- **A name for the own device:** on the phone under More ("This phone's name") and on Your other devices; on the computer under More and Settings ("Name of this computer"). At most 40 characters. `node-core/.../DeviceName.kt` keeps it with the accounts.
+- **Nothing is sent until the owner sets it**, because a system's own device name often holds the person's full name. Only someone who signed in learns it: `deviceName` in `GET /api/storage`. It is not in the public status, the log or a report. The web console shows it in the bar at the top and, on a phone-sized window, with the drive under Transfers.
+- **Which name wins:** the one the person here gave the device. Without one, the owner's name for it, and a new name arrives when Home looks who is online (at most every five minutes) or its files are opened. Renaming a device here changes nothing on it.
+- **The own cloud may be off**, on the phone and now on the computer too: browse, save, send, rename and so on. The other device's cloud must be on. On the computer, turning off asks only about files of the own cloud; copies to and from other devices go on, and quitting asks about those.
+
 ## What it does (step 1)
 
 - **Adding:** Home, the bar over the files, or More, then Your other devices. Scan the code the other device shows, or paste its link. Then its own username and password. "Open it in the browser instead" stays on the sign-in page.
@@ -41,8 +50,8 @@ Approved mock-up: a row "This computer, Laptop, Dad's phone, Connect to a device
 - `desktop/.../app/OtherDevices.kt`: what happens. `DevicePage.kt`, `DeviceDialogs.kt`: the screens. `host/InDownloads.kt`: a file is hidden (`.enablit-….part`) until it is whole, never replaces another one, and its name is made safe for this computer.
   `secrets/SlotTokenSeal.kt`: the sign-ins are sealed with a key of their own in Keychain or behind DPAPI, made at the first device. A key the system keeps back is an error and is never replaced.
 - **Saved twice:** a file that is still in Downloads, same size, and unchanged there is marked "Saved here" and asked about.
-- **Activity** shows saving and sending with speed and time left, "From Laptop" or "To Laptop"; files that wait are one row. The history says "You saved X from Laptop". While something moves, the computer stays awake; turning off and quitting ask, then stop it and remove what is half there.
-- **It works while this computer's own drive is unplugged**, but not while its cloud is off.
+- **Activity** shows saving and sending with speed and time left, "From Laptop" or "To Laptop"; files that wait are one row. The history says "You saved X from Laptop". While something moves, the computer stays awake; quitting asks, then stops it and removes what is half there.
+- **It works while this computer's own drive is unplugged**, and since 2026-12-27 while its cloud is off.
 - **Files go straight between the two devices**, and over the online service when that doesn't work: [DIRECT_FIRST](DIRECT_FIRST.md), step 5. Folder lists and changes always use the online service. Files over 64 MB need the direct connection to start.
 - **Not yet:** saving a whole folder, opening a file without saving it, selecting several.
 

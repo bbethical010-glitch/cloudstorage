@@ -75,6 +75,8 @@ sealed interface Ask {
     object PickDrive : Ask
     data class EmptyBin(val count: Int) : Ask
     object Password : Ask
+    /** What this computer is called for others. */
+    object NameThis : Ask
     object Look : Ask
     object Advanced : Ask
     /** What the check-ins tell us, and deleting it. */
@@ -118,7 +120,14 @@ class View {
     var broken by mutableStateOf<AppProblem?>(null)
     var brokenText by mutableStateOf("" to "")
     var stage by mutableStateOf<Stage>(Stage.Resting)
-    var face by mutableStateOf(Face.ON)
+    /** Past the start screen while the cloud is off. */
+    var looking by mutableStateOf(false)
+    /** The app's pages are on the screen, with the cloud on or without it. */
+    val inside get() = phase == Phase.ON || phase == Phase.OFF && looking
+    private var whileOn by mutableStateOf(Face.ON)
+    var face: Face
+        get() = if (phase == Phase.OFF && looking) Face.OFF else whileOn
+        set(now) { whileOn = now }
     /** Something the operator wants everyone to know. */
     var note by mutableStateOf<String?>(null)
     /** A newer Enablit to tell about. When it is needed, nothing else is shown. */
@@ -139,6 +148,8 @@ class View {
 
     var owner by mutableStateOf("")
     var link by mutableStateOf<String?>(null)
+    /** What this computer is called for the people who may open it; null until its owner named it. */
+    var deviceName by mutableStateOf<String?>(null)
     var drive by mutableStateOf(DriveCard(""))
     var ejecting by mutableStateOf(false)
     var driveHere by mutableStateOf(false)
@@ -153,6 +164,8 @@ class View {
     var notFinished by mutableStateOf<List<NotFinished>>(emptyList())
     /** Files on their way, counted one by one. */
     val movingFiles get() = moving.sumOf { it.files }
+    /** Those of this computer's own cloud: they end with it. */
+    val ownMoving get() = moving.filter { it.other == null }
     var happened by mutableStateOf<List<Happened>>(emptyList())
     var missions by mutableStateOf<Set<Mission>>(emptySet())
     var showMissions by mutableStateOf(false)
@@ -175,7 +188,7 @@ class View {
     /** The files of other devices. */
     val far = FarView()
     /** Files can be dropped now: on this computer's drive, or on the device that is open. */
-    val takesFiles get() = phase == Phase.ON && ask == null && (driveHere || page == Page.FILES && far.open != null)
+    val takesFiles get() = ask == null && (phase == Phase.ON && driveHere || inside && page == Page.FILES && far.open != null)
     var bin by mutableStateOf<Loaded<List<BinnedFile>>>(Loaded.Loading)
     var people by mutableStateOf<List<Person>>(emptyList())
     var shared by mutableStateOf<Loaded<List<SharedFile>>>(Loaded.Loading)
@@ -191,6 +204,8 @@ class View {
 interface Acts {
     fun turnOn() {}
     fun turnOff(sure: Boolean = false) {}
+    /** Into the app while the cloud stays off. */
+    fun lookAround() {}
     fun go(page: Page) {}
     fun openSettings(open: Boolean) {}
     fun ask(what: Ask?) {}
@@ -240,6 +255,8 @@ interface Acts {
     fun move(files: List<CloudFile>, folder: String) {}
     fun toBin(files: List<CloudFile>) {}
     fun showInFolder(file: CloudFile) {}
+    /** The drive in the computer's own file window. */
+    fun showDrive() {}
     fun rename(file: CloudFile, name: String) {}
     fun makeFolder(name: String) {}
     fun toBin(file: CloudFile) {}
@@ -278,6 +295,7 @@ interface Acts {
     fun changePassword(now: String, next: String) {}
     /** For an owner who forgot the one they have. The system asks first whether it is really them. */
     fun newPassword(next: String, again: String) {}
+    fun nameThis(name: String) {}
     fun chooseLook(mode: ThemeMode) {}
     fun setAtLogin(on: Boolean) {}
     fun setStayAwake(on: Boolean) {}

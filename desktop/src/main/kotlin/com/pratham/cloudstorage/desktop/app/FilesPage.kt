@@ -244,8 +244,14 @@ private fun ColumnScope.Big(icon: androidx.compose.ui.graphics.vector.ImageVecto
 private fun ColumnScope.EmptyFolder(inside: Boolean, acts: Acts) =
     Big(Lucide.ArrowUp, GraphiteTheme.colors.tintMustard, if (inside) "Nothing in here yet" else "Your drive is empty", "Drop files here, or add them from your phone. They’re saved on your drive.") { Btn("Add files", acts::pickFiles, kind = BtnKind.PRIMARY, icon = Lucide.Plus) }
 
+/** The files here come from this computer's own cloud, which is off. */
 @Composable
-private fun ColumnScope.Gone(view: View, acts: Acts) = if (view.face == Face.REMOVED || view.face == Face.ALMOST_REMOVED)
+private fun ColumnScope.Off(view: View, acts: Acts) { val look = lookOf(view.stage, view); val rests = view.stage == Stage.Ready || view.stage == Stage.Resting
+    Big(if (view.stage.problem == null) Lucide.Folder else Lucide.CloudOff, if (view.stage.problem == null) GraphiteTheme.colors.tintMustard else GraphiteTheme.colors.tintRed,
+        if (rests) "Your cloud is off" else look.title, if (rests) "Turn it on to see your files here, and to open them from anywhere." else look.line) { WhileOff(view, acts, drive = true, centered = true) } }
+
+@Composable
+private fun ColumnScope.Gone(view: View, acts: Acts) = if (view.face == Face.OFF) Off(view, acts) else if (view.face == Face.REMOVED || view.face == Face.ALMOST_REMOVED)
     Big(Lucide.HardDrive, GraphiteTheme.colors.tintMustard, "You removed ${view.drive.name}", "Your files are safe on it. Plug it in again and they show up here.") { Btn("Use another drive", { acts.ask(Ask.AnotherDrive) }) }
 else Big(Lucide.HardDrive, GraphiteTheme.colors.tintRed, "Can’t open your drive right now",
     "That doesn’t mean it’s empty. " + when (view.face) { Face.NOT_ALLOWED -> "Your computer isn’t letting Enablit use it."; Face.FOLDER_GONE -> "Put the folder back and your files show up here."; else -> "Plug it back in and your files show up here." }) {

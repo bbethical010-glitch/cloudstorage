@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pratham.cloudstorage.*
@@ -142,7 +143,7 @@ fun MainAppContainerV2(
     var filesTab by rememberSaveable { mutableStateOf(FilesTab.All) }
     var choosingDevice by rememberSaveable { mutableStateOf(false) }
     var connecting by rememberSaveable { mutableStateOf(false) }
-    val phone = com.pratham.cloudstorage.ui_v2.devices.ThisPhone(library.drive?.name ?: storageFolderLabel(selectedUri?.lastPathSegment), isNodeRunning)
+    val phone = com.pratham.cloudstorage.ui_v2.devices.ThisPhone(library.drive?.name ?: storageFolderLabel(selectedUri?.lastPathSegment), isNodeRunning, devices.own)
     val phonePlace = remember(selectedUri) { selectedUri?.let(::PhoneFolder) }
     val place = if (devices.current != null) devices.place else phonePlace
     val placeKey = devices.current?.nodeId ?: selectedUri?.toString()
@@ -191,8 +192,16 @@ fun MainAppContainerV2(
 
     // Named in reports, so it is known where a problem was met.
     val inSetup = setupActive || selectedUri == null || !hasOwnerAccount
+    // While the cloud is off, the app opens with one thing to do; the tabs come with the cloud, or for whoever looks around first.
+    val (opening, lookAround) = rememberOpening(
+        running = isNodeRunning,
+        off = !isNodeRunning && uiState.hostLifecycle !in setOf(HostLifecycleUiState.STARTING, HostLifecycleUiState.INITIALIZING),
+        aside = currentTab != AppTabV2.Host || devices.signIn != null || pendingJoinNodeId != null || viewingPath != null,
+        setup = inSetup,
+    )
     val screenName = when {
         inSetup -> "Setup"
+        opening.up -> "Opening screen"
         viewingPath != null -> "File viewer"
         devices.signIn != null -> "Sign in to a device"
         currentTab == AppTabV2.Files && devices.current != null -> "Files on another device"
@@ -202,8 +211,10 @@ fun MainAppContainerV2(
     }
     LaunchedEffect(screenName) { com.pratham.cloudstorage.ProblemReporter.onScreen(screenName) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Scaffold(
+    androidx.compose.runtime.CompositionLocalProvider(LocalOpening provides opening) { Box(modifier = Modifier.fillMaxSize()) {
+        // Under the opening screen there is nothing to find, for a screen reader either. It is built in time to arrive.
+        if (!opening.up || opening.awake || opening.way != Opening.Way.NONE) Scaffold(
+            modifier = if (opening.up) Modifier.clearAndSetSemantics { } else Modifier,
             containerColor = GraphiteTheme.colors.bg,
             bottomBar = {
                 GNavBar(
@@ -216,7 +227,9 @@ fun MainAppContainerV2(
                         morePage = null
                         if (tab == AppTabV2.Files && currentTab == AppTabV2.Files) filesTab = FilesTab.All
                         currentTab = tab
-                    }
+                    },
+                    modifier = Modifier.barArrives(opening),
+                    each = { n -> Modifier.tabArrives(opening, n) }
                 )
             }
         ) { paddingValues ->
@@ -224,6 +237,7 @@ fun MainAppContainerV2(
                 modifier = Modifier
                     .fillMaxSize()
                 .padding(paddingValues)
+                .arrives(opening, GraphiteTheme.colors.bg)
             ) {
                 // Screens fade through to each other (ScreenMotion); the key names the screen showing, so a change
                 // inside one screen (new data, a refresh) does not animate.
@@ -359,12 +373,28 @@ fun MainAppContainerV2(
                             onOpenDevices = { currentTab = AppTabV2.Remote },
                             devices = devices.devices,
                             owner = library.owner,
-                            themeMode = themeMode
+                            themeMode = themeMode,
+                            phoneName = devices.own,
+                            onNamePhone = deviceActions::nameThis
                         )
                     }
                 }
             }
         }
+
+        // Setup covers everything: nothing may be found under it.
+        if (!inSetup && (opening.up || opening.way == Opening.Way.ARRIVING)) OpeningScreenV2(
+            opening = opening,
+            weather = uiState.weatherState(hostStatusText(isNodeRunning, isNodeStarting, tunnelStatus).reachability, deviceOnline),
+            drive = library.drive ?: selectedUri?.let { com.pratham.cloudstorage.DriveInfo(storageFolderLabel(it.lastPathSegment), false, null, 0, 0) },
+            busy = isNodeStarting,
+            said = uiState.operationError != null,
+            onTurnOn = onToggleNode,
+            onLookAround = lookAround,
+            onLookAgain = { onRefreshFiles(); phoneActions.readAgain() },
+            onSelectFolder = onSelectFolder,
+            notice = { OneNotice(isNodeRunning, { openPage(MorePage.Advanced) }, { openPage(MorePage.KeepRunning) }, updateOffer) },
+        )
 
         viewingPath?.let { path ->
             // Home and the lists over the whole drive are always this phone's, whatever Files shows.
@@ -462,7 +492,7 @@ fun MainAppContainerV2(
         // join link in the running app does not play it again.
         var bootDone by rememberSaveable { mutableStateOf(false) }
         com.pratham.cloudstorage.ui_v2.components.BootScreenV2(visible = !bootDone, onDone = { bootDone = true })
-    }
+    } }
 }
 
 /** The online address this app uses: the one set under More, else the built-in one. */

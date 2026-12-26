@@ -66,13 +66,14 @@ fun lookOf(face: Face): FaceLook = when (face) {
     Face.NOT_ALLOWED -> FaceLook(WeatherState.Needs, "Needs help", 2)
     Face.PAUSED -> FaceLook(WeatherState.Local, "Short break", 1)
     Face.BLOCKED -> FaceLook(WeatherState.Needs, "Not online", 2)
+    Face.OFF -> FaceLook(WeatherState.Off, "Cloud is off", 1)
 }
 
 /** The phone's five places, and under them the things people need at any moment. */
 @Composable
 fun Frame(view: View, acts: Acts, page: @Composable () -> Unit) {
     val c = GraphiteTheme.colors
-    val look = lookOf(view.face)
+    val look = if (view.face != Face.OFF) lookOf(view.face) else cornerOf(view.stage).let { (corner, dot) -> FaceLook(lookOf(view.stage, view).weather, corner, dot, if (view.driveHere) null else driveSays(view.stage, view.drive.folder)) }
     Row(Modifier.fillMaxSize()) {
         Row(Modifier.width(218.dp).fillMaxHeight().part(Part.SIDE).background(c.surface)) {
             Column(Modifier.weight(1f).padding(14.dp, 20.dp, 14.dp, 12.dp), Arrangement.spacedBy(5.dp)) {
@@ -118,9 +119,11 @@ private fun Dock(view: View, acts: Acts, look: FaceLook, modifier: Modifier) {
             Dot(when (look.dot) { 0 -> c.success; 1 -> c.text3; else -> c.errorFill })
             Head(look.corner, 14.5f, Modifier.weight(1f), maxLines = 1)
             val source = remember { MutableInteractionSource() }
-            Box(Modifier.focusLine(source, 12.dp).press(source, role = Role.Switch) { acts.turnOff() }.semantics { contentDescription = "Your cloud"; stateDescription = "On" }) { SwitchArt(true, small = true) }
+            // While it wakes up, or waits for the internet, the switch is on already: another click stops that.
+            val on = view.face != Face.OFF || view.stage is Stage.Waking || view.stage == Stage.Awake || view.stage == Stage.NoInternet
+            Box(Modifier.focusLine(source, 12.dp).press(source, role = Role.Switch) { if (on) acts.turnOff() else acts.turnOn() }.semantics { contentDescription = "Your cloud"; stateDescription = if (on) "On" else "Off" }) { SwitchArt(on, small = true) }
         }
-        Btn("Copy link", acts::copyLink, Modifier.fillMaxWidth(), icon = Lucide.Copy, size = 15f, pad = small, wide = true)
+        Btn("Copy link", acts::copyLink, Modifier.fillMaxWidth(), icon = Lucide.Copy, size = 15f, pad = small, wide = true, enabled = view.link != null)
         if (view.drive.canRemove) Btn(if (view.ejecting) "Removing…" else look.away ?: "Safely remove", acts::removeDrive, Modifier.fillMaxWidth(), icon = ComputerIcons.Eject, size = 15f, pad = small, wide = true, enabled = look.away == null && !view.ejecting)
     }
 }
@@ -168,14 +171,15 @@ fun shown(link: String?): String = link.orEmpty().removePrefix("https://").remov
 @Composable
 fun LinkCard(view: View, acts: Acts, modifier: Modifier = Modifier) {
     val works = view.face.linkWorks
-    val says = when { works -> "Works in any browser"; view.face == Face.NO_INTERNET || view.face == Face.RECONNECTING -> "Works once you’re back online"; view.face == Face.PAUSED -> "Works again after the break"; view.face == Face.BLOCKED -> "Doesn’t work now"; else -> "Works again once your drive is back" }
+    val says = when { works -> "Works in any browser"; view.face == Face.NO_INTERNET || view.face == Face.RECONNECTING -> "Works once you’re back online"; view.face == Face.PAUSED -> "Works again after the break"; view.face == Face.BLOCKED -> "Doesn’t work now"; view.face == Face.OFF -> "Works while your cloud is on"; else -> "Works again once your drive is back" }
     Card(modifier.fillMaxWidth(), pad = PaddingValues(20.dp, 14.dp, 20.dp, 18.dp), gap = 8.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) { Head("Your link", 19f, Modifier.weight(1f)); Say(says, 14.5f) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            LinkBox(shown(view.link), Modifier.weight(1f), !works)
-            Btn("Copy link", acts::copyLink, kind = BtnKind.PRIMARY, icon = Lucide.Copy)
-            Btn("Show code", { acts.ask(Ask.Code) }, icon = Lucide.QrCode)
-            Btn("Invite someone", { acts.ask(Ask.Invite) }, icon = Lucide.Users)
+            LinkBox(shown(view.link).ifEmpty { "You get it when you turn on your cloud" }, Modifier.weight(1f), !works)
+            // While the cloud is off, turning it on comes first.
+            Btn("Copy link", acts::copyLink, kind = if (view.face == Face.OFF) BtnKind.PLAIN else BtnKind.PRIMARY, icon = Lucide.Copy, enabled = view.link != null)
+            Btn("Show code", { acts.ask(Ask.Code) }, icon = Lucide.QrCode, enabled = view.link != null)
+            Btn("Invite someone", { acts.ask(Ask.Invite) }, icon = Lucide.Users, enabled = view.link != null)
         }
     }
 }

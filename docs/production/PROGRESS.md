@@ -4,6 +4,10 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-27 — Opening screen, looking around, titles and names, branch `feat/look-around-and-names` (owner request, six points).** The phone opens with one thing to do while the cloud is off; both apps have a way past it; connections to other devices don't need the own cloud; devices have names; the computer's invitation says Viewer, Contributor and Manager with what each may do; its Settings link is an icon.
+  - **Now:** built and tested on a Mac. No version was raised or published. Session [`session/20261227_040416/`](../../session/20261227_040416/).
+  - **Next:** the checks L1 to L6 in the [ledger](DEVICE_TEST_LEDGER.md).
+  - **Evidence:** see the session notes. Not run: a phone, Windows with a person, two real devices.
 - **2026-12-27 — Reporting problems on computers, branch `feat/computer-reports` (owner request).** The Mac and Windows app reports problems like the phone: [PROBLEM_REPORTS](PROBLEM_REPORTS.md#on-a-computer-dt4-brought-up-to-the-phones-level-on-2026-12-27).
   - **Now:** built and tested on a Mac. Part of computer app 1.0.8, not published. Session [`session/20261227_011516/`](../../session/20261227_011516/).
   - **Next:** the owner decides about publishing 1.0.8; then W1 to W3 in the [ledger](DEVICE_TEST_LEDGER.md).

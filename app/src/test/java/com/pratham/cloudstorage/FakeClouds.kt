@@ -31,6 +31,8 @@ class FakeClouds : AutoCloseable {
         /** The sign-in that is good now. */
         @Volatile var token = "token-1"
         @Volatile var permissions = listOf("DOWNLOAD", "UPLOAD", "CREATE_FOLDER", "RENAME", "DELETE")
+        /** What its owner calls it. */
+        @Volatile var called: String? = null
         /** Ends a download early. */
         @Volatile var cut = false
         val asked = CopyOnWriteArrayList<String>()
@@ -61,7 +63,7 @@ class FakeClouds : AutoCloseable {
         }
         if (request.header("Authorization") != "Bearer ${device.token}") return json("""{"error":"AUTH_REQUIRED"}""", 401)
         when (path) {
-            "/api/storage" -> json("""{"isReady":true,"mountPoint":"Drive ${device.id.first()}","totalBytes":100,"freeBytes":50,"thumbnails":false}""")
+            "/api/storage" -> json("""{"isReady":true,"mountPoint":"Drive ${device.id.first()}","totalBytes":100,"freeBytes":50,"thumbnails":false${device.called?.let { ""","deviceName":"$it"""" }.orEmpty()}}""")
             "/api/files" -> {
                 val parent = query["path"].orEmpty().trim('/')
                 val found = (device.folders.map { it to null } + device.files.map { it.key to it.value }).filter { inside(parent, it.first) && query["q"].let { q -> q == null || it.first.substringAfterLast('/').contains(q, ignoreCase = true) } }

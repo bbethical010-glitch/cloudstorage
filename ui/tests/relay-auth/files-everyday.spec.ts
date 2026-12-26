@@ -436,4 +436,9 @@ test('the drive has its own name, and nothing assumes that the cloud is a phone'
     if (place === 'Transfers') await expect(page.getByText('Samsung T7')).toBeVisible();
     await expect(page.locator('body')).not.toContainText(/\bphone\b(?! or computer)/i);
   }
+  // What the owner calls the phone or computer: in the bar at the top, and on a narrow window with the drive.
+  await expect(page.locator('header').getByText('Maya’s study', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Transfers', exact: true }).first().click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByText('· Maya’s study')).toBeVisible();
 });

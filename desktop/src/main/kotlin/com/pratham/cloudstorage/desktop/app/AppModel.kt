@@ -7,6 +7,7 @@ import com.pratham.cloudstorage.AuditAction
 import com.pratham.cloudstorage.AuditLogger
 import com.pratham.cloudstorage.CanonicalStoragePath
 import com.pratham.cloudstorage.DebugEventLogger
+import com.pratham.cloudstorage.DeviceName
 import com.pratham.cloudstorage.EasyPassword
 import com.pratham.cloudstorage.Invitation
 import com.pratham.cloudstorage.KeyValueStore
@@ -158,7 +159,7 @@ class AppModel(
                 view.atLogin = settings!!.getBoolean(LOGIN, false)
                 view.stayAwake = settings!!.getBoolean(AWAKE, false); view.tells = settings!!.getBoolean(TELLS, true)
                 view.order = ListOrder.of(settings!!.getString(ORDER, null)); view.asPictures = settings!!.getBoolean(PICTURES, false)
-                view.owner = opened.third.orEmpty()
+                view.owner = opened.third.orEmpty(); view.deviceName = DeviceName.of(data!!.accounts)
                 view.forgotten = checkIns!!.forgotten
                 showUpdate()
                 far.begin()
@@ -308,7 +309,9 @@ class AppModel(
         val node = node ?: return
         if (waking?.isActive == true || view.phase != Phase.OFF) return
         wanted = true; trouble = null; waitingForInternet = false
-        view.restSettings = false; view.ask = null
+        view.restSettings = false
+        // Going on by itself, it doesn't take away what somebody is typing while they look around.
+        if (!view.looking) view.ask = null
         // At once, before anything is asked of the system: the person pressed a button.
         view.stage = Stage.Waking(0)
         waking = scope.launch {
@@ -360,13 +363,17 @@ class AppModel(
         // What Home shows is read now, so that it arrives complete.
         loadPeople(); loadHome()
         readable(linking)
-        if (service.value == Service.OPEN) { view.stage = Stage.Awake; delay(awakeMs) } // Else Home says what is going on.
-        view.page = Page.HOME; view.folder = ""; view.showMissions = justSetUp || settings?.getBoolean(MISSIONS, false) == true
+        // Else Home says what is going on. Whoever is in the app already sees it there, and stays on their page.
+        val inside = view.looking
+        if (service.value == Service.OPEN && !inside) { view.stage = Stage.Awake; delay(awakeMs) }
+        if (!inside) { view.page = Page.HOME; view.folder = "" }
+        view.showMissions = justSetUp || settings?.getBoolean(MISSIONS, false) == true
         if (justSetUp) save { putBoolean(MISSIONS, true) }
         loadMissions()
         justSetUp = false
-        view.phase = Phase.ON; tellFace()
+        view.phase = Phase.ON; view.looking = false; tellFace()
         waking = null
+        if (inside) { if (view.page == Page.FILES && view.far.open == null) { view.files = Loaded.Loading; loadFavorites() }; refreshFiles() }
         keepAwake()
         scope.launch { checkingIn { checkInAtStart() } }
     }
@@ -374,7 +381,11 @@ class AppModel(
     private suspend fun readable(since: Long) { val left = readMs - (now() - since); if (left > 0) delay(left) }
     private fun now() = System.nanoTime() / 1_000_000
 
-    private fun giveUp(why: Trouble) { trouble = why; wanted = false; waking = null; rest(); tell("Your cloud didn’t turn on", "Open Enablit to see why.") }
+    private fun giveUp(why: Trouble) {
+        trouble = why; wanted = false; waking = null; rest(); tell("Your cloud didn’t turn on", "Open Enablit to see why.")
+        // Home and the start screen say it themselves.
+        if (view.looking && view.page != Page.HOME) view.toast = Toast("Your cloud didn’t turn on", view.stage.problem, "See why" to { go(Page.HOME) })
+    }
 
     private val tells = Tells(scope, ::now, times, ::tell)
     private fun tell(title: String, line: String) {
@@ -383,19 +394,35 @@ class AppModel(
         DebugEventLogger.log("TELL"); try { window.tell(title, line) } catch (failure: Exception) { DebugEventLogger.failure("TELL", failure) }
     }
     private fun tellFace() = tells.face(view.face.takeIf { view.phase == Phase.ON }, view.drive.name)
-    private fun setUpAgain() { wanted = false; waking = null; view.step = SetupStep.WELCOME; view.phase = Phase.SETUP; watchDrivesForSetup() }
+    private fun setUpAgain() { view.looking = false; wanted = false; waking = null; view.step = SetupStep.WELCOME; view.phase = Phase.SETUP; watchDrivesForSetup() }
 
     override fun turnOff(sure: Boolean) {
         val node = node ?: return
-        if (view.phase == Phase.ON && !sure && view.moving.isNotEmpty()) { view.ask = Ask.TurnOffMoving; return }
+        if (view.phase == Phase.ON && !sure && view.ownMoving.isNotEmpty()) { view.ask = Ask.TurnOffMoving; return }
         wanted = false; waitingForInternet = false; trouble = null
         waking?.cancel(); waking = null
         view.ask = null; view.restSettings = false
-        rest(); view.phase = Phase.OFF; tellFace()
+        rest()
+        // The connections to other devices don't need this cloud. While one is in use, they stay in sight.
+        if (view.phase == Phase.ON) view.looking = staysInside(view.page == Page.FILES && view.far.open != null, view.moving)
+        view.phase = Phase.OFF; tellFace()
         turningOff = scope.launch {
-            // Nothing goes on that nobody sees any more.
-            try { far.stopAll(); node.stop() } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { say("Your cloud didn’t turn off properly", "TURN_OFF", failure) }
+            try { node.stop() } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { say("Your cloud didn’t turn off properly", "TURN_OFF", failure) }
             keepAwake()
+        }
+    }
+
+    override fun lookAround() {
+        val node = node ?: return
+        if (view.phase != Phase.OFF || view.looking) return
+        view.restSettings = false; view.ask = null
+        view.showMissions = justSetUp || settings?.getBoolean(MISSIONS, false) == true
+        loadMissions(); loadPeople(); showHistory()
+        view.looking = true
+        go(Page.HOME)
+        if (view.link == null) scope.launch {
+            try { view.link = withContext(Dispatchers.IO) { node.link() } }
+            catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { DebugEventLogger.failure("LINK_WHILE_OFF", failure) } // Asked again, and said, when the cloud is turned on.
         }
     }
 
@@ -556,7 +583,7 @@ class AppModel(
     override fun choosing(on: Boolean) { view.choosing = on; view.chosen = emptyList() }
     override fun choose(file: CloudFile) { view.choosing = true; view.chosen = if (view.chosen.any { it.path == file.path }) view.chosen.filter { it.path != file.path } else view.chosen + file }
     override fun chooseAll(files: List<CloudFile>) { view.choosing = true; view.chosen = files }
-    private fun loadFavorites() { val cloud = cloud ?: return; if (view.driveHere) scope.launch {
+    private fun loadFavorites() { val cloud = cloud ?: return; if (view.driveHere && node?.state?.value?.localPort != null) scope.launch {
         try { view.favorites = cloud.favorites().mapTo(HashSet()) { it.path } } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { DebugEventLogger.failure("LOAD_FAVORITES", failure) }
     } }
     override fun favorite(file: CloudFile, on: Boolean) { val cloud = cloud ?: return; view.ask = null; scope.launch {
@@ -596,7 +623,7 @@ class AppModel(
     private fun loadShared() { val cloud = cloud ?: return; if (view.driveHere) scope.launch { view.shared = loaded("SHARED", view.shared) { cloud.shared().sortedBy { it.expiresAt } } } }
 
     /** What was there stays if a second look fails because the drive or the cloud is just leaving. */
-    private suspend fun <T> loaded(what: String, before: Loaded<T>?, read: suspend () -> T): Loaded<T> = try { Loaded.Here(read()) }
+    private suspend fun <T> loaded(what: String, before: Loaded<T>?, read: suspend () -> T): Loaded<T> = if (node?.state?.value?.localPort == null) before ?: Loaded.Loading else try { Loaded.Here(read()) }
         catch (stopped: CancellationException) { throw stopped } catch (wait: SearchNotReady) { Loaded.Loading } catch (failure: Exception) {
             DebugEventLogger.failure("LOAD_$what", failure)
             if (before is Loaded.Here && (failure as? CloudSaidNo)?.status in setOf(null, 503)) before
@@ -628,6 +655,10 @@ class AppModel(
 
     override fun openFile(file: CloudFile) = onThisComputer(file, "FILE_OPEN", "This file didn’t open") { ThisComputer.open(it) }
     override fun showInFolder(file: CloudFile) = onThisComputer(file, "FILE_SHOW", "The folder didn’t open") { ThisComputer.show(it) }
+    override fun showDrive() {
+        val storage = node?.drive?.value?.storage ?: return
+        system("DRIVE_SHOW", "Your drive didn’t open") { ThisComputer.open(storage.onThisComputer(CanonicalStoragePath.parse("")) ?: throw java.nio.file.NoSuchFileException("")) }
+    }
     private fun onThisComputer(file: CloudFile, code: String, failed: String, act: (Path) -> Unit) {
         val storage = node?.drive?.value?.storage ?: return
         view.ask = null
@@ -937,6 +968,11 @@ class AppModel(
         if (!store.edit().apply(change).commit()) say("This couldn’t be saved", "SETTINGS_SAVE", IOException("commit"))
     }
     override fun setTells(on: Boolean) { view.tells = on; save { putBoolean(TELLS, on) } }
+    override fun nameThis(name: String) = carryOut("DEVICE_NAME", "The name couldn’t be saved", "People see the new name now") {
+        val new = DeviceName.clean(name) ?: throw Typed("Type a name first.")
+        if (!withContext(Dispatchers.IO) { DeviceName.set(data!!.accounts, new) }) throw IOException("commit")
+        view.deviceName = new
+    }
     override fun chooseLook(mode: ThemeMode) { view.look = mode; save { putString(LOOK, mode.name) } }
     override fun setAtLogin(on: Boolean) {
         view.atLogin = on
@@ -949,9 +985,9 @@ class AppModel(
     }
     override fun setStayAwake(on: Boolean) { view.stayAwake = on; save { putBoolean(AWAKE, on) }; keepAwake() }
     private var awakeAsked = false
-    /** While the cloud is on, if the person wants that; and always while a file is moving. */
+    /** While the cloud is on, if the person wants that; and always while a file is moving, also from another device with this cloud off. */
     private fun keepAwake() {
-        val want = view.phase == Phase.ON && (view.stayAwake || view.moving.isNotEmpty())
+        val want = view.phase == Phase.ON && view.stayAwake || view.moving.isNotEmpty()
         if (want == awakeAsked || mode.practice) return
         awakeAsked = want
         scope.launch(Dispatchers.IO) { runCatching { ThisComputer.stayAwake(want) }.onFailure { DebugEventLogger.failure("STAY_AWAKE", it) } }
@@ -977,7 +1013,7 @@ class AppModel(
                 checkIns!!.changingKey(scope) { node!!.forget() }
                 DebugEventLogger.clear()
                 far.forgotten()
-                view.ask = null; view.restSettings = false; view.link = null; view.atLogin = false; view.stayAwake = false; view.tells = true; view.look = ThemeMode.SYSTEM
+                view.ask = null; view.restSettings = false; view.looking = false; view.deviceName = null; view.link = null; view.atLogin = false; view.stayAwake = false; view.tells = true; view.look = ThemeMode.SYSTEM
                 view.happened = emptyList(); view.missions = emptySet(); view.owner = ""; view.driveHere = false; view.forgotten = false; trouble = null; justSetUp = false
                 view.step = SetupStep.WELCOME; view.phase = Phase.SETUP; watchDrivesForSetup()
             } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { view.ask = null; say("Not everything could be removed", "FORGET", failure) }
@@ -996,7 +1032,7 @@ class AppModel(
 
     // ---- Reports ----
 
-    private fun page() = when (view.phase) { Phase.ON -> view.page.name.lowercase(); Phase.SETUP -> "setup ${view.step.name.lowercase()}"; Phase.OFF -> if (view.restSettings) "settings" else "start"; else -> view.phase.name.lowercase() }
+    private fun page() = when (view.phase) { Phase.ON -> view.page.name.lowercase(); Phase.SETUP -> "setup ${view.step.name.lowercase()}"; Phase.OFF -> if (view.looking) "${view.page.name.lowercase()}, cloud off" else if (view.restSettings) "settings" else "start"; else -> view.phase.name.lowercase() }
     private fun problem(title: String, code: String) = AppProblem(title, code, happenedAt = System.currentTimeMillis(), screen = page())
     private fun reason(failure: Exception) = (failure as? CloudSaidNo)?.reason ?: failure::class.simpleName.orEmpty()
     private fun say(text: String, code: String, failure: Exception, title: String) { DebugEventLogger.failure(code, failure); view.toast = Toast(text, problem(title, "$code ${reason(failure)}")) }
@@ -1053,14 +1089,14 @@ class AppModel(
     // ---- The window and the end ----
 
     override fun closeWindow() {
-        val on = view.phase == Phase.ON || view.phase == Phase.OFF && (view.stage is Stage.Waking || wanted)
+        val on = view.phase == Phase.ON || view.phase == Phase.OFF && (view.stage is Stage.Waking || wanted) || view.moving.isNotEmpty()
         if (!on || !window.canHide) return quit()
         if (view.ask == Ask.FirstClose) { save { putBoolean(CLOSED, true) }; view.ask = null; return window.hide() }
         if (settings?.getBoolean(CLOSED, false) == true) return window.hide()
         view.ask = Ask.FirstClose
     }
     override fun quit(sure: Boolean) {
-        if (!sure && view.phase == Phase.ON && view.moving.isNotEmpty()) { view.ask = Ask.QuitMoving; return }
+        if (!sure && view.moving.isNotEmpty()) { view.ask = Ask.QuitMoving; return }
         window.end()
     }
 

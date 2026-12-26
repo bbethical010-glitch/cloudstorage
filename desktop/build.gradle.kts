@@ -69,7 +69,7 @@ val sharedLook = tasks.register<Sync>("sharedLook") {
         val look = "com/pratham/cloudstorage/ui_v2"
         include("$look/theme/GraphiteTokens.kt", "$look/theme/GraphiteTheme.kt", "$look/theme/TypeV2.kt", "$look/theme/FileTypeColors.kt",
             "$look/icons/LucideIcons.kt", "$look/components/weather/WeatherState.kt", "$look/components/weather/WeatherElement.kt",
-            "$look/components/EnablitLoader.kt", "$look/copy/HistoryCopy.kt")
+            "$look/components/EnablitLoader.kt", "$look/components/DriveOnGround.kt", "$look/copy/HistoryCopy.kt")
     }
     into(layout.buildDirectory.dir("generated/sharedLook"))
 }

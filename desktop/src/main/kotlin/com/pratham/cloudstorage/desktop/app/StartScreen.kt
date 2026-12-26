@@ -56,61 +56,73 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.ui_v2.components.DriveLamp
+import com.pratham.cloudstorage.ui_v2.components.DriveOnGround
 import com.pratham.cloudstorage.ui_v2.components.weather.WeatherState
 import com.pratham.cloudstorage.ui_v2.components.weather.rememberReduceMotion
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 import kotlinx.coroutines.delay
 
-private enum class Sky { NIGHT, DAWN, DAY, STORM, FOG }
-private enum class Led { OFF, WAITING, ON }
+internal enum class Sky { NIGHT, DAWN, DAY, STORM, FOG }
 
-/** One sky, one sentence, one thing to do. Nothing else is in the window until the cloud is on. */
-private class StageLook(val sky: Sky, val weather: WeatherState, val title: String, val line: String, val plugged: Boolean = true, val led: Led = Led.OFF,
+/** One sky, one sentence, one thing to do, and a quiet way past it. Nothing else is in the window until the cloud is on. */
+internal class StageLook(val sky: Sky, val weather: WeatherState, val title: String, val line: String, val plugged: Boolean = true, val led: DriveLamp = DriveLamp.OFF,
                         val settings: Boolean = true, val act: @Composable (Acts) -> Unit = {})
 
 /** These have a report of their own, which says what is wrong. */
-private val Stage.trouble get() = this is Stage.DriveAway || this is Stage.FolderGone || this is Stage.NotAllowed || this is Stage.NoInternet || this is Stage.NeedsKey || this is Stage.DidNotWork
-
-private fun problemOf(title: String, code: String) = AppProblem(title, code, screen = "start")
+internal val Stage.problem: AppProblem? get() = when (this) {
+    Stage.DriveAway -> "The drive isn't found" to "START_DRIVE_AWAY"
+    Stage.FolderGone -> "The folder isn't found" to "START_FOLDER_GONE"
+    Stage.NotAllowed -> "The system doesn't allow the drive" to "START_NOT_ALLOWED"
+    Stage.NoInternet -> "No internet" to "START_NO_INTERNET"
+    is Stage.NeedsKey -> if (gone) "The key is gone" to "START_KEY_GONE" else "The key can't be read" to "START_KEY"
+    Stage.DidNotWork -> "The cloud didn't turn on" to "START_FAILED"
+    else -> null
+}?.let { (title, code) -> AppProblem(title, code, screen = "start") }
 
 @Composable
-private fun Report(acts: Acts, title: String, code: String) = Btn("Report this problem", { acts.problem(problemOf(title, code)) }, kind = BtnKind.LINK)
+private fun Report(acts: Acts, stage: Stage) { stage.problem?.let { ReportLink(acts, it) } }
 
 @Composable
 private fun Two(content: @Composable () -> Unit) = Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { content() }
 
+/** The app works without the cloud too: other devices, settings, people. Below what there is to do, and quieter. */
+@Composable
+private fun LookAround(stage: Stage, acts: Acts) =
+    Btn(if (stage == Stage.Ready || stage == Stage.Resting) "Look around first" else "Open the app anyway", acts::lookAround, Modifier.padding(top = 6.dp), BtnKind.LINK, color = GraphiteTheme.colors.text)
+
 private val WAKING = listOf("Opening your drive", "Connecting to the internet", "Getting your link")
 
-private fun lookOf(stage: Stage, view: View): StageLook {
+internal fun lookOf(stage: Stage, view: View): StageLook {
     val name = view.drive.name.ifEmpty { "your drive" }
     val computer = if (view.mac) "Your Mac" else "Windows"
     return when (stage) {
         Stage.Ready -> StageLook(Sky.NIGHT, WeatherState.Off, "All set.", "Turn on your cloud to open $name from anywhere.", settings = false) { TurnOn(it) }
         Stage.Resting -> StageLook(Sky.NIGHT, WeatherState.Off, "Your cloud is resting", "Turn it on to open $name from anywhere.") { TurnOn(it) }
         Stage.DriveAway -> StageLook(Sky.NIGHT, WeatherState.Off, "Your drive isn’t plugged in", "Plug in $name to turn on your cloud.", plugged = false) { acts ->
-            Two { Btn("Use another drive", { acts.ask(Ask.AnotherDrive) }); Report(acts, "The drive isn't found", "START_DRIVE_AWAY") } }
+            Two { Btn("Use another drive", { acts.ask(Ask.AnotherDrive) }); Report(acts, stage) } }
         Stage.DriveRemoved -> StageLook(Sky.NIGHT, WeatherState.Off, "You can unplug it now", "Plug it in again to turn on your cloud.", plugged = false) { acts -> Two { Btn("Use another drive", { acts.ask(Ask.AnotherDrive) }) } }
         Stage.AlmostRemoved -> StageLook(Sky.NIGHT, WeatherState.Off, "One more step", "Everything is saved. Click the USB icon next to the clock, choose $name, then unplug it.")
         Stage.FolderGone -> StageLook(Sky.STORM, WeatherState.NoFolder, "Can’t find your folder", "Put the folder $name back where it was, or choose another one.") { acts ->
-            Two { Btn("Choose another", { acts.ask(Ask.AnotherDrive) }); Report(acts, "The folder isn't found", "START_FOLDER_GONE") } }
+            Two { Btn("Choose another", { acts.ask(Ask.AnotherDrive) }); Report(acts, stage) } }
         Stage.NotAllowed -> StageLook(Sky.STORM, WeatherState.Needs, "Needs your help", "$computer isn’t letting Enablit use the drive." + if (view.mac) " Allow “Removable Volumes”." else " Allow it in your settings.") { acts ->
-            Two { Btn("Open settings", acts::allowInSystem, kind = BtnKind.PRIMARY, big = true); Report(acts, "The system doesn't allow the drive", "START_NOT_ALLOWED") } }
+            Two { Btn("Open settings", acts::allowInSystem, kind = BtnKind.PRIMARY, big = true); Report(acts, stage) } }
         Stage.NoInternet -> StageLook(Sky.FOG, WeatherState.Offline, "Waiting for internet", "Your cloud turns on by itself when your internet is back.") { acts ->
-            Two { Btn("Stop waiting", { acts.turnOff() }); Report(acts, "No internet", "START_NO_INTERNET") } }
+            Two { Btn("Stop waiting", { acts.turnOff() }); Report(acts, stage) } }
         is Stage.NeedsKey -> if (stage.gone) StageLook(Sky.STORM, WeatherState.Needs, "Enablit lost its key", "You need a new link to go on. The old one won’t work any more. Your files are fine.") { acts ->
-            Two { Btn("Get a new link", { acts.ask(Ask.NewLink) }, kind = BtnKind.PRIMARY, big = true); Report(acts, "The key is gone", "START_KEY_GONE") } }
+            Two { Btn("Get a new link", { acts.ask(Ask.NewLink) }, kind = BtnKind.PRIMARY, big = true); Report(acts, stage) } }
             else StageLook(Sky.STORM, WeatherState.Needs, "Enablit needs its key", if (view.mac) "Your Mac is asking if Enablit may use it. Try again and choose Always Allow. Your files are fine."
                 else "Windows couldn’t open it. Sign out of Windows and in again, then try once more. Your files are fine.") { acts ->
-            Two { Btn("Try again", acts::turnOn, kind = BtnKind.PRIMARY, big = true); Report(acts, "The key can't be read", "START_KEY") } }
+            Two { Btn("Try again", acts::turnOn, kind = BtnKind.PRIMARY, big = true); Report(acts, stage) } }
         Stage.DidNotWork -> StageLook(Sky.STORM, WeatherState.Needs, "That didn’t work", "Your cloud couldn’t turn on. Your files are fine.") { acts ->
-            Two { Btn("Try again", acts::turnOn, kind = BtnKind.PRIMARY, big = true); Report(acts, "The cloud didn't turn on", "START_FAILED") } }
+            Two { Btn("Try again", acts::turnOn, kind = BtnKind.PRIMARY, big = true); Report(acts, stage) } }
         is Stage.Waking -> StageLook(Sky.DAWN, WeatherState.Starting, if (stage.slow) "Still waking up…" else "Waking up…", if (stage.slow) "This can take up to half a minute." else WAKING[stage.step],
-            led = Led.WAITING, settings = false) { acts ->
+            led = DriveLamp.WAITING, settings = false) { acts ->
             ThreeSteps(stage.step)
             if (stage.slow) Btn("Stop", { acts.turnOff() }, Modifier.padding(top = 16.dp))
         }
-        Stage.Awake -> StageLook(Sky.DAY, WeatherState.On, "Your cloud is on!", "${name.replaceFirstChar { it.uppercase() }} is online.", led = Led.ON, settings = false)
+        Stage.Awake -> StageLook(Sky.DAY, WeatherState.On, "Your cloud is on!", "${name.replaceFirstChar { it.uppercase() }} is online.", led = DriveLamp.ON, settings = false)
     }
 }
 
@@ -156,7 +168,7 @@ fun StartScreen(view: View, acts: Acts) {
     // The app is under it while one goes and the other comes: only the sky itself is see-through.
     val clear = when (journey.way) { Way.NONE -> 1f; Way.ARRIVING -> 1 - journey.piece(0, 700, FastOutSlowInEasing); Way.LEAVING -> journey.piece(120, 600, FastOutSlowInEasing) }
     Box(Modifier.fillMaxSize().background(sky.copy(alpha = clear)).then(if (journey.way == Way.ARRIVING) Modifier else Modifier.stopsClicks())) {
-        Ground(look.plugged, look.led, Modifier.align(Alignment.BottomCenter).graphicsLayer {
+        DriveOnGround(look.plugged, look.led, Modifier.align(Alignment.BottomCenter).graphicsLayer {
             translationY = 140.dp.toPx() * when (journey.way) { Way.NONE -> 0f; Way.ARRIVING -> journey.piece(0, 560, DROP); Way.LEAVING -> 1 - journey.piece(260, 560, SOFT) }
         })
         Column(Modifier.fillMaxSize().padding(bottom = 112.dp), Arrangement.Center, Alignment.CenterHorizontally) {
@@ -183,40 +195,15 @@ fun StartScreen(view: View, acts: Acts) {
             }.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
                 Head(look.title, 46f, Modifier.rises(look.title), FontWeight.Bold, line = 1.12f, align = TextAlign.Center, tracking = -.46f)
                 Say(look.line, 19f, Modifier.rises(look.line).widthIn(max = 590.dp), align = TextAlign.Center)
-                Column(Modifier.rises(look.title), horizontalAlignment = Alignment.CenterHorizontally) { look.act(acts) }
+                Column(Modifier.rises(look.title), horizontalAlignment = Alignment.CenterHorizontally) { look.act(acts); if (view.stage !is Stage.Waking && view.stage != Stage.Awake) LookAround(view.stage, acts) }
             }
         }
         if (look.settings && view.update != null) Btn("A new version is ready", acts::getUpdate, Modifier.align(Alignment.TopStart).padding(top = 16.dp, start = 20.dp).graphicsLayer {
             if (journey.way == Way.LEAVING) alpha = journey.piece(760, 400, FastOutSlowInEasing)
         }, BtnKind.LINK, size = 15f)
-        Row(Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 20.dp).graphicsLayer { if (journey.way == Way.LEAVING) alpha = journey.piece(760, 400, FastOutSlowInEasing) }) {
-            if (!view.stage.trouble && view.stage != Stage.Awake) Btn("Report a problem", acts::reportByHand, kind = BtnKind.LINK, size = 15f)
-            if (look.settings) Btn("Settings", { acts.openSettings(true) }, kind = BtnKind.LINK, size = 15f)
+        Row(Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 20.dp).graphicsLayer { if (journey.way == Way.LEAVING) alpha = journey.piece(760, 400, FastOutSlowInEasing) }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            if (view.stage.problem == null && view.stage != Stage.Awake) Btn("Report a problem", acts::reportByHand, kind = BtnKind.LINK, size = 15f)
+            if (look.settings) IconBtn(Lucide.Settings, "Settings", { acts.openSettings(true) })
         }
-    }
-}
-
-/** The drive lies on the ground, on its cable or not. */
-@Composable
-private fun Ground(plugged: Boolean, led: Led, modifier: Modifier) {
-    val c = GraphiteTheme.colors
-    val blink = if (led == Led.WAITING && !rememberReduceMotion()) rememberInfiniteTransition(label = "led").animateFloat(1f, .25f, infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "led").value else 1f
-    val fade by androidx.compose.animation.core.animateFloatAsState(if (plugged) 1f else 0f, tween(if (rememberReduceMotion()) 0 else 420, easing = SOFT), label = "plug")
-    Canvas(modifier.fillMaxWidth().height(130.dp)) {
-        val u = 1.dp.toPx(); val mid = size.width / 2
-        fun x(v: Float) = mid + (v - 540f) * u
-        drawRect(c.surface, Offset(0f, 88 * u), Size(size.width, 60 * u))
-        drawLine(c.outline, Offset(0f, 88 * u), Offset(size.width, 88 * u), 2 * u)
-        val pull = 120f * (1 - fade)
-        drawLine(c.outline, Offset(0f, 74 * u), Offset(x(442f - pull), 74 * u), 6 * u)
-        val plug = Offset(x(438f - pull), 61 * u)
-        drawRoundRect(c.secondary, plug, Size(26 * u, 26 * u), CornerRadius(4 * u)); drawRoundRect(c.outline, plug, Size(26 * u, 26 * u), CornerRadius(4 * u), Stroke(2.5f * u))
-        val box = Offset(x(464f), 30 * u); val around = Size(152 * u, 57 * u); val round = CornerRadius(9 * u)
-        if (plugged) {
-            drawRoundRect(c.surfaceRaised, box, around, round); drawRoundRect(c.outline, box, around, round, Stroke(2.5f * u))
-            drawLine(c.outline.copy(alpha = .5f), Offset(x(480f), 46 * u), Offset(x(534f), 46 * u), 2.5f * u, StrokeCap.Round)
-            val lamp = Offset(x(596f), 70 * u)
-            drawCircle(when (led) { Led.OFF -> c.surface3; Led.WAITING -> c.secondary.copy(alpha = blink); Led.ON -> c.success }, 6 * u, lamp); drawCircle(c.outline, 6 * u, lamp, style = Stroke(2 * u))
-        } else drawRoundRect(c.outline.copy(alpha = .6f), box, around, round, Stroke(2.5f * u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(7 * u, 7 * u))))
     }
 }

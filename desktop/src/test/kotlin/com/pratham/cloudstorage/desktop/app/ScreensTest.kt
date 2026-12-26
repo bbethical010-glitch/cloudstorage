@@ -85,6 +85,8 @@ class ScreensTest {
     private fun off(stage: Stage, change: View.() -> Unit = {}) = view(Phase.OFF) { this.stage = stage; change() }
     private fun setup(step: SetupStep, change: View.() -> Unit = {}) = view(Phase.SETUP) { this.step = step; change() }
     private fun face(face: Face) = view { this.face = face; driveHere = face.driveHere }
+    /** Past the start screen while the cloud is off. */
+    private fun looking(stage: Stage, page: Page = Page.HOME, change: View.() -> Unit = {}) = off(stage) { looking = true; this.page = page; change() }
     private fun asked(ask: Ask, page: Page = Page.HOME) = view { this.page = page; this.ask = ask }
 
     private val screens: Map<String, View> get() = linkedMapOf(
@@ -95,10 +97,15 @@ class ScreensTest {
         "off-nonet" to off(Stage.NoInternet), "off-failed" to off(Stage.DidNotWork), "off-denied" to off(Stage.NotAllowed), "off-key" to off(Stage.NeedsKey(false)), "off-keygone" to off(Stage.NeedsKey(true)),
         "waking" to off(Stage.Waking(1)), "waking-slow" to off(Stage.Waking(1, true)), "awake" to off(Stage.Awake),
         "off-settings" to off(Stage.Resting) { restSettings = true }, "off-settings-gone" to off(Stage.DriveAway) { restSettings = true; driveHere = false },
+        "look-home" to looking(Stage.Resting), "look-first" to looking(Stage.Ready) { showMissions = true; happened = emptyList(); link = null; people = people.take(1); homeFolders = Loaded.Loading }, "look-waking" to looking(Stage.Waking(1)),
+        "look-gone" to looking(Stage.DriveAway) { driveHere = false }, "look-removed" to looking(Stage.DriveRemoved) { driveHere = false }, "look-nonet" to looking(Stage.NoInternet), "look-failed" to looking(Stage.DidNotWork), "look-denied" to looking(Stage.NotAllowed) { driveHere = false },
+        "look-key" to looking(Stage.NeedsKey(true)), "look-files" to looking(Stage.Resting, Page.FILES), "look-files-gone" to looking(Stage.DriveAway, Page.FILES) { driveHere = false }, "look-files-devices" to looking(Stage.Resting, Page.FILES) { far.devices = listOf(laptop, dad) },
+        "look-bin" to looking(Stage.Resting, Page.BIN), "look-sharing" to looking(Stage.Resting, Page.SHARING), "look-more" to looking(Stage.Resting, Page.MORE) { deviceName = "Maya’s study" }, "look-activity" to looking(Stage.Resting, Page.ACTIVITY),
+        "far-while-off" to far { phase = Phase.OFF; stage = Stage.Resting; looking = true },
         "home" to view(), "home-first" to view { showMissions = true; happened = emptyList() }, "home-quiet" to view { happened = emptyList() }, "home-moving" to view { face = Face.MOVING; moving = this@ScreensTest.moving },
         "home-devices" to view { far.devices = listOf(laptop, dad) }, "home-devices-many" to view { far.devices = listOf(laptop, dad) + (1..5).map { laptop.copy(id = "$it", name = "A computer with a long name $it", online = null) } },
         "home-empty" to view { homeFolders = Loaded.Here(emptyList()); happened = emptyList() }, "home-note" to view { note = "Enablit online restarts tonight at 02:00 UTC, for about five minutes." }, "home-error" to view { homeFolders = Loaded.Failed(problem) },
-        *Face.entries.filter { it != Face.ON && it != Face.MOVING }.map { "home-${it.name.lowercase()}" to face(it) }.toTypedArray(),
+        *Face.entries.filter { it != Face.ON && it != Face.MOVING && it != Face.OFF }.map { "home-${it.name.lowercase()}" to face(it) }.toTypedArray(),
         "files" to view { page = Page.FILES }, "files-inside" to view { page = Page.FILES; folder = "Movies"; files = Loaded.Here(Listing(this@ScreensTest.files, 700)) }, "files-empty" to view { page = Page.FILES; files = Loaded.Here(Listing(emptyList(), 0)) },
         "files-gone" to face(Face.DRIVE_AWAY).apply { page = Page.FILES }, "files-removed" to face(Face.REMOVED).apply { page = Page.FILES }, "files-nothing" to view { page = Page.FILES; words = "zzz"; files = Loaded.Here(Listing(emptyList(), 0)) }, "files-error" to view { page = Page.FILES; files = Loaded.Failed(problem) },
         "bin" to view { page = Page.BIN }, "activity" to view { page = Page.ACTIVITY; moving = this@ScreensTest.moving; notFinished = listOf(NotFinished("9", "Trip photos.zip", false)) }, "activity-adding" to view { page = Page.ACTIVITY; moving = listOf(adding) + this@ScreensTest.moving }, "home-adding" to view { face = Face.MOVING; moving = listOf(adding) }, "ask-stop-adding" to asked(Ask.StopFile(adding)), "sharing" to view { page = Page.SHARING }, "more" to view { page = Page.MORE },
@@ -133,7 +140,7 @@ class ScreensTest {
         "ask-licences" to asked(Ask.Licences, Page.MORE), "toast" to view { toast = Toast("The name didn’t change", problem) },
         "ask-how" to asked(Ask.How), "ask-code" to asked(Ask.Code), "ask-joined" to asked(Ask.PhoneIsIn), "ask-file" to asked(Ask.FileMenu(files[0]), Page.FILES), "ask-share" to asked(Ask.ShareFile(files[0]), Page.FILES), "ask-invite" to asked(Ask.Invite),
         "ask-invited" to asked(Ask.Invited("Priya", "blue-river-lamp-581")), "ask-person" to asked(Ask.ChangePerson(Person("2", "Asha", 1, false, true)), Page.SHARING), "ask-busy" to asked(Ask.DriveBusy(false)), "ask-pick" to asked(Ask.PickDrive),
-        "ask-password" to asked(Ask.Password, Page.MORE).apply { askProblem = Wrong("The password now isn’t right.", problem) }, "ask-new-password" to asked(Ask.NewPassword, Page.MORE), "ask-look" to asked(Ask.Look, Page.MORE), "ask-advanced" to asked(Ask.Advanced, Page.MORE), "ask-shares" to asked(Ask.Shares, Page.MORE), "ask-shares-not" to asked(Ask.Shares, Page.MORE).apply { forgotten = true }, "ask-report" to asked(Ask.Report(problem)),
+        "ask-name-this" to asked(Ask.NameThis, Page.MORE).apply { deviceName = "Maya’s study" }, "ask-password" to asked(Ask.Password, Page.MORE).apply { askProblem = Wrong("The password now isn’t right.", problem) }, "ask-new-password" to asked(Ask.NewPassword, Page.MORE), "ask-look" to asked(Ask.Look, Page.MORE), "ask-advanced" to asked(Ask.Advanced, Page.MORE), "ask-shares" to asked(Ask.Shares, Page.MORE), "ask-shares-not" to asked(Ask.Shares, Page.MORE).apply { forgotten = true }, "ask-report" to asked(Ask.Report(problem)),
         "ask-log" to asked(Ask.Log), "ask-off" to asked(Ask.TurnOffMoving).apply { moving = this@ScreensTest.moving }, "ask-close" to asked(Ask.FirstClose), "ask-rename" to asked(Ask.Rename(files[0])), "ask-empty" to asked(Ask.EmptyBin(7), Page.BIN),
         "ask-data" to asked(Ask.RemoveData), "ask-sent" to done(Reports.Outcome.SENT), "ask-report-saved" to done(Reports.Outcome.SAVED), "ask-report-failed" to done(Reports.Outcome.FAILED),
         "ask-report-text" to asked(Ask.ReportText(Ask.Report(problem), "Couldn't show\nReference: 1a2b3c4d\nCode: LOAD (error)")), "ask-report-hand" to asked(Ask.Report(AppProblem("Reported by the owner", "MANUAL", ProblemKind.MANUAL))),
