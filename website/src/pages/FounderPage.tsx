@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Socials } from '../components/Socials';
 import { FOUNDER, SOCIALS } from '../config';
+import { booted } from '../lib/boot';
 import { link } from '../lib/paths';
 import { useMediaQuery } from '../lib/hooks';
 import { FounderPicture } from './FounderPicture';
@@ -10,9 +11,9 @@ function Sunrise() {
   const [v, setV] = useState(1); const held = useRef<{ y: number; v: number } | null>(null); const box = useRef<HTMLElement>(null);
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    let raf = 0; const start = performance.now(); setV(.25);
+    let raf = 0; let start = 0; setV(.25);
     const up = (now: number) => { if (held.current) return; const t = Math.min(1, Math.max(0, (now - start - 350) / 2200)); setV(.25 + .75 * (1 - Math.pow(1 - t, 3))); if (t < 1) raf = requestAnimationFrame(up); };
-    raf = requestAnimationFrame(up); return () => cancelAnimationFrame(raf);
+    let here = true; void booted.then(() => { if (!here) return; start = performance.now(); raf = requestAnimationFrame(up); }); return () => { here = false; cancelAnimationFrame(raf); };
   }, []);
   const down = (e: PointerEvent<SVGGElement>) => { if (e.pointerType === 'touch') return; held.current = { y: e.clientY, v }; e.currentTarget.setPointerCapture(e.pointerId); };
   const move = (e: PointerEvent<SVGGElement>) => { if (held.current) setV(Math.max(0, Math.min(1, held.current.v + (held.current.y - e.clientY) / (box.current!.offsetHeight * .5)))); };

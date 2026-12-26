@@ -219,7 +219,7 @@ details.en-faq[open] { background: var(--gs-tint-mustard); }
   @view-transition { navigation: auto; }
   .en-nav-bar { view-transition-name: en-nav; transition: opacity .5s ease; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .38s; animation-timing-function: ease; }
-  .booting .en-nav-bar { opacity: 0; }
+  [data-page=index].booting .en-nav-bar { opacity: 0; }
   [data-reveal=wait] { opacity: 0; transform: translateY(34px); }
   [data-reveal=in] { transition: opacity .7s ease, transform .9s var(--en-ease); }
   .en-switch > svg, .en-board .en-symbol > svg { animation: en-swap .5s var(--en-ease); }
