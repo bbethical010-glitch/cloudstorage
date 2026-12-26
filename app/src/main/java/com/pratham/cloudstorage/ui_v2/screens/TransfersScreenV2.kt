@@ -29,16 +29,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +78,7 @@ import com.pratham.cloudstorage.ui_v2.theme.GraphiteStroke
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteType
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Plain words for each transfer state (P1). The enum's own labels stay for logs and notifications; S12 still
@@ -95,6 +100,9 @@ internal fun TransferStatus.plainLabel(isDownload: Boolean): String = when (this
 /** The person on this phone is saving it here from another device; nobody has to send it. */
 private val TransferItem.savingHere get() = isDownload && source == TransferSource.OTHER_DEVICE
 internal val TransferItem.plainLabel: String get() = if (savingHere && status == TransferStatus.INTERRUPTED) "Interrupted. Save it again." else status.plainLabel(isDownload)
+
+/** "About 3 minutes left", or null while that isn't known. */
+internal fun TransferItem.timeLeft(now: Long): String? = if (totalBytes > 0) timeLeft(totalBytes - bytesTransferred, steadySpeed(now)) else null
 
 /** "About 3 minutes left", once the speed says something. */
 internal fun timeLeft(bytesLeft: Long, speed: Long): String? {
@@ -142,6 +150,15 @@ fun TransfersScreenV2(
     val days = remember(snapshot.history, events, owner, today) {
         (historyRows(events, owner) + deviceRows(snapshot.history)).sortedByDescending { it.at }.groupBy { friendlyDay(it.at) }.toList()
     }
+    // The list stays with the row that was on top, so a new transfer would appear above it, out of sight with its Stop
+    // button (phone test 2026-12-26). Whoever is at the top sees it; whoever reads further down isn't pulled away.
+    val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val atTop = Snapshot.withoutReadObservation { list.firstVisibleItemIndex == 0 } // Read here: the list below moves it.
+    DisposableEffect(snapshot.active.map { it.id }, unfinished.firstOrNull()?.id) {
+        if (atTop) scope.launch { list.scrollToItem(0) }
+        onDispose {}
+    }
     val clock = remember { android.text.format.DateFormat.getTimeFormat(context) }
 
     Column(
@@ -162,7 +179,7 @@ fun TransfersScreenV2(
                 title = "Nothing yet",
                 message = "Files show up here while they move. After that you see who added, opened or changed what."
             )
-        } else LazyColumn(Modifier.fillMaxSize()) {
+        } else LazyColumn(Modifier.fillMaxSize(), list) {
             if (snapshot.active.isNotEmpty()) {
                 item(key = "moving") { GSectionHeader("Moving now", Modifier.padding(bottom = 6.dp)) }
                 items(snapshot.active, key = { "active:" + it.id }) { item ->
@@ -264,7 +281,8 @@ private fun ActiveRow(item: TransferItem, now: Long, reduceMotion: Boolean, modi
                 color = c.text,
                 modifier = Modifier.padding(end = 12.dp).semantics { contentDescription = caption }
             )
-            if (speed > 0) Text(listOfNotNull("${transferBytes(speed)}/s", timeLeft(item.totalBytes - item.bytesTransferred, speed)).joinToString(" · "), style = EnablitTypographyV2.bodySmall, color = c.text2, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+            val pace = listOfNotNull(if (speed > 0) "${transferBytes(speed)}/s" else null, item.timeLeft(now)).joinToString(" · ")
+            if (pace.isNotEmpty()) Text(pace, style = EnablitTypographyV2.bodySmall, color = c.text2, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
         }
     }
 }

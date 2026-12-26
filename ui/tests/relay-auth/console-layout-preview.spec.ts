@@ -101,7 +101,7 @@ test('several files sent together show one bar for the whole batch, and the fold
   await page.getByRole('banner').getByRole('button', { name: /Upload$/ }).click();
   await (await chooser).setFiles(['one', 'two', 'three'].map(name => ({ name: `${name}.bin`, mimeType: 'application/octet-stream', buffer: Buffer.alloc(1000, name.length) })));
 
-  const dock = page.getByRole('button', { name: /^Sending 3 files, \d+% done\. Open transfers$/ });
+  const dock = page.getByRole('button', { name: /^Sending 3 files, \d+% done(, [a-z0-9 ]+ left)?\. Open transfers$/ });
   await expect(dock).toBeVisible();
   await expect(dock).toContainText(/[0-2] of 3 done/);
   await expect(dock).toContainText('3.0 KB');

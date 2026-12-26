@@ -2,6 +2,7 @@ package com.pratham.cloudstorage
 
 import com.pratham.cloudstorage.ui_v2.components.weather.transferGlyph
 import com.pratham.cloudstorage.ui_v2.screens.plainLabel
+import com.pratham.cloudstorage.ui_v2.screens.timeLeft
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -14,12 +15,14 @@ import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.sample
 
 enum class NodeStatus { STOPPED, STARTING, ACTIVE, STOPPING, ERROR }
 
 /** Notification rendering is a projection of the same snapshot used by the native Transfers tab. */
-@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+@OptIn(FlowPreview::class)
 class UploadNotificationManager(context: Context) {
     companion object {
         const val CHANNEL_ID = "UploadProgressChannel"
@@ -55,10 +58,10 @@ class UploadNotificationManager(context: Context) {
             if (job == null) job = scope.launch {
                 // Null until the first render in this process: saved history is then a baseline, not news.
                 var previous: Map<String, TransferItem>? = null
+                var counted = 0
 
                 fun render(snapshot: TransferSnapshot) {
-                    // Bounded notifications; the summary counts all jobs and the screen shows every record.
-                    val visible = (snapshot.active.take(5) + snapshot.history.take(5)).associateBy { it.id }
+                    val visible = TransferNotificationPolicy.shown(snapshot)
                     if (!NotificationManagerCompat.from(app).areNotificationsEnabled()) {
                         // Outcomes that happen while notifications are off are not replayed later.
                         previous = visible
@@ -79,7 +82,7 @@ class UploadNotificationManager(context: Context) {
                             val builder = NotificationCompat.Builder(app, CHANNEL_ID)
                                 .setSmallIcon(transferGlyph(item.status))
                                 .setContentTitle(item.plainLabel)
-                                .setContentText("${transferBytes(item.bytesTransferred)} of ${if (item.totalBytes > 0) transferBytes(item.totalBytes) else "unknown size"}")
+                                .setContentText(progressText(item, System.currentTimeMillis()))
                                 .setSubText(item.filename).setContentIntent(open).setOnlyAlertOnce(true)
                                 .setOngoing(!item.status.terminal).setAutoCancel(item.status.terminal)
                                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setGroup("native-transfers")
@@ -93,10 +96,12 @@ class UploadNotificationManager(context: Context) {
                             }
                             manager.notify(TAG_PREFIX + item.id, 0, builder.build())
                         }
-                        if (snapshot.active.isNotEmpty()) manager.notify("native-transfers", SUMMARY_ID, NotificationCompat.Builder(app, CHANNEL_ID)
+                        // Android drops posts when there are many, so the same words aren't posted again.
+                        if (snapshot.active.isNotEmpty() && snapshot.active.size != counted) manager.notify("native-transfers", SUMMARY_ID, NotificationCompat.Builder(app, CHANNEL_ID)
                             .setSmallIcon(R.drawable.ic_stat_weather_busy).setContentTitle("Enablit")
                             .setContentText("${snapshot.active.size} ${if (snapshot.active.size == 1) "file" else "files"} moving · Open Activity for details")
                             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).setGroup("native-transfers").setGroupSummary(true).build())
+                        counted = snapshot.active.size
                         previous = visible
                     } catch (_: SecurityException) {
                         // Notification permission can be revoked between the enabled check and notify.
@@ -105,20 +110,10 @@ class UploadNotificationManager(context: Context) {
                     }
                 }
 
-                TransferManager.snapshot
-                    // Cancel stale progress renders when a newer snapshot arrives, while
-                    // publishing terminal transitions without waiting for the throttle.
-                    .transformLatest { snapshot ->
-                        val terminalChanged = snapshot.items.any { item ->
-                            item.status.terminal && previous?.get(item.id)?.status != item.status
-                        }
-                        if (terminalChanged) emit(snapshot)
-                        else {
-                            delay(250)
-                            emit(snapshot)
-                        }
-                    }
-                    .collect { snapshot -> render(snapshot) }
+                // Progress once a second, however often it changes: a wait for a quiet moment never ends while a file moves
+                // fast. What has ended is said at once.
+                val ended = TransferManager.snapshot.filter { TransferNotificationPolicy.hasEnded(previous, it) }
+                merge(TransferManager.snapshot.sample(1_000), ended).collect { snapshot -> render(snapshot) }
             }
         }
     }
@@ -145,6 +140,11 @@ class UploadNotificationManager(context: Context) {
     }
 }
 
+/** "12.0 MB of 40.0 MB · About 3 minutes left" */
+internal fun progressText(item: TransferItem, now: Long): String = listOfNotNull(
+    "${transferBytes(item.bytesTransferred)} of ${if (item.totalBytes > 0) transferBytes(item.totalBytes) else "unknown size"}", item.timeLeft(now)
+).joinToString(" · ")
+
 /**
  * Which transfer notifications to (re)post on a render. Once a baseline exists, anything that changed
  * since the last render is posted. On the first render in a process (no baseline) the saved history
@@ -154,6 +154,17 @@ class UploadNotificationManager(context: Context) {
  */
 internal object TransferNotificationPolicy {
     const val RECENT_MS = 15 * 60_000L
+
+    /** Bounded notifications; the summary counts all jobs and the screen shows every record. */
+    fun shown(snapshot: TransferSnapshot): Map<String, TransferItem> =
+        (snapshot.active.take(5) + snapshot.history.take(5)).associateBy { it.id }
+
+    /**
+     * Whether a transfer has ended since the last render. Only among those that are shown: older ones never are, and
+     * counted as news they made every step of a moving file a render, more than Android accepts (phone test 2026-12-26).
+     */
+    fun hasEnded(previous: Map<String, TransferItem>?, snapshot: TransferSnapshot): Boolean =
+        shown(snapshot).values.any { it.status.terminal && previous?.get(it.id)?.status != it.status }
 
     fun toPost(previous: Map<String, TransferItem>?, visible: Collection<TransferItem>, now: Long): List<TransferItem> =
         if (previous == null) visible.filter { !it.status.terminal || now - it.lastUpdateMs in 0..RECENT_MS }

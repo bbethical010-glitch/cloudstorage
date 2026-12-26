@@ -30,6 +30,8 @@ export interface ControllerFetchOptions extends RequestInit {
   bypassP2P?: boolean;
   /** For a file too large for the relay: fails instead of starting there. */
   directOnly?: boolean;
+  /** For a file: its size in the folder's list, in case the answer doesn't say it. */
+  size?: number;
 }
 
 /** A whole file, or a folder as a zip. Pictures of files and parts of files are ordinary requests. */
@@ -222,7 +224,7 @@ export class BrowserTransportController {
     return this.directReady;
   }
 
-  private async openFile(url: string | URL, parsed: URL, { directOnly, bypassP2P: _bypass, ...options }: ControllerFetchOptions): Promise<Response> {
+  private async openFile(url: string | URL, parsed: URL, { directOnly, size, bypassP2P: _bypass, ...options }: ControllerFetchOptions): Promise<Response> {
     const generation = this.generation;
     const resumable = parsed.pathname === '/api/file-content';
     const headersFrom = (offset: number) => {
@@ -250,6 +252,7 @@ export class BrowserTransportController {
       signal: options.signal ?? undefined,
       resumable,
       directOnly,
+      size,
       onNoVersion: () => { this.olderPhone = true; },
       // Only how it starts: the sidebar shouldn't flicker because one file changed its way for a moment.
       onRoute: route => this.publish(route === 'direct' ? 'p2p' : 'relay', generation),

@@ -59,6 +59,13 @@ class CloudViewTest {
         assertEquals("", Words.left(100, 0)); assertEquals("2 minutes left", Words.left(120, 1)); assertEquals("6 days left", Words.until(now + 6 * 86_400_000L, now)); assertEquals("24 hours left", Words.until(now + 86_400_000L, now))
     }
 
+    @Test fun `all that moves is one line, with a time left only when every size is known`() {
+        fun row(speed: Long, toGo: Long?) = Moving("1", "a", 1, false, "", true, speed = speed, toGo = toGo)
+        assertEquals("2 files · 3 minutes left · 3 MB/s", Words.moving(listOf(row(1_000_000, 240_000_000), row(2_000_000, 300_000_000)), 2))
+        assertEquals("2 files left · 3 MB/s", Words.moving(listOf(row(1_000_000, 240_000_000), row(2_000_000, null)), 2))
+        assertEquals("2 files left", Words.moving(listOf(row(0, 5), row(0, 5)), 2))
+    }
+
     @Test fun `started from source, it never gets near the owner's cloud`() {
         assertNull(System.getProperty("jpackage.app-path"))
         val base = createTempDir()

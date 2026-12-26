@@ -227,7 +227,7 @@ fun MovingRow(item: Moving, onStop: (() -> Unit)?) {
                 Say(if (onStop == null) item.left.ifEmpty { percent } else percent, 14.5f, color = if (onStop == null) quiet else c.text)
             }
             Fill((item.percent ?: 0) / 100f, color = if (item.leaving) c.info else c.primary)
-            if (onStop != null) Say(line(item.other?.let { if (item.leaving) "To $it" else "From $it" } ?: if (item.leaving) "Leaving" else "Arriving", item.size, if (item.speed > 0) "${Words.size(item.speed)}/s" else "", item.left), 14.5f, maxLines = 1)
+            if (onStop != null) Say(line(item.other?.let { if (item.leaving) "To $it" else "From $it" } ?: if (item.leaving) "Leaving" else "Arriving", item.size, item.left, if (item.speed > 0) "${Words.size(item.speed)}/s" else ""), 14.5f, maxLines = 1)
         }
         if (onStop != null && item.canStop) IconBtn(Lucide.X, "Stop ${item.name}", onStop)
     }

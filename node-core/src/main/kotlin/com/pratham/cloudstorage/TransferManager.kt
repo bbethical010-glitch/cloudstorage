@@ -63,10 +63,16 @@ data class TransferItem(
     val status: TransferStatus = TransferStatus.ACTIVE, val speedBps: Long = 0,
     val canCancel: Boolean = false, val expectedSha256: String? = null,
     val actualSha256: String? = null, val responseStatus: Int? = null,
-    val scope: TransferScope = TransferScope()
+    val scope: TransferScope = TransferScope(),
+    /** Bytes per second over the last while, waits between the parts of an upload included. The time left goes by it. */
+    val steadyBps: Long = 0
 ) {
     val percent: Int? get() = if (totalBytes > 0) (bytesTransferred.toDouble() / totalBytes * 100).toInt().coerceIn(0, 100) else null
-    fun recentSpeed(now: Long): Long = if (status == TransferStatus.ACTIVE && now - lastUpdateMs in 0..3000) speedBps else 0
+    /** [now] may be a little older than the last update: a screen looks at the clock once a second, a file moves more often. */
+    fun recentSpeed(now: Long): Long = if (status == TransferStatus.ACTIVE && now - lastUpdateMs <= 3000) speedBps else 0
+    /** What the time left is worked out from. Through the relay the parts of an upload arrive at once, many seconds apart, and it waits in between. */
+    fun steadySpeed(now: Long): Long =
+        if ((status == TransferStatus.ACTIVE || status == TransferStatus.WAITING) && now - lastUpdateMs <= Trend.STALE_MS) steadyBps else 0
 }
 
 data class TransferState(
@@ -134,6 +140,28 @@ class Pace(private var since: Long, private var from: Long) {
     private companion object { const val MEASURE_MS = 1000L }
 }
 
+/** How much moved over the last 20 seconds or so, so that parts that land together, seconds apart, still make one steady speed. */
+class Trend(since: Long, from: Long) {
+    private class Mark(val at: Long, var bytes: Long)
+    private val marks = ArrayDeque<Mark>().apply { add(Mark(since, from)) }
+    fun at(now: Long, bytes: Long): Long {
+        // Said right at the start: what was already there when an upload goes on.
+        if (marks.size == 1 && now - marks.first().at < 100) { marks.first().bytes = bytes; return 0 }
+        // What lands within a second is one part. The very first mark stays as it is: everything is counted from it.
+        if (marks.size > 1 && now - marks.last().at < 1000) marks.last().bytes = bytes else marks.add(Mark(now, bytes))
+        while (marks.size > 2 && now - marks[1].at >= WINDOW_MS) marks.removeFirst()
+        val from = marks.first(); val elapsed = now - from.at
+        return if (elapsed < 3000) 0 else (bytes - from.bytes).coerceAtLeast(0) * 1000 / elapsed
+    }
+    companion object {
+        private const val WINDOW_MS = 20_000L
+        /** After this long without news the time left isn't said any more. */
+        const val STALE_MS = 30_000L
+        /** A slow connection may need this long for one part, and that counts. After more, the sender was away. */
+        const val AWAY_MS = 120_000L
+    }
+}
+
 /** One synchronized state machine for producers, native UI and notification projections. */
 open class TransferTracker(
     private val later: (delayMs: Long, work: () -> Unit) -> Unit = { delayMs, work -> settling.schedule(work, delayMs, TimeUnit.MILLISECONDS) },
@@ -156,6 +184,7 @@ open class TransferTracker(
     /** When someone here stopped sending a file, by [FilePart.file]. The browser may take that for a broken link and ask for the rest. */
     private val stops = HashMap<String, Long>()
     private val paces = HashMap<String, Pace>()
+    private val trends = HashMap<String, Trend>()
     private var journal: TransferJournal? = null
     private var lastPersisted = 0L
     private var warning: String? = null
@@ -173,7 +202,7 @@ open class TransferTracker(
             store.load().forEach { item ->
                 if (item.id !in records) records[item.id] = item.copy(
                     status = if (item.status.terminal) item.status else TransferStatus.INTERRUPTED,
-                    speedBps = 0, canCancel = false, scope = item.scope ?: TransferScope())
+                    speedBps = 0, steadyBps = 0, canCancel = false, scope = item.scope ?: TransferScope())
             }
         } catch (_: Exception) { warning = "Saved transfer history is unavailable. Check original files before retrying." }
         publish(true)
@@ -196,6 +225,7 @@ open class TransferTracker(
         val name = filename.substringAfterLast('/').substringAfterLast('\\').filterNot { it.isISOControl() }.take(160).ifBlank { "File" }
         records[id] = TransferItem(id, name, 0, totalBytes, isDownload, now(), source,
             status = initialStatus, canCancel = cancel != null, expectedSha256 = expectedSha256?.lowercase(), scope = scope)
+        trends[id] = Trend(now(), 0) // From here on, not from the first part that lands.
         if (cancel != null) cancellation[id] = cancel
         publish(true)
     }
@@ -228,8 +258,9 @@ open class TransferTracker(
             startTransfer(id, filename, part.total, true, source)
             val item = records[id] ?: return // The list is full.
             records[id] = item.copy(bytesTransferred = part.from)
+            trends[id] = Trend(now(), part.from)
             files[id] = part
-        } else { paces.remove(entry); records[entry] = known.copy(status = TransferStatus.ACTIVE, speedBps = 0, lastUpdateMs = now(), responseStatus = null) }
+        } else { paces.remove(entry); trends.remove(entry); records[entry] = known.copy(status = TransferStatus.ACTIVE, speedBps = 0, steadyBps = 0, lastUpdateMs = now(), responseStatus = null) }
         parts[id] = Part(entry, part.from, cancel)
         cancellation[entry] = { synchronized(this) { parts.values.filter { it.entry == entry } }.forEach { it.cancel?.invoke() } }
         records[entry] = records.getValue(entry).copy(canCancel = true)
@@ -252,8 +283,8 @@ open class TransferTracker(
         if (status != TransferStatus.FAILED && status != TransferStatus.INTERRUPTED) return false
         if (parts.values.any { it.entry == item.id }) return true
         // The browser usually asks for the rest within seconds. Until then this is a pause, not the end.
-        val pause = item.copy(status = TransferStatus.WAITING, speedBps = 0, lastUpdateMs = now())
-        records[item.id] = pause; paces.remove(item.id)
+        val pause = item.copy(status = TransferStatus.WAITING, speedBps = 0, steadyBps = 0, lastUpdateMs = now())
+        records[item.id] = pause; paces.remove(item.id); trends.remove(item.id)
         cancellation[item.id] = { finish(item.id, TransferStatus.CANCELLED) }
         publish(true)
         later(SETTLE_MS) {
@@ -273,7 +304,8 @@ open class TransferTracker(
         if (bytesTransferred < item.bytesTransferred || bytesTransferred < 0) return
         val bytes = if (item.totalBytes >= 0) bytesTransferred.coerceAtMost(item.totalBytes) else bytesTransferred
         val pace = paces.getOrPut(id) { Pace(item.lastUpdateMs, item.bytesTransferred) }
-        records[id] = item.copy(bytesTransferred = bytes, lastUpdateMs = now(), speedBps = pace.at(now(), bytes))
+        val trend = trends.getOrPut(id) { Trend(item.lastUpdateMs, item.bytesTransferred) }
+        records[id] = item.copy(bytesTransferred = bytes, lastUpdateMs = now(), speedBps = pace.at(now(), bytes), steadyBps = trend.at(now(), bytes))
         publish(false) // Reaching total bytes is NOT a completion signal.
     }
 
@@ -290,8 +322,13 @@ open class TransferTracker(
         require(!status.terminal)
         val item = records[id]?.takeUnless { it.status.terminal || it.status == TransferStatus.CANCEL_REQUESTED } ?: return
         if (item.status == status) return
-        paces.remove(id)
-        records[id] = item.copy(status = status, speedBps = 0, lastUpdateMs = now())
+        // An upload waits for a moment after each of its parts. Only a real wait makes the speed from before it untrue.
+        val between = status == TransferStatus.WAITING || item.status == TransferStatus.WAITING && now() - item.lastUpdateMs <= BETWEEN_PARTS_MS
+        if (!between) paces.remove(id)
+        val speed = if (status == TransferStatus.ACTIVE) paces[id]?.perSecond ?: 0 else 0
+        val going = (status == TransferStatus.WAITING || status == TransferStatus.ACTIVE) && now() - item.lastUpdateMs <= Trend.AWAY_MS
+        if (!going) trends.remove(id)
+        records[id] = item.copy(status = status, speedBps = speed, steadyBps = if (going) item.steadyBps else 0, lastUpdateMs = now())
         publish(false)
     }
 
@@ -333,7 +370,7 @@ open class TransferTracker(
             validation == "HTTP_STATUS_REJECTED" -> TransferStatus.FAILED
             else -> TransferStatus.FAILED
         }
-        records[id] = item.copy(status = finalStatus, speedBps = 0, lastUpdateMs = now(), canCancel = false,
+        records[id] = item.copy(status = finalStatus, speedBps = 0, steadyBps = 0, lastUpdateMs = now(), canCancel = false,
             bytesTransferred = observedBytes, actualSha256 = observedHash, responseStatus = responseStatus)
         if (finalStatus != TransferStatus.COMPLETED && finalStatus != TransferStatus.CANCELLED) DebugEventLogger.log(
             "TRANSFER_ENDED status=$finalStatus source=${item.source} direction=${if (item.isDownload) "download" else "upload"} " +
@@ -386,7 +423,7 @@ open class TransferTracker(
         val callback = synchronized(this) {
             val item = records[id]?.takeUnless { it.status.terminal || it.status == TransferStatus.CANCEL_REQUESTED } ?: return
             val action = cancellation[id] ?: return
-            records[id] = item.copy(status = TransferStatus.CANCEL_REQUESTED, speedBps = 0)
+            records[id] = item.copy(status = TransferStatus.CANCEL_REQUESTED, speedBps = 0, steadyBps = 0)
             files[id]?.let { stops[it.file] = now() }
             publish(true); action
         }
@@ -399,16 +436,16 @@ open class TransferTracker(
     @Synchronized fun getActiveTransfers() = records.values.filter { !it.status.terminal }
     @Synchronized fun clearHistory() { records.entries.removeAll { it.value.status.terminal }; publish(true) }
     /** Only reset test/session metadata after producers have stopped. Never a user cancellation action. */
-    @Synchronized fun clear() { records.clear(); cancellation.clear(); parts.clear(); announced.clear(); stops.clear(); paces.clear(); publish(true) }
+    @Synchronized fun clear() { records.clear(); cancellation.clear(); parts.clear(); announced.clear(); stops.clear(); paces.clear(); trends.clear(); publish(true) }
 
     private fun publish(forceSave: Boolean) {
         records.values.filter { it.status.terminal }.sortedByDescending { it.lastUpdateMs }.drop(100).forEach { records.remove(it.id) }
         files.keys.retainAll(records.keys)
-        paces.keys.retainAll(records.keys)
+        paces.keys.retainAll(records.keys); trends.keys.retainAll(records.keys)
         val items = records.values.sortedByDescending { it.lastUpdateMs }
         if (forceSave || now() - lastPersisted >= 1000) {
             lastPersisted = now()
-            try { journal?.save(items.map { it.copy(canCancel = false, speedBps = 0) }) }
+            try { journal?.save(items.map { it.copy(canCancel = false, speedBps = 0, steadyBps = 0) }) }
             catch (_: Exception) { warning = "Transfer history could not be saved. Some progress may be missing after a restart." }
         }
         _snapshot.value = TransferSnapshot(items, warning)
@@ -423,6 +460,7 @@ open class TransferTracker(
     companion object {
         /** How long an interrupted download still counts as under way: a browser asks for the rest after 8 s of silence at the latest. */
         const val SETTLE_MS = 15_000L
+        private const val BETWEEN_PARTS_MS = 3_000L
         /** How long after its last sign a download can still go on. The browser gives up after two minutes (`fileDownload.ts`). */
         const val RESUME_MS = 150_000L
         /** The browser asks the direct link for a part 2 MiB ahead of what it has; a little more for what is on its way. */

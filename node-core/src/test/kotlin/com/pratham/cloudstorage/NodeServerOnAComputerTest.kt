@@ -21,10 +21,14 @@ import io.ktor.server.routing.Routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withTimeout
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import java.io.File
@@ -439,6 +443,34 @@ class NodeServerOnAComputerTest {
             }
             assertEquals(TransferStatus.CANCELLED, TransferManager.snapshot.value.items.single().status)
             assertEquals("sun and sea", ask(null, null).bodyAsText()); assertEquals("and sea", ask("bytes=4-", null).bodyAsText())
+        } finally { TransferManager.clear() }
+    }
+
+    /** The web page asks for the rest after every break, so the answer alone tells it whether the download was stopped here. */
+    @Test fun aDownloadThatBeganOverTheRelayCanBeStoppedAndCanGoOn() = computer { token ->
+        TransferManager.clear()
+        try {
+            val size = 64L shl 20
+            java.io.RandomAccessFile(File(drive, "film.bin"), "rw").use { it.setLength(size) }
+            suspend fun ask(range: String?) = client.get("/api/file-content?path=film.bin") { header("X-Session-Token", token); range?.let { header(HttpHeaders.Range, it) } }
+            /** Asks for the whole file, and does [then] once some of it was sent. */
+            suspend fun begin(then: (String) -> Unit): TransferItem = kotlinx.coroutines.coroutineScope {
+                val before = TransferManager.snapshot.value.items.map { it.id }
+                val asking = launch(Dispatchers.IO) { runCatching { ask(null) } }
+                val item = withTimeout(10_000) { TransferManager.snapshot.first { now -> now.items.any { it.id !in before && it.bytesTransferred > 1 shl 20 } } }.items.first { it.id !in before }
+                then(item.id)
+                asking.cancel(); asking.join(); item
+            }
+            fun entry(id: String) = TransferManager.snapshot.value.items.single { it.id == id }
+
+            val stopped = begin { TransferManager.requestCancellation(it) }
+            ask("bytes=1048576-").let { assertEquals(HttpStatusCode.Forbidden, it.status); assertTrue(TransferTracker.STOPPED in it.bodyAsText()) }
+            withTimeout(10_000) { TransferManager.snapshot.first { entry(stopped.id).status == TransferStatus.CANCELLED } }
+
+            val broken = begin {} // Only the connection is lost.
+            assertEquals(HttpStatusCode.PartialContent, ask("bytes=1048576-").status)
+            assertEquals(TransferStatus.COMPLETED, entry(broken.id).status); assertEquals(size, entry(broken.id).bytesTransferred)
+            assertEquals(2, TransferManager.snapshot.value.items.size, "the rest is no download of its own")
         } finally { TransferManager.clear() }
     }
 

@@ -29,7 +29,7 @@ class Adding {
         val speed = (pace ?: Pace(at, most).also { pace = it }).at(at, most)
         return Moving(ID, "Adding $files files", if (bytes > 0) (most * 100 / bytes).toInt() else null, false,
             if (batches.all { it.stopped }) "Stopping" else Words.left(bytes - most, speed), batches.any { !it.stopped },
-            "$done of $files files · ${Words.sizeOf(most, bytes)}", speed, files - done)
+            "$done of $files files · ${Words.sizeOf(most, bytes)}", speed, files - done, toGo = bytes - most)
     }
 
     companion object { const val ID = "adding" }
