@@ -1743,9 +1743,18 @@ How it works: [PHONE_LAYOUT](PHONE_LAYOUT.md). Test files only in an own subfold
   - Read in the code, not seen on a phone: a folder's zip over the direct link was in Activity twice.
 - **Known, not changed:** a download from another device that is cancelled in the Android or computer app is still "Interrupted" on the device it came from.
 
-- [ ] With the new app and page: cancel a download of a file and of a folder on the page, over the direct link and over the relay: the phone says "Stopped", once each.
-- [ ] Download the same file twice at once and cancel one: the other arrives whole.
-- [ ] Take the network away during an upload: after about half a minute its notification no longer says how long it takes.
+- [x] With the new app and page: cancel a download of a file and of a folder on the page, over the direct link and over the relay: the phone says "Stopped", once each. **PASS** on 2026-12-27 (below).
+- [x] Download the same file twice at once and cancel one: the other arrives whole. **PASS** on 2026-12-27 (below).
+- [x] The sender goes silent during an upload: after about half a minute its notification no longer says how long it takes. **PASS** on 2026-12-27 (below).
+- [ ] The same with the phone's own network off: the tunnel drops then, which is another path. Changes a phone setting, so ask first.
+
+**DEFERRED_TESTS, a cloud that the phone turned off (`feat/stopped-by-phone`), vivo V2025:**
+- [ ] P1: after vivo itself stopped the app with the cloud on, Home shows "Your phone turned your cloud off" with the right time. It can't be forced: `am force-stop` writes down another name, and the stop of
+  2026-12-27 01:01 lies before the first look, which only sets the mark. So no card right after installing is correct.
+- [ ] P2: the app may read the name in the description of its own stop (seen so far only with `dumpsys` from the shell). P1 shows it.
+- [ ] P3: "Open Battery" opens the page that has "Background power consumption management" on it, started from the app itself.
+- [ ] P4: with "Don't restrict background power usage" chosen, vivo leaves the cloud on overnight. One night is no proof; the stop was seen once.
+- [ ] P5: "Force stop" pressed by a person, and an update of the app, show no card.
 
 - [x] With the new app and page: Cancel of an upload on the page takes it off the phone's Activity; the same file can be sent again; Stop on the phone is told as a stop; the minutes only go down. **PASS** (below).
 
@@ -1759,6 +1768,26 @@ How it works: [PHONE_LAYOUT](PHONE_LAYOUT.md). Test files only in an own subfold
 - **PASS, time left:** upload 3, 2, 1, less than a minute on the page, in Activity and in the notification; download over the direct link 2 (or 1), less than a minute. Never upwards, no hours at the start. Speed and the row of the upload show.
 - **PASS:** Activity newest on top; no crash.
 - **Not tried:** sending again after an upload that was interrupted while it was put in place (browser tests only); the wording when a Cancel is not confirmed (browser tests only).
+
+### 2026-12-27 (02:34-02:48): vivo V2025 (Android 13), USB: cancelled downloads, the stalled notice, first look at 1.0.6
+
+- **Setup:** debug APK of `main` `23d48999` (1.0.6, versionCode 23, `e167d7f4…`) installed over 1.0.5; account, shared folder and settings kept. Live page `index-DRK4o1l-.js`.
+  Own random files in an own subfolder, removed afterwards. App tests 615 and node-core 89 on the same code: no failures.
+- **PASS, Cancel of a download on the page:** a file (150 MB) and a folder (60 MB) over the direct link, a file (60 MB) and the folder over the relay only (direct links switched off in the tab; 0 bytes came over them),
+  and "Cancel all downloads" with two. The phone said "Stopped" for each, 7 entries for 7 downloads, for the first one within about 3 s.
+- **PASS, the same file twice, one cancelled:** the other arrived whole, SHA-256 equal; one entry "Stopped".
+- **PASS, an upload that stands still:** the page was frozen for 55 s in the middle of 60 MB. The last bytes came at 02:42:31; "Less than a minute left" was gone from the notification at 02:43:02. The upload then went on to the end by itself.
+- **PASS, sign-in on the page:** reloaded while the phone's cloud was off, it said that the cloud can't be reached; once the cloud was on, "Check again" was enough, without the password.
+- **Seen, not tried to the end:** Home "Connect to a device" and Sharing "Invite" open and read well. No sign-in was made and no code scanned (V1, V2 stay open).
+- **FAIL: the phone ended the cloud by itself.** On 2026-12-27 at 01:01:10, 33 minutes after the app was last on screen, `com.vivo.abe` (vivo's own battery control) force-stopped Enablit with the cloud running
+  (`dumpsys activity exit-info`: FORCE STOP, "due to stop by com.vivo.abe"), although it is exempt from Android's battery saving. The cloud stays off until someone opens the app. Enablit only tells people with a vivo
+  about "Autostart", not about vivo's list for high background power use (`ExcessivePowerManagerActivity` in `com.vivo.abe`), and doesn't say afterwards why the cloud was off. Seen once; whether Autostart was allowed on this phone was not looked at.
+    vivo's setting, read on the phone and left as it was: Battery, "Background power consumption management", Enablit is on "Smart control"; the choice to make is "Don't restrict background power usage".
+    An ordinary app may not open that page (`com.vivo.abe.permission.action.openhpactivity`), only the Battery page before it. Not tried: whether that choice stops it.
+    The answer to it is approved and built on `feat/stopped-by-phone`: [PHONE_LAYOUT](PHONE_LAYOUT.md#when-the-phone-turns-the-cloud-off). Open checks: P1 to P5 below.
+- **Found, small, not changed:**
+  - A folder's download says "99% done" on the page from the first second: without a `Content-Length` the page takes the folder's own `size` for the whole (read in the code; the size itself was not read) (`WebConsoleV2`, `read`).
+  - The phone's notification and Activity say "6.6 MB of unknown size" for a folder.
 
 ### Still open
 

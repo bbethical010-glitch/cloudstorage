@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pratham.cloudstorage.StoppedByPhone
 import com.pratham.cloudstorage.Invited
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.DeviceRow
@@ -127,6 +128,8 @@ fun HomeScreenV2(
     /** Opens the page where the online address can be checked (the "Check the address" fix). */
     onOpenSettings: (() -> Unit)? = null,
     onKeepRunning: () -> Unit = {},
+    /** Opens how to make the phone leave the cloud on. */
+    onKeepCloudOn: () -> Unit = {},
     /** G3e: the mission tour (null hides it, e.g. while setup is showing). */
     tour: MissionTourController? = null,
     onConnectPhone: (() -> Unit)? = null,
@@ -186,7 +189,7 @@ fun HomeScreenV2(
         } else {
             // The weather itself says what is wrong here, so it is reported from here. The other states pass by themselves or have a card.
             if (folderUri != null && shownWeather == WeatherState.Needs) ReportProblemLink(AppProblem(shownWeather.line, "CLOUD_NOT_RUNNING"))
-            OneNotice(isNodeRunning, onOpenSettings, onKeepRunning, updateOffer)
+            OneNotice(isNodeRunning, shownWeather == WeatherState.On || shownWeather == WeatherState.Busy, onOpenSettings, onKeepRunning, onKeepCloudOn, updateOffer)
             if (drive != null) DriveCard(drive) { showDrive = true }
             if (cloudOn) GButton("Send your link", { showLink = true }, Modifier.padding(end = 3.dp, bottom = 3.dp), style = GButtonStyle.Primary, icon = Lucide.Share2, enabled = consoleUrl != null, fullWidth = true)
             else if (folderUri != null) Text("Your files open on this phone only. Turn it on to reach them from anywhere.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
@@ -226,14 +229,17 @@ fun HomeScreenV2(
 
 /** What needs the person most, and only that. What keeps the link from working comes before advice. */
 @Composable
-private fun OneNotice(isNodeRunning: Boolean, onOpenSettings: (() -> Unit)?, onKeepRunning: () -> Unit, updateOffer: UpdateOfferV2?) {
+private fun OneNotice(isNodeRunning: Boolean, withinReach: Boolean, onOpenSettings: (() -> Unit)?, onKeepRunning: () -> Unit, onKeepCloudOn: () -> Unit, updateOffer: UpdateOfferV2?) {
     val context = LocalContext.current
     val control = rememberControlNotice()
     val issue = rememberConnectionIssue(isNodeRunning)
     val mayBePaused = rememberMayBePaused()
+    var stop by rememberPhoneStop()
+    val stopped = stop
     when {
         control != null && control.kind != NoticeKind.MAINTENANCE -> ControlNoticeCardV2(control)
         issue != null -> RelayIssueCardV2(issue, onOpenSettings = onOpenSettings)
+        stopped != null -> StoppedByPhoneCardV2(stopped, withinReach, onKeepCloudOn, { StoppedByPhone.answered(context); stop = null })
         control != null -> ControlNoticeCardV2(control)
         isNodeRunning && mayBePaused -> NoticeRow("Enablit may get paused", onKeepRunning)
         isNodeRunning && autoLaunchToDo(context) -> NoticeRow("It won't start after a restart", onKeepRunning)

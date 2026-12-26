@@ -35,3 +35,17 @@ Owner request: a clear order on every screen, and useful features where sections
 ## Next, one at a time
 7. Share a file from the phone, see and stop links; 8. others send you files without seeing yours: both change who may do what, so ask first.
 9. Add files from this phone, and photo backup. 10. A check before unplugging (never promise "eject").
+
+## When the phone turns the cloud off
+
+Mockup: [phone-turned-off.html](../design/redesign/v2/phone-turned-off.html), approved 2026-12-27. Some phones force-stop apps that run for long, also with Android's battery saving off for them. Nothing of the
+app runs after that, so it can't restart or warn; it tells the person the next time they open it. The code is `StoppedByPhone.kt` and `BackgroundUseV2.kt`.
+
+- **Who did it** comes from Android's record of the app's last stops (Android 11 and later). Only names that were seen doing it count, for now `com.vivo.abe`. "Force stop" by a person and an update give the same
+  reason, so an unknown name says nothing. It counts only if the cloud was on. The first look after installing only sets a mark, so old stops are not brought up.
+- **Home:** one card for each stop, kept until it is answered: "Stop this from happening", "Not now" or a report. "Your cloud is on again" is said only when it can be reached. If the person had said that the
+  setting is made, the card says "again" and asks to check it.
+- **Keep your cloud on:** the way through the phone's settings in their own words, read on the V2025. The page itself opens only for the phone's own apps, so Enablit opens the Battery page before it.
+- **More, Keep it running** and the setup step have a line for it, only on vivo and iQOO. Enablit can't see the setting, so it says "You said it's set".
+- **Another brand** needs both seen on a real phone first: the name in the record, and the words of its settings.
+- **Web console:** the sign-in page says to open Enablit on the device when the cloud can't be reached.

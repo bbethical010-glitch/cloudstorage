@@ -5,7 +5,7 @@ export class AuthFailure extends Error {
 }
 
 /** The same whether the cloud is off, asleep or paused: from here they look alike. */
-const UNREACHABLE = "Can't reach your cloud. It may be turned off, or its phone or computer may be asleep. Your password hasn't changed.";
+const UNREACHABLE = "Can't reach your cloud. It may be turned off, or its phone or computer may be asleep. Open Enablit on it to bring your cloud back. Your password hasn't changed.";
 
 export async function authFetch(url: string, init: RequestInit): Promise<Response> {
   try { return await fetch(url, init); }
