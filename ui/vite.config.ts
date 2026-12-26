@@ -23,6 +23,8 @@ export default defineConfig({
     // build the same commit with `npx vite build --sourcemap`.
     sourcemap: false,
   },
+  // The photo decoder (src/app-v2/lib/heic.worker.ts), under the same kind of name as the rest of the packaged console.
+  worker: { rollupOptions: { output: { entryFileNames: 'assets/index-[hash].js' } } },
   resolve: {
     alias: {
       // Alias @ to the src directory

@@ -82,7 +82,7 @@ class GraphiteA11yAudit {
             HomeScreenV2(
                 isNodeRunning = true, isNodeStarting = false, tunnelStatus = "Connected", shareCode = "7KQ29F4M",
                 consoleUrl = "https://enablit.onrender.com/#/c/7KQ29F4M", folderUri = Uri.parse("content://x/tree/primary%3ADocs%2FEnablit"),
-                onToggleNode = {}, onSelectFolder = {}, onCopyCode = {}, onShareInvite = { _, _ -> },
+                onToggleNode = {}, onSelectFolder = {}, onCopyCode = {}, onShareInvite = { _, _ -> error("nobody is invited here") },
                 onOpenFiles = {}, library = PhoneSamples.library, weather = WeatherState.On,
             )
         },
@@ -113,7 +113,7 @@ class GraphiteA11yAudit {
         },
         "sharing" to {
             SharedAccessControlScreenV2(shareCode = "7KQ29F4M", onCopyCode = {}, consoleUrl = "https://enablit.onrender.com/#/c/7KQ29F4M",
-                onShareInvite = { _, _ -> }, onManageUsers = {}, people = PhoneSamples.people)
+                onShareInvite = { _, _ -> error("nobody is invited here") }, onManageUsers = {}, people = PhoneSamples.people)
         },
         "more" to {
             SettingsScreenV2(onOpen = {}, onOpenDevices = {}, devices = DeviceSamples.state().devices, owner = "Sam")
@@ -131,7 +131,7 @@ class GraphiteA11yAudit {
         "privacy" to { PrivacyPage({}) },
         "help" to { HelpPage({}, {}) },
         "advanced" to { AdvancedPage("https://enablit.onrender.com", {}, "12%", "184 MB", "2.4 MB/s", "Connected", {}) },
-        "other_devices" to { OtherDevicesScreen(DeviceSamples.phone, DeviceSamples.state(), OtherDevicesActions.NONE, "7KQ29F4M", { null }, {}, {}, {}, {}) },
+        "other_devices" to { OtherDevicesScreen(DeviceSamples.phone, DeviceSamples.state(), OtherDevicesActions.NONE, "7KQ29F4M", { null }, { _, _ -> }, {}, {}, {}) },
         "other_device_files" to { DeviceSamples.Files(DeviceSamples.state(DeviceSamples.laptop)) },
         "other_device_away" to { DeviceSamples.Files(DeviceSamples.away) },
         "device_sign_in" to { DeviceSignInScreen(DeviceSamples.refused, { _, _, _ -> }, {}, {}) },

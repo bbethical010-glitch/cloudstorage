@@ -35,9 +35,9 @@ import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 
-/** In the phone's order: the weather is the switch, then the drive, your link, your files and what happened. */
+/** In the phone's order: the weather is the switch, then the drive, your link, other devices, your files and what happened. */
 @Composable
-fun HomePage(view: View, acts: Acts) = PageBody(least = 640.dp + 95.dp * listOfNotNull(view.note, view.update).size) {
+fun HomePage(view: View, acts: Acts) = PageBody(least = 640.dp + 95.dp * (1 + listOfNotNull(view.note, view.update).size) + if (view.far.devices.isEmpty()) 0.dp else 68.dp) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(18.dp)) {
         Hero(view, acts, Modifier.weight(1.42f).fillMaxHeight().part(Part.HERO))
         TheDrive(view, acts, Modifier.weight(1f).fillMaxHeight().part(Part.DRIVE))
@@ -54,6 +54,7 @@ fun HomePage(view: View, acts: Acts) = PageBody(least = 640.dp + 95.dp * listOfN
         } }
     }
     LinkCard(view, acts, Modifier.part(Part.LINK))
+    DevicesCard(view, acts, Modifier.part(Part.LINK, 1))
     val low = Modifier.fillMaxWidth().weight(1f, fill = false).height(305.dp)
     val folders = view.homeFolders; val here = view.face.driveHere
     when {

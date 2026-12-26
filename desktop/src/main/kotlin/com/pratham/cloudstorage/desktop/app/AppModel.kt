@@ -7,6 +7,8 @@ import com.pratham.cloudstorage.AuditAction
 import com.pratham.cloudstorage.AuditLogger
 import com.pratham.cloudstorage.CanonicalStoragePath
 import com.pratham.cloudstorage.DebugEventLogger
+import com.pratham.cloudstorage.EasyPassword
+import com.pratham.cloudstorage.Invitation
 import com.pratham.cloudstorage.KeyValueStore
 import com.pratham.cloudstorage.ListOrder
 import com.pratham.cloudstorage.NodeSecurity
@@ -76,6 +78,8 @@ interface WindowSide {
     fun copy(text: String)
     /** The person is looking at the window right now. */
     val inFront: Boolean
+    /** The window is on the screen, also behind others. */
+    val onScreen: Boolean get() = true
     /** What a window of the system belongs in front of. */
     val asParent: java.awt.Window? get() = null
     /** A message of the system, for when they aren't. */
@@ -214,7 +218,7 @@ class AppModel(
             launch { TransferManager.snapshot.sample(300).collect { show(it.items) } }
             // Without news for a while the speed and the time left are no longer true.
             launch { while (isActive) { delay(1000); if (movingNow.value) show(TransferManager.snapshot.value.items) } }
-            launch { far.watch(watchMs) }
+            launch { far.watch(watchMs) { window.onScreen } }
             launch { node.activity.events.collect { happened(it) } }
             launch { AuditLogger.history.sample(300).collect { showHistory() } }
             launch { node.filesChanged.sample(400).collect { if (view.phase == Phase.ON) refreshFiles() } }
@@ -495,7 +499,7 @@ class AppModel(
         val was = view.page
         view.ask = null; view.page = page; choosing(false)
         when (page) {
-            Page.HOME -> loadHomeNow()
+            Page.HOME -> { loadHomeNow(); far.look() }
             // Coming back from another page, the device that was open still is. A second click leads home.
             Page.FILES -> if (view.far.open != null && was != Page.FILES) far.comeBack() else { openFolder(""); loadFavorites(); far.look() }
             Page.BIN -> loadBin()
@@ -602,7 +606,8 @@ class AppModel(
         withContext(Dispatchers.IO) {
             // Fonts that a PDF doesn't bring along are looked up once, and the list of them is kept with Enablit's own data.
             if (System.getProperty("pdfbox.fontcache") == null) System.setProperty("pdfbox.fontcache", mode.folder.toString())
-            Shown.read(file) { most ->
+            val onDrive = if (device == null) node?.drive?.value?.storage?.onThisComputer(CanonicalStoragePath.parse(file.path)) ?: throw java.nio.file.NoSuchFileException("") else null
+            Shown.read(file, onDrive) { most ->
                 if (device == null) (node?.drive?.value?.storage?.input(CanonicalStoragePath.parse(file.path)) ?: throw java.nio.file.NoSuchFileException("")).use { if (most == null) it.readBytes() else it.readNBytes(most) }
                 else if (most == null) far.read(device, file) else far.beginning(device, file, most)
             }
@@ -880,7 +885,7 @@ class AppModel(
     override fun invite(name: String, right: Int) {
         val wanted = name.trim()
         val random = SecureRandom()
-        val password = Words.password(random::nextInt)
+        val password = EasyPassword.of(random::nextInt)
         if (view.working) return
         view.working = true; view.askProblem = null
         scope.launch {
@@ -970,6 +975,7 @@ class AppModel(
     }
 
     override fun copyLink() { view.link?.let { copy(it, "Link copied") } }
+    override fun copyInvitation(name: String) { view.link?.let { copy(Invitation.write(view.owner, it, name), "Invitation copied") } }
     override fun copy(text: String, said: String) { window.copy(text); view.toast = Toast(said) }
     override fun help() = system("HELP", "The help page didn’t open") { ThisComputer.browse(HELP) }
     override fun privacy() = system("PRIVACY", "The page didn’t open") { ThisComputer.browse(PRIVACY) }

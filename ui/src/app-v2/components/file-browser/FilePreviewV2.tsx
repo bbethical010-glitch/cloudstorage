@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AppIcon } from '../ui/AppIcon';
 import { formatSize } from '../../lib/formatSize';
-import { loadPreviewBlob, mediaStreamUrl, PREVIEW_LIMITS, previewText, previewTypeFor, streamsInPlace, type PreviewType } from '../../lib/filePreview';
+import { loadPreviewBlob, mediaStreamUrl, PREVIEW_LIMITS, previewPicture, previewText, previewTypeFor, streamsInPlace, type PreviewType } from '../../lib/filePreview';
 import { getVaultKey } from '../../../app/lib/crypto';
 import { canonicalPath } from '../../../app/lib/offline/OfflineContext';
 import type { FileNode } from '../../../app/components/web/console/types';
@@ -77,7 +77,9 @@ export const FilePreviewV2: React.FC<FilePreviewV2Props> = ({ file, request, nod
         setState(text === null ? { status: 'problem', message: "This file doesn't look like text, so it can't be shown here." } : { status: 'text', text });
         return;
       }
-      objectUrl = URL.createObjectURL(blob);
+      const shown = type.kind === 'image' ? await previewPicture(file, blob, request, vault, controller.signal) : blob;
+      if (controller.signal.aborted) return;
+      objectUrl = URL.createObjectURL(shown);
       setState({ status: 'ready', url: objectUrl });
     };
     load().catch(error => {

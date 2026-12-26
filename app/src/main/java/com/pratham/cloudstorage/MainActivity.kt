@@ -327,7 +327,7 @@ class MainActivity : ComponentActivity() {
                             else reportOperationFailure(AndroidOperationV2.INVITE, "No link: phone code or address missing.",
                                 why = "Your link isn't ready yet. Turn your cloud on, then try again.")
                         },
-                        onShareInvite = { role, hours -> shareInviteForRole(role, hours) },
+                        onShareInvite = ::invitePerson,
                         onScanQr = { scanQRCode() },
                         pendingJoinNodeId = pendingJoinNodeState.value,
                         pendingJoinIsComputer = pendingJoinSourceState.value == JoinLinkContract.Source.WEB_LINK,
@@ -685,35 +685,8 @@ class MainActivity : ComponentActivity() {
         return newCode
     }
 
-    private fun shareInviteForRole(role: VaultRole, expiryHours: Int = 24) {
-        val invite = try {
-            ServerService.createInvite(role, this, expiryHours)
-        } catch (error: RuntimeException) {
-            // e.g. owner setup incomplete, too many active invitations, or a role invites cannot grant.
-            reportOperationFailure(AndroidOperationV2.INVITE, error.message ?: "Could not create the invitation.", error = error)
-            return
-        }
-        val inviteUrl = NodeUrlBuilder.buildRoleInviteUrl(relayBaseUrlState.value, shareCodeState.value, invite.code)
-        val expiryText = when {
-            expiryHours < 24 -> "$expiryHours ${if (expiryHours == 1) "hour" else "hours"}"
-            expiryHours % 24 == 0 -> "${expiryHours / 24} ${if (expiryHours / 24 == 1) "day" else "days"}"
-            else -> "$expiryHours hours"
-        }
-        val shareText = buildString {
-            appendLine("Enablit vault invite")
-            appendLine()
-            appendLine("Role: ${role.roleName}")
-            appendLine("Invite link: $inviteUrl")
-            appendLine()
-            append("This link expires in $expiryText.")
-        }
-        copyToClipboard(inviteUrl, "${role.roleName.lowercase().replaceFirstChar { it.uppercase() }} invite link copied")
-        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Enablit Invite")
-            putExtra(Intent.EXTRA_TEXT, shareText)
-        }
-        startActivity(Intent.createChooser(sendIntent, "Share App Invite"))
+    private suspend fun invitePerson(name: String, role: VaultRole): Invited = withContext(Dispatchers.IO) {
+        invite(nodeAuthStore(), NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrlState.value, shareCodeState.value), name, role)
     }
 
     private fun copyToClipboard(value: String, toastText: String) {

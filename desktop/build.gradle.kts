@@ -7,6 +7,9 @@ plugins {
     id("org.jetbrains.compose")
 }
 
+val mediaPrograms = configurations.create("mediaPrograms")
+val cpu = when (System.getProperty("os.arch")) { "aarch64", "arm64" -> "arm64"; else -> "x86_64" }
+
 dependencies {
     // The node itself, the same code the phone runs.
     implementation(project(":node-core"))
@@ -28,6 +31,10 @@ dependencies {
     val os = org.gradle.internal.os.OperatingSystem.current()
     val system = when { os.isMacOsX -> "macos"; os.isWindows -> "windows"; else -> "linux" }
     runtimeOnly("$webrtc:$system-${when (System.getProperty("os.arch")) { "aarch64", "arm64" -> "aarch64"; else -> "x86_64" }}") { isTransitive = false }
+
+    // Reads iPhone photos, videos and songs (drives/Media.kt), as programs beside the app and not inside it. The newer one joins
+    // the tiles of an iPhone photo, but on a Mac it needs macOS 15; there macOS itself reads those photos, and the older runs from 11 on.
+    mediaPrograms("org.bytedeco:ffmpeg:" + when (system) { "macos" -> "6.1.1-1.5.10:macosx-$cpu"; "windows" -> "8.1.2-1.5.14:windows-$cpu"; else -> "8.1.2-1.5.14:linux-$cpu" } + "@jar")
 
     testImplementation(kotlin("test-junit"))
     // What a screen reader is told about each screen (ScreensTest).
@@ -99,6 +106,24 @@ tasks.named<Test>("test") {
     doFirst { systemProperty("enablit.bundled", bundled.get().files.joinToString(",") { it.name }) }
 }
 
+// FFmpeg without its parts for Java, where the installed app and `:desktop:run` find it (compose.application.resources.dir).
+val mediaFolder = tasks.register<Sync>("mediaFolder") {
+    val system = org.gradle.internal.os.OperatingSystem.current().let { if (it.isMacOsX) "macos" else if (it.isWindows) "windows" else "linux" }
+    from({ mediaPrograms.map { zipTree(it) } }) {
+        include("org/bytedeco/ffmpeg/*/*"); exclude("**/*jni*")
+        eachFile { path = "$system/media/$name" }
+        fileMode = 0b111_101_101
+    }
+    includeEmptyDirs = false
+    into(layout.buildDirectory.dir("appResources"))
+}
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(mediaFolder) }
+tasks.named<Test>("test") {
+    dependsOn(mediaFolder)
+    val folder = layout.buildDirectory.dir("appResources/" + if (org.gradle.internal.os.OperatingSystem.current().isMacOsX) "macos" else if (org.gradle.internal.os.OperatingSystem.current().isWindows) "windows" else "linux")
+    inputs.dir(folder); systemProperty("compose.application.resources.dir", folder.get().asFile.path)
+}
+
 compose.desktop {
     application {
         mainClass = "com.pratham.cloudstorage.desktop.MainKt"
@@ -110,6 +135,7 @@ compose.desktop {
             packageVersion = desktopVersion
             description = "Keeps your drive online with Enablit"
             vendor = "Enablit"
+            appResourcesRootDir.set(layout.buildDirectory.dir("appResources"))
             // A jlinked runtime: EC keys need jdk.crypto.ec, the plist parser needs java.xml, the web server's library mentions
             // java.management. `Enablit --probe` starts the node on this runtime, so a missing one shows in CI.
             modules("java.xml", "jdk.crypto.ec", "java.naming", "jdk.unsupported", "java.instrument", "java.management", "jdk.security.auth")

@@ -56,6 +56,7 @@ import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.CanonicalStoragePath
 import com.pratham.cloudstorage.DeviceRow
 import com.pratham.cloudstorage.DeviceSignIn
+import com.pratham.cloudstorage.Invitation
 import com.pratham.cloudstorage.JoinLinkContract
 import com.pratham.cloudstorage.NativeDocument
 import com.pratham.cloudstorage.NativeFileEntry
@@ -69,6 +70,7 @@ import com.pratham.cloudstorage.ui_v2.components.graphite.GBottomSheet
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
 import com.pratham.cloudstorage.ui_v2.components.graphite.GChoice
 import com.pratham.cloudstorage.ui_v2.components.graphite.GChoices
+import com.pratham.cloudstorage.ui_v2.components.graphite.GListCard
 import com.pratham.cloudstorage.ui_v2.components.graphite.GListRow
 import com.pratham.cloudstorage.ui_v2.components.graphite.GPageTitle
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
@@ -82,7 +84,9 @@ import com.pratham.cloudstorage.ui_v2.components.graphite.GIconTile
 import com.pratham.cloudstorage.ui_v2.components.graphite.GLift
 import com.pratham.cloudstorage.ui_v2.components.graphite.GMenu
 import com.pratham.cloudstorage.ui_v2.components.graphite.GMenuItem
+import com.pratham.cloudstorage.ui_v2.components.graphite.GSectionHeader
 import com.pratham.cloudstorage.ui_v2.components.graphite.GTextField
+import com.pratham.cloudstorage.ui_v2.components.graphite.GTextLink
 import com.pratham.cloudstorage.ui_v2.components.graphite.hardShadow
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
@@ -209,11 +213,56 @@ fun ChooseDeviceSheet(phone: ThisPhone, state: OtherDevicesState, actions: Other
     GBottomSheet(onDismiss, "Choose a device") {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             DeviceList(phone, state, actions, withPhone = true) { actions.choose(it); onDismiss() }
-            GButton("Add a device", { onDismiss(); onAdd() }, icon = Lucide.ScanQrCode, fullWidth = true)
-            Text("Add a phone or computer that has Enablit. Scan the code it shows, or paste its link.", style = EnablitTypographyV2.bodyMedium, color = GraphiteTheme.colors.text2)
+            GButton("Connect to a device", { onDismiss(); onAdd() }, icon = Lucide.ScanQrCode, fullWidth = true)
+            Text("Any phone or computer that has Enablit. Scan the code it shows, or paste an invitation or link.", style = EnablitTypographyV2.bodyMedium, color = GraphiteTheme.colors.text2)
         }
     }
 }
+
+/** The ways to another device, one's own or someone else's: its code, or the invitation or link that was sent. */
+@Composable
+private fun ConnectWays(parse: (String) -> JoinLinkContract.Target?, onFound: (JoinLinkContract.Target, Invitation.Read?) -> Unit, onScan: () -> Unit) {
+    val c = GraphiteTheme.colors
+    var pasted by rememberSaveable { mutableStateOf("") }
+    val invited = remember(pasted) { Invitation.read(pasted) }
+    val target = parse(invited?.link ?: pasted)
+    fun go(to: JoinLinkContract.Target, with: Invitation.Read?) { pasted = ""; onFound(to, with) }
+    Text("If someone sent you an invitation, paste the whole message.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
+    GTextField(pasted, { now ->
+        // What is pasted in one go needs no further tap.
+        val whole = now.length > pasted.length + 20; pasted = now.take(Invitation.MOST)
+        if (whole) Invitation.read(now)?.let { read -> parse(read.link)?.let { go(it, read) } }
+    }, "Invitation or link", leadingIcon = Lucide.Link,
+        error = if (pasted.isNotBlank() && target == null) (if (nodeIdFromUserInput(invited?.link ?: pasted) != null) "That device uses a different online address than this phone." else "That doesn't look like an Enablit link yet.") else null,
+        trailing = if (pasted.isNotEmpty()) ({ GIconButton(Lucide.X, "Clear", { pasted = "" }) }) else null)
+    if (pasted.isNotBlank()) GButton("Continue", { target?.let { go(it, invited) } }, icon = Lucide.ArrowRight, enabled = target != null, fullWidth = true)
+    Text("Is the other device next to you? Open Enablit on it, turn its cloud on and scan the code it shows.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
+    GButton("Scan its code", onScan, style = GButtonStyle.Primary, icon = Lucide.ScanQrCode, fullWidth = true)
+}
+
+/** The same from Home. */
+@Composable
+fun ConnectSheet(parse: (String) -> JoinLinkContract.Target?, onFound: (JoinLinkContract.Target, Invitation.Read?) -> Unit, onScan: () -> Unit, onDismiss: () -> Unit) {
+    GBottomSheet(onDismiss, "Connect to a device") {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Open the files of another phone or computer that has Enablit, yours or someone else's.", style = EnablitTypographyV2.bodyMedium, color = GraphiteTheme.colors.text2)
+            ConnectWays(parse, { to, with -> onDismiss(); onFound(to, with) }, { onDismiss(); onScan() })
+        }
+    }
+}
+
+/** On Home: the other devices, one tap from their files, and the way to one more. */
+@Composable
+internal fun DevicesOnHome(devices: List<DeviceRow>, onOpen: (String) -> Unit, onConnect: () -> Unit, onAll: () -> Unit) {
+    val c = GraphiteTheme.colors
+    GSectionHeader("Other devices", trailing = if (devices.size > ON_HOME) ({ GTextLink("See all", onAll) }) else null)
+    GListCard {
+        DeviceLines(devices.take(ON_HOME), onOpen)
+        if (devices.isNotEmpty()) GDivider()
+        GListRow("Connect to a device", if (devices.isEmpty()) "Open the files of another phone or computer" else "Yours, or someone else's", leading = { GIconTile(Lucide.Plus, c.tintBlue) }, onClick = onConnect)
+    }
+}
+private const val ON_HOME = 3
 
 /** More, then Your other devices: the devices this phone knows, adding one, and this phone's own code. */
 @Composable
@@ -221,12 +270,10 @@ fun OtherDevicesScreen(
     phone: ThisPhone, state: OtherDevicesState, actions: OtherDevicesActions, shareCode: String,
     /** The cloud a pasted link or code leads to, or null. */
     parse: (String) -> JoinLinkContract.Target?,
-    onFound: (JoinLinkContract.Target) -> Unit, onChoose: (String) -> Unit, onScan: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier
+    onFound: (JoinLinkContract.Target, Invitation.Read?) -> Unit, onChoose: (String) -> Unit, onScan: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier
 ) {
     val c = GraphiteTheme.colors
-    var pasted by rememberSaveable { mutableStateOf("") }
     var showMyCode by remember { mutableStateOf(false) }
-    val target = parse(pasted)
     BackHandler(onBack = onBack)
     LaunchedEffect(state.devices.size) { actions.look() }
     Column(modifier.fillMaxSize().background(c.bg).statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -236,13 +283,8 @@ fun OtherDevicesScreen(
         if (state.devices.isNotEmpty()) DeviceList(phone, state, actions, withPhone = false) { it?.let(onChoose) }
         GCard {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Add a device", style = EnablitTypographyV2.titleMedium, color = c.text, modifier = Modifier.semantics { heading() })
-                Text("Open Enablit on the other phone or computer and turn its cloud on. Then scan the code it shows.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
-                GButton("Scan its code", onScan, style = GButtonStyle.Primary, icon = Lucide.ScanQrCode, fullWidth = true)
-                GTextField(pasted, { if (it.length <= 512) pasted = it }, "Or paste its link", leadingIcon = Lucide.Link,
-                    error = if (pasted.isNotBlank() && target == null) (if (nodeIdFromUserInput(pasted) != null) "That device uses a different online address than this phone." else "That doesn't look like an Enablit link yet.") else null,
-                    trailing = if (pasted.isNotEmpty()) ({ GIconButton(Lucide.X, "Clear", { pasted = "" }) }) else null)
-                if (pasted.isNotBlank()) GButton("Continue", { target?.let { pasted = ""; onFound(it) } }, icon = Lucide.ArrowRight, enabled = target != null, fullWidth = true)
+                Text("Connect to a device", style = EnablitTypographyV2.titleMedium, color = c.text, modifier = Modifier.semantics { heading() })
+                ConnectWays(parse, onFound, onScan)
             }
         }
         GButton("Show this phone's code", { showMyCode = true }, style = GButtonStyle.Tertiary, icon = Lucide.QrCode, fullWidth = true)
@@ -277,7 +319,7 @@ fun DeviceSignInScreen(page: DeviceSignIn, onSignIn: (username: String, password
             GIconTile(page.kind.icon, c.surface, size = 44.dp)
             TwoLines(if (page.known) page.name else "Found a $what", when (page.online) { true -> "Its cloud is on"; false -> "Its cloud is off"; null -> if (page.problem == null) "Looking for its cloud…" else "Couldn't ask it" }, page.online, Modifier.weight(1f), c.text)
         }
-        Text("Use the username and password for that $what, not the ones for this phone.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
+        Text(if (page.from != null && page.username.isNotEmpty()) "Type the password ${page.from} told you." else "Use the username and password for that $what, not the ones for this phone.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
         page.problem?.let { GErrorCard(GErrorLevel.Nudge, it.title, it.why, AppProblem(it.title, it.code)) }
         if (page.problem == null && page.online == false) Text("Open Enablit on it and turn its cloud on, then sign in.", style = EnablitTypographyV2.bodyMedium, color = c.text)
         GTextField(username, { username = it.take(128) }, "Username", enabled = !page.working,

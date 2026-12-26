@@ -39,7 +39,7 @@ Each step needs the owner's own yes. Choosing R2 was not yet a yes to any of the
 1. **Merge.** That also redeploys the relay on Render (it has a small fix, below).
 2. **Backend** as in [OPERATIONS.md](OPERATIONS.md): backup, migrate (`0008`, and `0006`/`0007` if they wait), API, dashboard, smoke test. See [DT5](DESKTOP_DT5_NETWORK.md).
 3. **R2:** the owner switches it on in the Cloudflare dashboard (it asks for a payment card, also for the free amount), then `npx wrangler r2 bucket create enablit-installers` and `npm --prefix backend run deploy:downloads`.
-4. **Installers:** take the artifacts of the Desktop workflow on `main` and run `publish:desktop`. Always build fresh from merged `main` and without `-Penablit.desktop.version`, which is only for trying an update: what is published can't be replaced. A Mac installer can also be made on a Mac with a Temurin 17 kit (`ENABLIT_PACKAGING_JDK`). **Done on 2026-12-24** for 1.0.0 and 1.0.1 on both systems.
+4. **Installers:** take the artifacts of the Desktop workflow on `main` and run `publish:desktop`. Always build fresh from merged `main` and without `-Penablit.desktop.version`, which is only for trying an update: what is published can't be replaced. A Mac installer can also be made on a Mac with a Temurin 17 kit (`ENABLIT_PACKAGING_JDK`). **Done** for 1.0.0 and 1.0.1 on 2026-12-24 and for 1.0.7 on 2026-12-26, on both systems. 1.0.2 to 1.0.6 must not be published.
 5. **Website:** merge `feature/website-download` into `feature/website`, from which its public repository is exported. Fill in `releases.ts` from `release-<system>.json`, build, look at it, publish. The support address, the publisher's name and the "Draft" notice on the legal pages have to be settled before.
 6. **Last, the dashboard:** "Newest Mac app" / "Newest Windows app". It sends people to the page, so the page must have it first. Raise a minimum only when there is a reason, and later.
 
@@ -67,7 +67,7 @@ Each step needs the owner's own yes. Choosing R2 was not yet a yes to any of the
 
 ## Not tried
 
-- A public download by a person: the installers are on R2 since 2026-12-24, the website doesn't have them yet. Opening a downloaded, unapproved app by hand on a Mac: the steps on the page follow macOS's own texts, but a person has to walk through them.
+- The website offers 1.0.7 since 2026-12-26; nobody has yet installed it from there by hand. Opening a downloaded, unapproved app by hand on a Mac: the steps on the page follow macOS's own texts, but a person has to walk through them.
 - **Windows on a real PC:** GitHub's Windows machine builds the `.msi`, installs it and checks it; no person has used it, and no real drive was plugged in.
 - The Keychain's question after an update: it needs the owner's password, so it wasn't provoked. See the [ledger](DEVICE_TEST_LEDGER.md).
 

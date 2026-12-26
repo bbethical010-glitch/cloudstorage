@@ -179,7 +179,17 @@ class AppModelTest {
         fun put(name: String, ago: Long, bytes: ByteArray) = File(stick, name).apply { parentFile.mkdirs(); writeBytes(bytes); setLastModified(System.currentTimeMillis() - ago * 86_400_000) }
         val photo = ByteArrayOutputStream().also { ImageIO.write(BufferedImage(900, 600, BufferedImage.TYPE_INT_RGB), "png", it) }.toByteArray()
         put("note.txt", 3, "hello".toByteArray()); put("Photos/beach.jpg", 9, "not a photo".toByteArray()); put("Photos/lake.png", 1, photo); put("Work/Tax.pdf", 5, aPdf(2)); put("big.bin", 20, ByteArray(700_000)); put("Photos/._lake.png", 0, ByteArray(9))
-        app.setUp(); app.goOn(); app.on { go(Page.FILES) }
+        fun sample(kind: String) = java.util.Base64.getMimeDecoder().decode(AppModelTest::class.java.getResource("/check.$kind.txt")!!.readText())
+        put("New/photo.HEIC", 1, sample("heic")); put("New/film.mp4", 2, sample("mp4")); put("New/song.m4a", 3, sample("m4a")); put("New/letter.docx", 4, aLetter("Dear Asha")); put("New/old.doc", 5, ByteArray(9))
+        app.setUp(); app.goOn(); app.on { go(Page.FILES); openFolder("New") }; app.waitFor("the new kinds") { files.orNull?.files?.size == 5 }
+        app.on { open(view.files.orNull!!.files.first { it.name == "photo.HEIC" }, view.files.orNull!!.files, null) }
+        (app.view.ask as Ask.Show).files.let { all ->
+            assertEquals(setOf("photo.HEIC", "film.mp4", "song.m4a", "letter.docx"), all.map { it.name }.toSet())
+            fun shown(name: String) = runBlocking { app.look(all.first { it.name == name }, null) }
+            assertTrue(assertIs<Shown.Photo>(shown("photo.HEIC")).picture.width > 0); assertEquals(listOf("Dear Asha"), assertIs<Shown.Text>(shown("letter.docx")).lines.filter { it.isNotBlank() })
+            assertIs<Shown.Film>(shown("film.mp4")).player.use { assertTrue(it.facts.picture && it.facts.sound) }; assertIs<Shown.Film>(shown("song.m4a")).player.use { assertTrue(!it.facts.picture && it.facts.sound) }
+        }
+        app.on { ask(null); go(Page.FILES); openFolder("") }; File(stick, "New").deleteRecursively()
         fun names() = app.on { view.files.orNull?.files?.map { it.name } }
         fun file(name: String) = app.on { view.files.orNull!!.files.first { it.name == name } }
         fun View.shows(vararg names: String) = files.orNull?.files?.map { it.name } == names.toList()

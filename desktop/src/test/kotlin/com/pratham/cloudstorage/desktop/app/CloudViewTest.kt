@@ -82,7 +82,7 @@ class CloudViewTest {
 
     @Test fun `an invited person's password is long enough and has no odd signs`() {
         val random = java.security.SecureRandom()
-        val made = List(200) { Words.password(random::nextInt) }
+        val made = List(200) { com.pratham.cloudstorage.EasyPassword.of(random::nextInt) }
         assertTrue(made.all { it.matches(Regex("[a-z]+-[a-z]+-[a-z]+-\\d{3}")) }); assertEquals(200, made.toSet().size)
     }
 }

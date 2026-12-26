@@ -10,26 +10,28 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.DebugEventLogger
+import com.pratham.cloudstorage.Invited
 import com.pratham.cloudstorage.HostReachability
 import com.pratham.cloudstorage.JoinLinkContract
 import com.pratham.cloudstorage.VaultRole
 import com.pratham.cloudstorage.ui_v2.components.QrPicture
+import com.pratham.cloudstorage.ui_v2.components.ReportProblemLink
 import com.pratham.cloudstorage.ui_v2.components.graphite.GBottomSheet
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
@@ -41,6 +43,7 @@ import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteType
+import kotlinx.coroutines.launch
 
 /** S09: "works in any browser" only when the cloud is really reachable online. */
 internal fun HostReachability.linkLine(): String = when (this) {
@@ -73,55 +76,55 @@ internal fun LinkSheet(link: String, shareCode: String, reachability: HostReacha
 }
 
 private val inviteRoles = listOf(VaultRole.Viewer to "Viewer", VaultRole.Editor to "Contributor", VaultRole.Manager to "Manager")
-private const val CUSTOM = -1
 
-internal fun inviteDuration(hours: Int): String = when {
-    hours < 24 -> "$hours ${if (hours == 1) "hour" else "hours"}"
-    hours % 24 == 0 -> "${hours / 24} ${if (hours / 24 == 1) "day" else "days"}"
-    else -> "$hours hours"
-}
-
-/** Who can do what, and for how long. Same choices as before: three roles, five lengths or a custom one. */
+/** A name and what they can do; then the message to send, and the password to tell them. */
 @Composable
-internal fun InviteSheet(onDismiss: () -> Unit, onCreate: (VaultRole, Int) -> Unit) {
+internal fun InviteSheet(onDismiss: () -> Unit, onCreate: suspend (String, VaultRole) -> Invited) {
     val c = GraphiteTheme.colors
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var name by remember { mutableStateOf("") }
     var role by remember { mutableStateOf<VaultRole>(VaultRole.Editor) }
-    var preset by remember { mutableIntStateOf(24) }
-    var customAmount by remember { mutableStateOf("3") }
-    var customDays by remember { mutableStateOf(false) }
-    val hours = if (preset != CUSTOM) preset else {
-        val amount = customAmount.trim().toIntOrNull()?.coerceAtLeast(1) ?: 1
-        if (customDays) amount * 24 else amount
-    }
-    GBottomSheet(onDismiss = onDismiss, title = "Invite someone") {
-        Text("What can they do?", style = EnablitTypographyV2.titleSmall, color = c.text)
-        GSegmented(inviteRoles, role, { role = it })
-        Text(
-            when (role) {
-                VaultRole.Viewer -> "They can look at and download files."
-                VaultRole.Editor -> "They can look at, download and add files."
-                VaultRole.Manager -> "They can do everything: add, rename and delete."
-                VaultRole.Owner -> "Everything, like you."
-            },
-            style = EnablitTypographyV2.bodySmall,
-            color = c.text2
-        )
-        Text("How long does the link work?", style = EnablitTypographyV2.titleSmall, color = c.text)
-        GSegmented(listOf(1 to "1 hour", 6 to "6 hours", 24 to "1 day"), preset, { preset = it })
-        GSegmented(listOf(168 to "7 days", 720 to "30 days", CUSTOM to "Other"), preset, { preset = it })
-        if (preset == CUSTOM) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                GTextField(
-                    value = customAmount,
-                    onValueChange = { v -> customAmount = v.filter(Char::isDigit).take(4) },
-                    label = "How many",
-                    modifier = Modifier.weight(1f),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                )
-                GSegmented(listOf(false to "Hours", true to "Days"), customDays, { customDays = it }, Modifier.weight(1f))
+    var working by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<Invited?>(null) }
+    val made = result as? Invited.Yes
+    if (made != null) GBottomSheet(onDismiss, "Send ${made.name} the invitation") {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("It has your link and says what to do. ${made.name} pastes it into Enablit, or opens the link in a browser.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(GraphiteRadius.Input)).background(c.surface2).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Password", style = EnablitTypographyV2.bodySmall, color = c.text2)
+                SelectionContainer { Text(made.password, style = EnablitTypographyV2.titleMedium, color = c.text) }
             }
+            Text("The password isn't in the invitation. Tell ${made.name} separately, for example in a call. You see it only now; under Sharing you can set a new one.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
+            GButton("Send invitation", {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, made.message)
+                try { context.startActivity(Intent.createChooser(send, "Send the invitation").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                catch (e: ActivityNotFoundException) { DebugEventLogger.failure("INVITE_SEND", e); result = Invited.No("This phone has no app to send it with.", AppProblem("Couldn't send the invitation", "INVITE_SEND")) }
+            }, Modifier.padding(end = 3.dp, bottom = 3.dp), style = GButtonStyle.Primary, icon = Lucide.Share2, fullWidth = true)
+            GButton("Done", onDismiss, fullWidth = true)
         }
-        Text("The link works for ${inviteDuration(hours)}.", style = EnablitTypographyV2.bodySmall, color = c.text2)
-        GButton("Make invite link", { onCreate(role, hours) }, style = GButtonStyle.Primary, icon = Lucide.Share2, fullWidth = true)
+    } else GBottomSheet(onDismiss, "Invite someone") {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            GTextField(name, { name = it.take(64) }, "Their name", enabled = !working)
+            Text("What can they do?", style = EnablitTypographyV2.titleSmall, color = c.text)
+            GSegmented(inviteRoles, role, { role = it })
+            Text(
+                when (role) {
+                    VaultRole.Viewer -> "They can look at and download files."
+                    VaultRole.Editor -> "They can look at, download and add files."
+                    VaultRole.Manager -> "They can do everything: add, rename and delete."
+                    VaultRole.Owner -> "Everything, like you."
+                },
+                style = EnablitTypographyV2.bodySmall,
+                color = c.text2
+            )
+            (result as? Invited.No)?.let { no ->
+                Text(no.why, style = EnablitTypographyV2.bodyMedium, color = c.primaryText)
+                ReportProblemLink(no.problem)
+            }
+            GButton("Next", { working = true; scope.launch { try { result = onCreate(name.trim(), role) } finally { working = false } } },
+                style = GButtonStyle.Primary, enabled = name.isNotBlank() && !working, loading = working, fullWidth = true)
+            Text("They get a name and password of their own. You can change or remove them under Sharing.", style = EnablitTypographyV2.bodySmall, color = c.text2)
+        }
     }
 }

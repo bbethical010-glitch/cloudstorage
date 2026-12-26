@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pratham.cloudstorage.Invited
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.DeviceRow
 import com.pratham.cloudstorage.DriveInfo
@@ -64,7 +65,7 @@ import com.pratham.cloudstorage.ui_v2.components.weather.WeatherNodeControl
 import com.pratham.cloudstorage.ui_v2.components.weather.WeatherState
 import com.pratham.cloudstorage.ui_v2.components.weather.weatherStateOf
 import com.pratham.cloudstorage.ui_v2.copy.NoticeKind
-import com.pratham.cloudstorage.ui_v2.devices.DeviceLines
+import com.pratham.cloudstorage.ui_v2.devices.DevicesOnHome
 import com.pratham.cloudstorage.ui_v2.files.FileMenuState
 import com.pratham.cloudstorage.ui_v2.files.PhoneFileMenu
 import com.pratham.cloudstorage.ui_v2.files.PhoneFileRow
@@ -105,7 +106,7 @@ fun HomeScreenV2(
     onToggleNode: () -> Unit,
     onSelectFolder: () -> Unit,
     onCopyCode: () -> Unit,
-    onShareInvite: (VaultRole, Int) -> Unit,
+    onShareInvite: suspend (String, VaultRole) -> Invited,
     onOpenFiles: (FilesTab) -> Unit,
     modifier: Modifier = Modifier,
     /** What is on the drive, and what can be done with it. */
@@ -118,6 +119,9 @@ fun HomeScreenV2(
     onLookAgain: () -> Unit = {},
     devices: List<DeviceRow> = emptyList(),
     onOpenDevice: (String) -> Unit = {},
+    /** Opens the ways to another device. */
+    onConnect: () -> Unit = {},
+    onAllDevices: () -> Unit = {},
     /** The core element's state (G2). Null falls back to what this screen's own parameters show. */
     weather: WeatherState? = null,
     /** Opens the page where the online address can be checked (the "Check the address" fix). */
@@ -178,10 +182,7 @@ fun HomeScreenV2(
 
         if (gone) {
             DriveGone(drive, onLookAgain, onSelectFolder)
-            if (devices.isNotEmpty()) {
-                GSectionHeader("Your other devices")
-                GListCard { DeviceLines(devices, onOpenDevice) }
-            }
+            DevicesOnHome(devices, onOpenDevice, onConnect, onAllDevices)
         } else {
             // The weather itself says what is wrong here, so it is reported from here. The other states pass by themselves or have a card.
             if (folderUri != null && shownWeather == WeatherState.Needs) ReportProblemLink(AppProblem(shownWeather.line, "CLOUD_NOT_RUNNING"))
@@ -189,6 +190,8 @@ fun HomeScreenV2(
             if (drive != null) DriveCard(drive) { showDrive = true }
             if (cloudOn) GButton("Send your link", { showLink = true }, Modifier.padding(end = 3.dp, bottom = 3.dp), style = GButtonStyle.Primary, icon = Lucide.Share2, enabled = consoleUrl != null, fullWidth = true)
             else if (folderUri != null) Text("Your files open on this phone only. Turn it on to reach them from anywhere.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
+
+            DevicesOnHome(devices, onOpenDevice, onConnect, onAllDevices)
 
             if (tour != null) MissionTourSection(
                 tour,
@@ -217,13 +220,7 @@ fun HomeScreenV2(
         GChoices(listOf(GChoice(Lucide.FolderOpen, "Choose another drive or folder", "A pen drive, SSD, SD card or phone folder", act = onSelectFolder)), { showDrive = false })
     }
     if (showInvite) {
-        InviteSheet(
-            onDismiss = { showInvite = false },
-            onCreate = { role, hours ->
-                showInvite = false
-                onShareInvite(role, hours)
-            }
-        )
+        InviteSheet({ showInvite = false }, onShareInvite)
     }
 }
 

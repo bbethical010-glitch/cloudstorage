@@ -9,7 +9,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -20,7 +23,9 @@ import com.pratham.cloudstorage.ui_v2.components.graphite.GNavBar
 import com.pratham.cloudstorage.ui_v2.components.graphite.GNavItem
 import com.pratham.cloudstorage.ui_v2.components.graphite.GTextField
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
+import com.pratham.cloudstorage.ui_v2.devices.ConnectSheet
 import com.pratham.cloudstorage.ui_v2.screens.InviteSheet
+import com.pratham.cloudstorage.Invited
 import com.pratham.cloudstorage.ui_v2.theme.EnablitThemeV2
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
@@ -28,6 +33,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
+import com.pratham.cloudstorage.Invitation
+import com.pratham.cloudstorage.JoinLinkContract
 import com.pratham.cloudstorage.MemoryPreferences
 import com.pratham.cloudstorage.NodeSecurity
 import com.pratham.cloudstorage.ProfileManager
@@ -79,7 +86,21 @@ class GraphiteOverlayShots(private val mode: ThemeMode) {
         }
     }
 
-    @Test fun sheet() = shot("invite_sheet") { InviteSheet({}, { _, _ -> }) }
+    @Test fun sheet() = shot("invite_sheet") { InviteSheet({}) { _, _ -> error("nobody is invited here") } }
+
+    @Test fun invited() = shot("invited_sheet", act = {
+        compose.onNode(hasSetTextAction()).performTextInput("Sara"); compose.onNodeWithText("Next").performScrollTo().performClick()
+        compose.waitUntil(20_000) { compose.onAllNodesWithText("calm-river-lamp-581").fetchSemanticsNodes().isNotEmpty() }
+    }) { InviteSheet({}) { name, _ -> Invited.Yes(name, "calm-river-lamp-581", "the message") } }
+
+    @Test fun connect() {
+        val id = "AB".repeat(32); var found: Pair<JoinLinkContract.Target, Invitation.Read?>? = null
+        shot("connect_sheet") { ConnectSheet({ JoinLinkContract.parseWebLink(it, "https://relay.example") }, { to, with -> found = to to with }, {}, {}) }
+        // The whole message, pasted: no further tap.
+        compose.onNode(hasSetTextAction()).performTextInput(Invitation.write("Maya", "https://relay.example/node/$id", "Sara"))
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(listOf(id, "Sara", "Maya"), found?.let { listOf(it.first.nodeId, it.second?.name, it.second?.from) })
+    }
 
     @Test fun qrCode() = shot("qr_code") {
         QrCodeModalV2(qrContent = "enablit:7KQ29F4M", codeDisplay = "7KQ29F4M", onDismiss = {})

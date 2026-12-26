@@ -55,7 +55,7 @@ class OtherDevicesScreensTest {
     private var devices by mutableStateOf(DeviceSamples.state())
     private var waiting by mutableStateOf<String?>(null)
     private val actions = object : OtherDevicesActions by OtherDevicesActions.NONE {
-        override fun found(nodeId: String, kind: OtherDevice.Kind) { done += "found ${nodeId.take(1)} $kind" }
+        override fun found(nodeId: String, kind: OtherDevice.Kind, invited: Invitation.Read?) { done += "found ${nodeId.take(1)} $kind" + (invited?.name?.let { " as $it, from ${invited.from}" } ?: "") }
         override fun choose(nodeId: String?) { done += "choose ${nodeId?.take(1)}" }
         override fun save(document: NativeDocument) { done += "save ${document.name}" }
         override fun openElsewhere(document: NativeDocument) { done += "elsewhere ${document.name}" }
@@ -85,7 +85,7 @@ class OtherDevicesScreensTest {
                 selectedUri = folder, shareCode = "C".repeat(64), relayBaseUrl = relay,
                 cpu = "", memory = "", speed = "", recentEvents = emptyList(), guestAccessEnabled = false, memoryMode = "Balanced",
                 filesState = own, transferSnapshot = TransferSnapshot(), hasOwnerAccount = true, hasSeenTutorial = true,
-                onToggleNode = {}, onSelectFolder = {}, onCopyCode = {}, onShareInvite = { _, _ -> }, onScanQr = { done += "scan" }, onUploadFile = {}, onNavigateFiles = {},
+                onToggleNode = {}, onSelectFolder = {}, onCopyCode = {}, onShareInvite = { _, _ -> error("nobody is invited here") }, onScanQr = { done += "scan" }, onUploadFile = {}, onNavigateFiles = {},
                 onRefreshFiles = {}, onCreateFolder = {}, onRenameFile = { _, _ -> }, onDeleteFile = {}, onOpenFile = {}, onCancelTransfer = {},
                 onClearTransferHistory = {}, onToggleGuestAccess = {},
                 onSetMemoryMode = {}, onUpdateRelayBaseUrl = {}, onResetPassword = {}, onOpenBatterySettings = {}, onOpenNotificationSettings = {},
@@ -117,6 +117,16 @@ class OtherDevicesScreensTest {
         rule.onNodeWithText("on this phone.txt").assertDoesNotExist()
         devices = DeviceSamples.state(); rule.waitForIdle()
         rule.onNodeWithText("on this phone.txt").assertIsDisplayed()
+    }
+
+    @Test fun homeLeadsToAnotherDeviceWithOnePaste() {
+        devices = DeviceSamples.state(); app()
+        rule.onNodeWithText("Connect to a device").performScrollTo(); rule.waitForIdle(); picture("home_light")
+        rule.onNodeWithText("Connect to a device").performClick(); rule.waitForIdle(); picture("connect_light")
+        rule.onNode(hasSetTextAction()).performTextInput(Invitation.write("Maya", "$relay/node/${"D".repeat(64)}", "Sara")); rule.waitForIdle()
+        assertEquals("found D UNKNOWN as Sara, from Maya", done.last())
+        // A device that is known opens with one tap.
+        rule.onNodeWithText("Laptop").performScrollTo().performClick(); rule.waitForIdle(); assertEquals("choose A", done.last())
     }
 
     @Test fun aPhonesCodeSaysItIsAPhone() {
@@ -176,12 +186,15 @@ class OtherDevicesScreensTest {
     @Test fun aPastedLinkIsRecognised() {
         show {
             OtherDevicesScreen(DeviceSamples.phone, OtherDevicesState(), actions, "C".repeat(64), { JoinLinkContract.parseWebLink(it, relay) ?: JoinLinkContract.parseQr(it, "") },
-                { done += "target ${it.nodeId.take(1)} ${it.source}" }, {}, { done += "scan" }, {})
+                { to, _ -> done += "target ${to.nodeId.take(1)} ${to.source}" }, {}, { done += "scan" }, {})
         }
         button("Scan its code").performClick(); assertEquals("scan", done.last())
         rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("$relay/node/${"A".repeat(64)}"); rule.waitForIdle()
-        button("Continue").performScrollTo().performClick()
-        assertEquals("target A WEB_LINK", done.last())
+        assertEquals("target A WEB_LINK", done.last()); done.clear()
+        // Typed by hand, it waits for the button.
+        rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("$relay/node/${"B".repeat(50)}"); rule.waitForIdle()
+        rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("B".repeat(14)); rule.waitForIdle(); assertTrue(done.isEmpty())
+        button("Continue").performScrollTo().performClick(); assertEquals("target B WEB_LINK", done.last())
         rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("hello"); rule.waitForIdle()
         button("Continue").performScrollTo().assertIsNotEnabled()
         rule.onNodeWithText("That doesn't look like an Enablit link yet.").assertExists()
@@ -226,8 +239,9 @@ class OtherDevicesScreensTest {
     @Test fun choose() { show { ChooseDeviceSheet(DeviceSamples.phone, DeviceSamples.state(DeviceSamples.laptop), actions, {}, {}) }; picture("choose_light") }
     @Test fun chooseDark() { show(ThemeMode.DARK) { ChooseDeviceSheet(DeviceSamples.phone, DeviceSamples.state(), actions, {}, {}) }; picture("choose_dark") }
     @Test fun signIn() { show { DeviceSignInScreen(DeviceSamples.found, { _, _, _ -> }, {}, {}) }; picture("sign_in_light") }
+    @Test fun signInInvited() { show { DeviceSignInScreen(DeviceSamples.found.copy(name = "Maya's device", username = "Sara", from = "Maya"), { _, _, _ -> }, {}, {}) }; rule.onNodeWithText("Type the password Maya told you.").assertExists(); picture("sign_in_invited_light") }
     @Test fun signInRefused() { show(ThemeMode.DARK) { DeviceSignInScreen(DeviceSamples.refused, { _, _, _ -> }, {}, {}) }; picture("sign_in_refused_dark") }
     @Test fun item() { show { DeviceItemSheet(DeviceSamples.entries[2].document, DeviceSamples.laptop, {}, {}, {}, {}, {}, {}) }; picture("item_light") }
-    @Test fun list() { show { OtherDevicesScreen(DeviceSamples.phone, DeviceSamples.state(), actions, "C".repeat(64), { null }, {}, {}, {}, {}) }; picture("list_light") }
+    @Test fun list() { show { OtherDevicesScreen(DeviceSamples.phone, DeviceSamples.state(), actions, "C".repeat(64), { null }, { _, _ -> }, {}, {}, {}) }; picture("list_light") }
     @Test fun wholeApp() { devices = DeviceSamples.state(DeviceSamples.laptop); app(); picture("app_light") }
 }

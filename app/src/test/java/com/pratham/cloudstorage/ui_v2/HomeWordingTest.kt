@@ -13,7 +13,6 @@ import com.pratham.cloudstorage.ui_v2.copy.historyRows
 import com.pratham.cloudstorage.ui_v2.files.whenAdded
 import com.pratham.cloudstorage.ui_v2.screens.line
 import com.pratham.cloudstorage.ui_v2.screens.timeLeft
-import com.pratham.cloudstorage.ui_v2.screens.inviteDuration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -80,14 +79,6 @@ class HomeWordingTest {
         fun ago(ms: Long) = whenAdded(NOON - ms, NOON)
         assertEquals(listOf("Just now", "5 min ago", "2 h ago", "Yesterday"), listOf(ago(10_000), ago(300_000), ago(7_200_000), ago(86_400_000)))
         assertEquals("Date unknown", whenAdded(null, NOON))
-    }
-
-    @Test fun inviteDurationsReadNaturally() {
-        assertEquals("1 hour", inviteDuration(1))
-        assertEquals("6 hours", inviteDuration(6))
-        assertEquals("1 day", inviteDuration(24))
-        assertEquals("30 days", inviteDuration(720))
-        assertEquals("30 hours", inviteDuration(30))
     }
 
     private companion object {

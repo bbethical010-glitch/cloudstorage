@@ -46,7 +46,7 @@ class GraphiteG0Shots {
                     tunnelStatus = if (running) "Connected" else "Offline", shareCode = "842910",
                     consoleUrl = if (running) "https://relay.example/node/demo" else null,
                     folderUri = null,
-                    onToggleNode = {}, onSelectFolder = {}, onCopyCode = {}, onShareInvite = { _, _ -> },
+                    onToggleNode = {}, onSelectFolder = {}, onCopyCode = {}, onShareInvite = { _, _ -> error("nobody is invited here") },
                     onOpenFiles = {}
                 )
             }

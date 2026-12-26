@@ -142,11 +142,11 @@ fun Asked(view: View, acts: Acts) {
         Ask.Invite -> { var name by remember { mutableStateOf("") }; var right by remember { mutableStateOf(0) }; val next = { if (!busy) acts.invite(name, right) }
             Question("Invite someone", acts = acts, problem = view.askProblem, end = { Btn("Cancel", no); Yes("Next", !busy && name.isNotBlank(), next) }) {
                 Field("Their name", name, { name = it }, first(), limit = 64, onEnter = next); Head("What can they do?", 16f); Pick(RIGHTS, right) { right = it } } }
-        is Ask.Invited -> Question("Send this to ${ask.name}", "${ask.name} opens your link and signs in with this name and password.", acts,
+        is Ask.Invited -> Question("Send ${ask.name} the invitation", "It has your link and says what to do. ${ask.name} pastes it into Enablit, or opens the link in a browser.", acts,
             end = { Btn("Show code", { acts.ask(Ask.InviteCode(ask.name, ask.password)) }, kind = BtnKind.LINK); Gap(); Btn("Done", { acts.go(Page.SHARING) })
-                Btn("Copy link", acts::copyLink, kind = BtnKind.PRIMARY, icon = Lucide.Copy) }) {
+                Btn("Copy invitation", { acts.copyInvitation(ask.name) }, kind = BtnKind.PRIMARY, icon = Lucide.Copy) }) {
             SelectionContainer { Rows(listOf("Link" to shown(view.link), "Name" to ask.name, "Password" to ask.password).map { (what, it) -> { ListRow(48.dp, 14.dp, 11.dp) { Say(what, 16f, Modifier.width(84.dp)); Head(it, 16f, Modifier.weight(1f), maxLines = 1) } } }) }
-            Say("Tell ${ask.name} the password separately, for example in a call. You see it only now. Your own password stays private.", 14.5f)
+            Say("The password isn’t in the invitation. Tell ${ask.name} separately, for example in a call. You see it only now. Your own password stays private.", 14.5f)
         }
         is Ask.InviteCode -> Question("Let ${ask.name} scan this", "Then sign in as ${ask.name} with the password ${ask.password}.", acts, end = { Btn("Back", { acts.ask(Ask.Invited(ask.name, ask.password)) }); Yes("Done") { acts.go(Page.SHARING) } }) { Code(view.link) }
         is Ask.ChangePerson -> { var right by remember { mutableStateOf(ask.person.right) }

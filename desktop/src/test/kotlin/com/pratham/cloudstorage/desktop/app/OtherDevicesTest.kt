@@ -2,6 +2,7 @@ package com.pratham.cloudstorage.desktop.app
 
 import com.pratham.cloudstorage.AuditLogger
 import com.pratham.cloudstorage.DebugEventLogger
+import com.pratham.cloudstorage.Invitation
 import com.pratham.cloudstorage.NodeSecurity
 import com.pratham.cloudstorage.TransferManager
 import com.pratham.cloudstorage.TransferSource
@@ -135,6 +136,19 @@ class OtherDevicesTest {
         app.on { removeDevice(view.far.device!!) }; app.waitFor("it to be gone") { far.devices.isEmpty() && far.open == null }
     }
 
+    @Test fun `someone else's invitation, pasted on Home, needs only the password`() {
+        val app = app(); val password = "calm-river-lamp-581"
+        NodeSecurity.createProfile(laptopData.accounts, "Sara", "VIEWER", password)
+        app.on { go(Page.HOME); ask(FarAsk.Add); findDevice("Maya wrote:\n" + Invitation.write("Maya", laptop.link()!!, "Sara")) }; app.waitFor("the sign-in") { ask is FarAsk.SignIn }
+        val signIn = app.view.ask as FarAsk.SignIn
+        assertEquals(listOf("Sara", "Maya", "Maya’s device"), listOf(signIn.user, signIn.from, signIn.name)); assertTrue(signIn.online)
+        app.on { signInDevice(signIn, signIn.user, password, signIn.name) }; app.waitFor("the files") { here?.contains("note.txt") == true && ask == null }
+        assertEquals(Page.FILES, app.view.page); assertTrue(app.device.may("DOWNLOAD") && !app.device.may("DELETE") && !app.device.may("UPLOAD"))
+        // From Home it is one click away, and Home says whether it is on.
+        app.on { go(Page.HOME) }; app.waitFor("whether it is on") { far.devices.single().online == true }
+        app.on { openDevice(view.far.devices.single().id) }; app.waitFor("its files again") { page == Page.FILES && here?.contains("note.txt") == true }
+    }
+
     @Test fun `files are saved here and sent there`() {
         val app = app(); app.added()
         app.on { save(app.view.far.device!!, (view.far.files as FarFiles.Here).files.first { it.name == "note.txt" }) }
@@ -182,6 +196,7 @@ class OtherDevicesTest {
         val gone = CloudFile("gone.txt", "gone.txt", false, 5, 5)
         app.on { save(device, gone) }; app.waitFor("a no that can be reported") { toast?.problem != null }
         // One that can't go doesn't keep the others, and is said.
+        File(far, "Work/clip.mp4").writeBytes(java.util.Base64.getMimeDecoder().decode(OtherDevicesTest::class.java.getResource("/check.mp4.txt")!!.readText())); File(far, "Work/bad.mp4").writeText("no film")
         for (n in 1..3) File(far, "Work/m$n.txt").writeText("m$n"); File(far, "Movies/m2.txt").writeText("another"); File(far, "Work/words.txt").writeText("looked at"); app.on { ask(null); farFolder("Work") }; app.waitFor("the three") { here?.containsAll(listOf("m1.txt", "m2.txt", "m3.txt")) == true }
         val three = app.on { (view.far.files as FarFiles.Here).files.filter { it.name.startsWith("m") } }
         app.on { chooseAll(three); ask(FarAsk.Move(device, three)); farMove(view.ask as FarAsk.Move, "Movies") }; app.waitFor("two to go") { toast?.text?.startsWith("2 of 3 moved. That folder already") == true && toast?.problem != null && ask == null && !choosing }
@@ -193,8 +208,13 @@ class OtherDevicesTest {
         app.on { ask(null); farFolder("Movies"); view.toast = null }; app.waitFor("the film") { here?.contains("film.mp4") == true }
         app.on { chooseAll((view.far.files as FarFiles.Here).files.filter { it.name == "film.mp4" }); saveAll(device, view.chosen) }; app.waitFor("it to be saved") { toast?.text == "Saved in Downloads: 1 file" && !choosing }
         app.on { saveAll(device, (view.far.files as FarFiles.Here).files.filter { it.name == "film.mp4" }) }; app.waitFor("not again") { toast?.text == "These are in your Downloads folder already" }; assertEquals(1, downloads.list()!!.size)
-        app.on { farFolder("Work") }; app.waitFor("the text") { here?.contains("words.txt") == true }; val words = app.file("words.txt")
+        app.on { farFolder("Work") }; app.waitFor("the text and the films") { here?.containsAll(listOf("words.txt", "clip.mp4", "bad.mp4")) == true }; val words = app.file("words.txt")
         app.on { open(words, listOf(words), device) }; assertIs<Ask.Show>(app.view.ask); assertEquals(listOf("looked at"), assertIs<Shown.Text>(runBlocking { app.look(words, device) }).lines); assertEquals(1, downloads.list()!!.size)
+        // A film of it plays from a copy that goes with the window; one that can't play leaves none.
+        fun copies() = File(System.getProperty("java.io.tmpdir")).list().orEmpty().filter { Regex("enablit\\d+").matches(it) }.toSet()
+        val before = copies()
+        val clip = app.file("clip.mp4")
+        assertIs<Shown.Film>(runBlocking { app.look(clip, device) }).player.use { assertTrue(it.facts.picture) }; assertIs<Shown.Not>(runBlocking { app.look(app.file("bad.mp4"), device) }); assertEquals(before, copies())
         app.on { ask(null); view.toast = null; save(device, gone) }; app.waitFor("the no again") { toast?.problem != null }
         // Nobody's file or device in what goes to us.
         app.on { view.toast!!.problem!! }.let { assertFalse("Laptop" in it.title + it.code || "gone.txt" in it.title + it.code, "$it") }; assertTrue("gone.txt" in app.view.toast!!.text); assertTrue(leftovers().isEmpty())

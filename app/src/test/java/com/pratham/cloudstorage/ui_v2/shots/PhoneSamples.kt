@@ -59,7 +59,7 @@ internal object PhoneSamples {
 
     @Composable fun Home(on: Boolean, weather: WeatherState, library: PhoneLibraryState = this.library, tour: MissionTourController? = null, actions: PhoneFilesActions = PhoneFilesActions.NONE) = HomeScreenV2(
         isNodeRunning = on, isNodeStarting = false, tunnelStatus = if (on) "Connected" else "Stopped", shareCode = CODE, consoleUrl = LINK, folderUri = folder,
-        onToggleNode = {}, onSelectFolder = {}, onCopyCode = {}, onShareInvite = { _, _ -> }, onOpenFiles = {}, library = library, actions = actions, devices = DeviceSamples.state().devices, weather = weather, tour = tour)
+        onToggleNode = {}, onSelectFolder = {}, onCopyCode = {}, onShareInvite = { _, _ -> error("nobody is invited here") }, onOpenFiles = {}, library = library, actions = actions, devices = DeviceSamples.state().devices, weather = weather, tour = tour)
 
     @Composable fun Files(tab: FilesTab, at: String = "", library: PhoneLibraryState = this.library, actions: PhoneFilesActions = PhoneFilesActions.NONE) = FilesScreenV2(
         state = state(at), folderUri = folder, onNavigate = {}, onRefresh = {}, onCreateFolder = {}, onRename = { _, _ -> }, onDelete = {}, onOpen = {}, onSelectStorageFolder = {}, onUploadFile = {}, onBack = {},

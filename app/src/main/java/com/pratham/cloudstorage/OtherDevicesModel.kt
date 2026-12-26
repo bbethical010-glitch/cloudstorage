@@ -28,6 +28,7 @@ data class DeviceRow(val nodeId: String, val name: String, val kind: OtherDevice
 
 /** The sign-in page: for a device just found, or one whose sign-in ended ([known]). */
 data class DeviceSignIn(val nodeId: String, val kind: OtherDevice.Kind, val name: String, val username: String, val known: Boolean,
+                        /** Whose device it is, when their invitation said so. */ val from: String? = null,
                         val online: Boolean? = null, val working: Boolean = false, val problem: DeviceProblem? = null)
 
 data class OtherDevicesState(
@@ -49,7 +50,7 @@ data class OtherDevicesState(
 /** What the screens can do with other devices. */
 interface OtherDevicesActions {
     /** A code or link led to a device. Known and signed in, its files open; else the person signs in first. */
-    fun found(nodeId: String, kind: OtherDevice.Kind)
+    fun found(nodeId: String, kind: OtherDevice.Kind, invited: Invitation.Read? = null)
     fun signIn(username: String, password: String, name: String)
     fun leaveSignIn()
     /** Null is this phone. */
@@ -76,7 +77,7 @@ interface OtherDevicesActions {
     companion object {
         /** For screens shown without other devices. */
         val NONE = object : OtherDevicesActions {
-            override fun found(nodeId: String, kind: OtherDevice.Kind) = Unit
+            override fun found(nodeId: String, kind: OtherDevice.Kind, invited: Invitation.Read?) = Unit
             override fun signIn(username: String, password: String, name: String) = Unit
             override fun leaveSignIn() = Unit
             override fun choose(nodeId: String?) = Unit
@@ -200,16 +201,16 @@ class OtherDevicesModel(
 
     private var signingIn: Job? = null
 
-    fun found(nodeId: String, kind: OtherDevice.Kind) {
+    fun found(nodeId: String, kind: OtherDevice.Kind, invited: Invitation.Read? = null) {
         val id = nodeId.uppercase()
         val known = store.get(id)
-        if (known?.sealed != null) choose(id) else ask(id, known, kind)
+        if (known?.sealed != null) choose(id) else ask(id, known, kind, invited)
     }
     fun signInAgain() { core.value.current?.let(store::get)?.let { ask(it.nodeId, it, it.kind) } }
 
-    private fun ask(nodeId: String, known: OtherDevice?, kind: OtherDevice.Kind) {
+    private fun ask(nodeId: String, known: OtherDevice?, kind: OtherDevice.Kind, invited: Invitation.Read? = null) {
         val now = if (kind == OtherDevice.Kind.UNKNOWN) known?.kind ?: kind else kind
-        val page = DeviceSignIn(nodeId, now, known?.name ?: freeName(now), known?.username.orEmpty(), known != null)
+        val page = DeviceSignIn(nodeId, now, known?.name ?: freeName(now, invited?.from), invited?.name ?: known?.username.orEmpty(), known != null, invited?.from)
         signingIn?.cancel()
         core.update { it.copy(signIn = page) }
         signingIn = scope.launch {
@@ -219,8 +220,8 @@ class OtherDevicesModel(
     }
     private fun page(nodeId: String, how: (DeviceSignIn) -> DeviceSignIn) = core.update { now -> now.copy(signIn = now.signIn?.let { if (it.nodeId == nodeId) how(it) else it }) }
 
-    private fun freeName(kind: OtherDevice.Kind): String {
-        val plain = when (kind) { OtherDevice.Kind.COMPUTER -> "Laptop"; OtherDevice.Kind.PHONE -> "Other phone"; OtherDevice.Kind.UNKNOWN -> "Other device" }
+    private fun freeName(kind: OtherDevice.Kind, of: String?): String {
+        val plain = if (of != null) "${of.take(28)}'s device" else when (kind) { OtherDevice.Kind.COMPUTER -> "Laptop"; OtherDevice.Kind.PHONE -> "Other phone"; OtherDevice.Kind.UNKNOWN -> "Other device" }
         val taken = store.all().mapTo(HashSet()) { it.name.lowercase() }
         return generateSequence(1) { it + 1 }.map { if (it == 1) plain else "$plain $it" }.first { it.lowercase() !in taken }
     }

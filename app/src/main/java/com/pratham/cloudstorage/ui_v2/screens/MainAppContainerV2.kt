@@ -81,7 +81,7 @@ fun MainAppContainerV2(
     onToggleNode: () -> Unit,
     onSelectFolder: () -> Unit,
     onCopyCode: () -> Unit,
-    onShareInvite: (VaultRole, Int) -> Unit,
+    onShareInvite: suspend (String, VaultRole) -> Invited,
     onScanQr: () -> Unit,
     /**
      * The cloud a QR scan or a join link led to, waiting to be used: its files open, after signing in there the first
@@ -141,6 +141,7 @@ fun MainAppContainerV2(
     val closePage = { morePage = null; currentTab = moreFrom }
     var filesTab by rememberSaveable { mutableStateOf(FilesTab.All) }
     var choosingDevice by rememberSaveable { mutableStateOf(false) }
+    var connecting by rememberSaveable { mutableStateOf(false) }
     val phone = com.pratham.cloudstorage.ui_v2.devices.ThisPhone(library.drive?.name ?: storageFolderLabel(selectedUri?.lastPathSegment), isNodeRunning)
     val phonePlace = remember(selectedUri) { selectedUri?.let(::PhoneFolder) }
     val place = if (devices.current != null) devices.place else phonePlace
@@ -153,6 +154,17 @@ fun MainAppContainerV2(
         if (now != openedDevice) { openedDevice = now; if (now != null) currentTab = AppTabV2.Files }
     }
     val joinContext = androidx.compose.ui.platform.LocalContext.current
+    val parseDevice: (String) -> JoinLinkContract.Target? = { JoinLinkContract.parseWebLink(it, remoteRelayAddress(relayBaseUrl)) ?: JoinLinkContract.parseQr(it, "") }
+    val foundDevice: (JoinLinkContract.Target, com.pratham.cloudstorage.Invitation.Read?) -> Unit = { target, invited ->
+        // A phone's link to its cloud looks the same as a computer's.
+        if (!target.nodeId.equals(shareCode, ignoreCase = true)) {
+            deviceActions.found(target.nodeId, if (target.source == JoinLinkContract.Source.WEB_LINK) OtherDevice.Kind.UNKNOWN else OtherDevice.Kind.PHONE, invited)
+            // Else it opens once the person has signed in.
+            if (devices.devices.any { it.nodeId == target.nodeId }) currentTab = AppTabV2.Files
+        } else android.widget.Toast.makeText(joinContext, "That's this phone's own link. Use the one from the other device.", android.widget.Toast.LENGTH_LONG).show()
+    }
+    // Home says which of them are on.
+    LaunchedEffect(currentTab, devices.devices.size) { if (currentTab == AppTabV2.Host) deviceActions.look() }
 
     // Use a scanned or linked phone code once setup is done: this phone's own code gets a plain note instead.
     LaunchedEffect(pendingJoinNodeId, setupActive) {
@@ -273,6 +285,8 @@ fun MainAppContainerV2(
                             onLookAgain = { onRefreshFiles(); phoneActions.readAgain() },
                             devices = devices.devices,
                             onOpenDevice = { deviceActions.choose(it); currentTab = AppTabV2.Files },
+                            onConnect = { connecting = true },
+                            onAllDevices = { currentTab = AppTabV2.Remote },
                             onOpenSettings = { openPage(MorePage.Advanced) },
                             onKeepRunning = { openPage(MorePage.KeepRunning) },
                             tour = tour.takeIf { !setupActive && selectedUri != null && hasOwnerAccount },
@@ -333,14 +347,8 @@ fun MainAppContainerV2(
 
                         screen.tab == AppTabV2.Remote -> com.pratham.cloudstorage.ui_v2.devices.OtherDevicesScreen(
                             phone = phone, state = devices, actions = deviceActions, shareCode = shareCode,
-                            parse = { JoinLinkContract.parseWebLink(it, remoteRelayAddress(relayBaseUrl)) ?: JoinLinkContract.parseQr(it, "") },
-                            onFound = { target ->
-                                // A phone's link to its cloud looks the same as a computer's.
-                                if (!target.nodeId.equals(shareCode, ignoreCase = true)) {
-                                    deviceActions.found(target.nodeId, if (target.source == JoinLinkContract.Source.WEB_LINK) OtherDevice.Kind.UNKNOWN else OtherDevice.Kind.PHONE)
-                                    if (devices.devices.any { it.nodeId == target.nodeId }) currentTab = AppTabV2.Files
-                                } else android.widget.Toast.makeText(joinContext, "That's this phone's own code. Scan the code shown on the other phone.", android.widget.Toast.LENGTH_LONG).show()
-                            },
+                            parse = parseDevice,
+                            onFound = foundDevice,
                             onChoose = { deviceActions.choose(it); currentTab = AppTabV2.Files },
                             onScan = onScanQr,
                             onBack = { currentTab = AppTabV2.Settings }
@@ -410,6 +418,8 @@ fun MainAppContainerV2(
                 onOpenNotificationSettings = onOpenNotificationSettings,
             )
         }
+
+        if (connecting) com.pratham.cloudstorage.ui_v2.devices.ConnectSheet(parseDevice, foundDevice, onScanQr) { connecting = false }
 
         if (choosingDevice) com.pratham.cloudstorage.ui_v2.devices.ChooseDeviceSheet(phone, devices, deviceActions,
             // The camera opens at once; behind it is the page where a link can be pasted instead.
