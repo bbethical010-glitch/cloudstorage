@@ -21,6 +21,7 @@ for (const file of walk(dist)) {
   const text = readFileSync(file, 'utf8');
   const rel = file.slice(dist.length + 1);
   if (file.endsWith('.html')) {
+    if (text.split('id="en-boot"').length !== 2) problems.push(`${rel}: needs its own loading screen, once`);
     if (text.includes('<!--app-->')) problems.push(`${rel}: not prerendered`);
     for (const tag of ['og:title', 'og:description', 'og:image', 'og:image:alt', 'twitter:card', 'twitter:image']) if (text.split(`"${tag}" content="`).length !== 2) problems.push(`${rel}: needs ${tag} exactly once`);
     if (text.includes('content="noindex"') === text.includes('rel="canonical"')) problems.push(`${rel}: either a canonical address or noindex`);
