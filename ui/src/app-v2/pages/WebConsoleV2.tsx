@@ -241,11 +241,6 @@ export const WebConsoleV2: React.FC = () => {
   const operationFailure = useMemo(() => operationError
     ? classifyRequestFailure(new Error(operationError), { connectionStatus: connectionStatusRef.current })
     : null, [operationError]);
-  const transferViewRequest = useMemo<RequestState<readonly TransferRecord[]>>(() => {
-    if (currentTab !== 'transfers-activity' || !operationError) return transferRequest;
-    const failure = classifyRequestFailure(new Error(operationError), { connectionStatus: connectionStatusRef.current });
-    return { status: failure.status, message: failure.message, errorKind: failure.kind, data: transfers };
-  }, [currentTab, operationError, transferRequest, transfers]);
 
   useEffect(() => {
     transferStore.setScope(transferSessionScope);
@@ -900,12 +895,18 @@ export const WebConsoleV2: React.FC = () => {
 
         const fail = (error: Error) => {
           if (activeSession.current !== session) return;
-          setOperationError(error.message || 'Upload failed; inspect the destination before retrying.');
           const reason = transferReasons.current.get(transferId);
+          if (error instanceof UploadCancelledError) {
+            // What the person asked for is no fault: the row says it, as for a download.
+            if (reason === 'cancelled') { transferStore.update(transferId, { status: 'cancelled', error: error.message }); return; }
+            const message = 'Your cloud was away for a while, so this upload stopped. Nothing was saved. Send it again.';
+            setOperationError(message);
+            transferStore.update(transferId, { status: 'failed', error: message });
+            return;
+          }
+          setOperationError(error.message || 'Upload failed; inspect the destination before retrying.');
           if (error instanceof UploadAmbiguousError || (error as { ambiguous?: boolean }).ambiguous) {
             transferStore.update(transferId, { status: 'ambiguous', error: error.message });
-          } else if (error instanceof UploadCancelledError) {
-            transferStore.update(transferId, { status: 'cancelled', error: error.message });
           } else if (reason === 'paused') {
             transferStore.update(transferId, { status: 'paused', error: error.message });
           } else {
@@ -928,7 +929,7 @@ export const WebConsoleV2: React.FC = () => {
             },
             onProgress: (sent, total, status) => {
               const mapped = status === 'uploading' ? 'active' : status === 'finalizing' || status === 'extracting' || status === 'success' ? 'verifying'
-                : status === 'cancelled' ? 'cancelled' : status === 'ambiguous' ? 'ambiguous' : undefined;
+                : undefined; // How it ended is said by onComplete or onError.
               if (mapped) transferStore.update(transferId, { status: mapped, bytesTransferred: sent, totalBytes: total || undefined,
                 progress: total ? Math.min(mapped === 'verifying' ? 99 : 100, Math.floor(sent * 100 / total)) : 0 });
             },
@@ -951,7 +952,7 @@ export const WebConsoleV2: React.FC = () => {
               if (activeSession.current !== session) return;
               notify({ kind: 'info', title: 'Waiting for your cloud', message: 'It’s connecting again. Your upload starts by itself, usually within two minutes.' });
             },
-          }, getHeaders(), (path, init) => request(path, { ...init, signal: controller.signal }), shared);
+          }, getHeaders(), request, shared);
         } catch (error) { fail(error instanceof Error ? error : new Error('Upload failed.')); }
         finally {
           transferControllers.current.delete(transferId);
@@ -1488,7 +1489,7 @@ export const WebConsoleV2: React.FC = () => {
               onRetry={loadStorage}
             />
           )}
-          {operationFailure && currentTab !== 'transfers-activity' && (
+          {operationFailure && (
             <div className="rounded-gs-card border-2 border-gs-error">
               <ErrorStateV2 compact kind={operationFailure.kind} title={storageTitle(operationFailure.message)} message={operationFailure.message} onDismiss={() => setOperationError(null)} />
             </div>
@@ -1525,13 +1526,10 @@ export const WebConsoleV2: React.FC = () => {
                 timeLeft={transferPace.timeLeft}
                 timeLeftOf={transferPace.timeLeftOf}
                 hasOpenBatch={transferBatches.some(batch => !batch.ended)}
-                requestState={transferViewRequest}
+                requestState={transferRequest}
                 onUploadFiles={handleUploadFiles}
                 canUpload={canUpload}
-                onCancelTransfer={(id) => {
-                  cancelTransfer(id);
-                  if (!downloadedItems.current.has(id)) setOperationError('Stopping that transfer. Your cloud will tidy up the part that already arrived.');
-                }}
+                onCancelTransfer={cancelTransfer}
                 onCancelDownloads={() => { transfers.filter(record => record.direction === 'download' && isTransferInFlight(record.status)).forEach(record => cancelTransfer(record.id)); }}
                 onRetryDownloads={unfinishedDownloads.length > 0 ? retryDownloads : undefined}
                 onClearHistory={() => transferStore.clearHistory()}

@@ -266,8 +266,8 @@ class UploadManager {
     const { signal, onWaiting } = batch.callbacks;
     const waiting: SharedUploadContext = batch.shared ?? {};
     for (;;) {
-      if (signal?.aborted) throw new UploadCancelledError('Upload cancelled before anything was sent.');
-      const response = await (batch.request ?? consoleFetch)(url, { headers });
+      if (signal?.aborted) throw new UploadCancelledError('You cancelled this upload. Nothing was saved.');
+      const response = await (batch.request ?? consoleFetch)(url, { headers, signal });
       if (response.ok || await readUploadErrorCode(response) !== NODE_NOT_FOUND) return response;
       if (waiting.reconnectBy === undefined) {
         waiting.reconnectBy = Date.now() + this.reconnectWaitMs;
@@ -314,7 +314,7 @@ class UploadManager {
     const destination = canonicalPath(source.path);
     const filename = destination.split('/').pop()!;
     const targetPath = destination.split('/').slice(0, -1).join('/');
-    const fingerprint = await sha256(new Blob([JSON.stringify({ destination, source })]));
+    let fingerprint = await sha256(new Blob([JSON.stringify({ destination, source })]));
     const totalChunks = Math.max(1, Math.ceil(file.size / this.chunkSize));
     let uploadId: string | undefined;
     let completionStarted = false;
@@ -333,12 +333,22 @@ class UploadManager {
       if (result.success !== true) throw new Error('Upload cleanup was not confirmed by the host.');
     };
     try {
-      const init = await send(`${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/init`, {
-        method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ version: 1, filename, targetPath, totalSize: file.size, totalChunks, chunkSize: this.chunkSize, sha256: source.sha256, fingerprint }),
-      });
-      if (!init.ok) throw new UploadRejectedError(describeUploadRejection('init', init.status, await readUploadErrorCode(init)));
-      const identity = await init.json();
+      const begin = async () => {
+        const init = await send(`${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/init`, {
+          method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ version: 1, filename, targetPath, totalSize: file.size, totalChunks, chunkSize: this.chunkSize, sha256: source.sha256, fingerprint }),
+        });
+        if (!init.ok) throw new UploadRejectedError(describeUploadRejection('init', init.status, await readUploadErrorCode(init)));
+        return init.json();
+      };
+      let identity = await begin();
+      // The cloud knows this file from an upload that was cancelled, has ended, or was interrupted while it was put in
+      // place, and would take no part of it again. Sent anew it is a new upload; if the file is there, the cloud says that
+      // its name is taken. Nothing that is there is ever replaced.
+      if (identity.state && identity.state !== 'UPLOADING') {
+        fingerprint = await sha256(new Blob([JSON.stringify({ destination, source, again: crypto.randomUUID() })]));
+        identity = await begin();
+      }
       if (typeof identity.uploadId !== 'string' || !/^[a-f0-9]{64}$/.test(identity.uploadId) || identity.fingerprint !== fingerprint) throw new UploadRejectedError('Upload initialization returned no verified identity.');
       uploadId = identity.uploadId;
       batch.callbacks.onAccepted?.({ uploadId: identity.uploadId, sourcePath: file.name, destinationPath: destination, totalBytes: file.size,
@@ -412,10 +422,10 @@ class UploadManager {
         if (completionStarted) throw new UploadAmbiguousError('Upload publication outcome is unknown after the connection stopped. Inspect the destination.');
         try {
           await cleanupAcceptedUpload();
-          throw new UploadCancelledError('Upload cancelled and the host confirmed staged-data cleanup.');
+          throw new UploadCancelledError('You cancelled this upload. Nothing was saved.');
         } catch (cleanupError) {
           if (cleanupError instanceof UploadCancelledError) throw cleanupError;
-          throw new UploadAmbiguousError('Upload stopped, but staged-data cleanup was not confirmed. Inspect the destination.');
+          throw new UploadAmbiguousError('This upload stopped, but your cloud didn’t confirm it. If Enablit there still shows it, stop it there too.');
         }
       }
       throw error;

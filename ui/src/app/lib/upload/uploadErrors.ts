@@ -1,6 +1,6 @@
 /**
  * Plain-language explanations for upload rejections from the relay or the Android host.
- * Every message ends with "(HTTP <status> · <code>)" so classifyRequestFailure can pick the
+ * Every message about a fault ends with "(HTTP <status> · <code>)" so classifyRequestFailure can pick the
  * right error screen and support can still see the exact failure.
  */
 import { driveProblem } from '../driveProblems';
@@ -52,6 +52,11 @@ export function describeUploadRejection(stage: UploadStage, status: number, rawC
   }
   if (status === 504) {
     return `Your cloud did not answer in time while ${when}. Check that the app is running and connected, then try again. ${detail}`;
+  }
+  // An upload that began takes its parts until someone presses Stop there. (Up to 1.0.5 the apps say that with the same
+  // code as a taken name; a name is only looked at in the beginning and at the end.)
+  if (code === 'UPLOAD_STOPPED' || (stage === 'chunk' && code === 'UPLOAD_CONFLICT')) {
+    return 'This upload was stopped on the device it goes to. Nothing was saved.';
   }
   if (code === 'UPLOAD_CONFLICT' || status === 409) {
     return `This upload conflicts with what is already on your drive: a file with this name already exists in the folder, or this exact upload already finished. Rename the file or check the folder before retrying. ${detail}`;

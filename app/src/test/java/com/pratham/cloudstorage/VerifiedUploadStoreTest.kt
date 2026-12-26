@@ -234,7 +234,9 @@ class VerifiedUploadStoreTest {
         assertEquals("CANCELLED", store.cancel(owner, row.id, { true }).state)
         assertEquals("CANCELLED", VerifiedUploadStore(journal, storage).status(owner, row.id, { true }).state)
         assertFalse(File(journal, "${row.id}/chunk_0").exists())
-        assertThrows(UploadConflict::class.java) { store.complete(owner, row.id, { true }) }
+        // Whoever still sends it hears that it was stopped, not that its name is taken.
+        assertThrows(UploadStopped::class.java) { store.complete(owner, row.id, { true }) }
+        assertThrows(UploadStopped::class.java) { send(store, row, bytes, 0) }
         val done = store.initialize(owner, spec(bytes, "done.txt", fingerprint = "2".repeat(64)), { true }); send(store, done, bytes, 0); store.complete(owner, done.id, { true })
         assertEquals("COMPLETED", store.cancel(owner, done.id, { true }).state)
         assertArrayEquals(bytes, File(storage.root, "done.txt").readBytes())

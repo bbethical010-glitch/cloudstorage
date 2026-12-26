@@ -90,7 +90,10 @@ test.describe('Phase 4 — truthful V2 request states', () => {
     await page.getByRole('navigation').getByRole('button', { name: /Transfers/i }).click();
     await expect(page.getByRole('heading', { name: 'Transfers', exact: true })).toBeVisible();
     await expect(page.locator('[data-request-error-kind="permission-denied"]')).toBeVisible();
-    await expect(page.getByText('Nothing moving right now.', { exact: true })).toHaveCount(0);
+    // The error stands above the list instead of in its place. It was refused before it began: nothing moves, nothing counts as sent.
+    await expect(page.getByText('Nothing moving right now.', { exact: true })).toBeVisible();
+    await expect(page.locator('dl > div').filter({ hasText: 'Sent this visit' })).toContainText('Sent this visit0');
+    await expect(page.getByText('Completed', { exact: true })).toHaveCount(0);
     expect(host.uploadedBytes()).toHaveLength(0);
   });
 });

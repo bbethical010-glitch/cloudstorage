@@ -201,6 +201,26 @@ class TransferTrackerTest {
         assertEquals(1_000_000L, tracker.getActiveTransfers().single().steadySpeed(now))
     }
 
+    /** An upload and a download as they went on a phone (2026-12-26). The minutes went up and down, and one began with "11 hours". */
+    @Test fun theTimeLeftDoesNotJumpAndBeginsWithoutNonsense() {
+        fun minutes(total: Long, news: List<Pair<Int, Long>>): List<Long> {
+            var now = 0L; val tracker = TransferTracker { now }
+            tracker.startTransfer("id", "film", total, false); tracker.updateProgress("id", 0)
+            return news.mapNotNull { (at, bytes) ->
+                now = at.toLong(); tracker.updateProgress("id", bytes)
+                tracker.getActiveTransfers().single().steadySpeed(now).takeIf { it > 0 && bytes < total }?.let { ((total - bytes) / it + 59) / 60 }
+            }.fold(emptyList()) { said, next -> if (said.lastOrNull() == next) said else said + next }
+        }
+        val part = 5_242_880L
+        val parts = listOf(16.0, 17.5, 27.0, 29.0, 38.0, 39.0, 46.0, 51.0, 56.0, 60.0, 63.0, 68.0, 70.0, 73.0, 77.0, 81.0, 83.0, 87.0, 90.0, 94.0)
+        val upload = minutes(20 * part, parts.flatMapIndexed { i, at -> (1..5).map { (at * 1000).toInt() - 1000 + it * 200 to i * part + it * part / 5 } })
+        assertEquals("$upload", upload.sortedDescending(), upload); assertTrue("$upload", upload.first() <= 6)
+        val size = 62_914_560L
+        val percent = listOf(5000 to 0.1, 6000 to 1.0, 7000 to 2.0, 8000 to 4.0, 9000 to 7.0, 10_000 to 11.0, 12_000 to 17.0, 14_000 to 23.0, 18_000 to 32.0, 22_000 to 45.0, 26_000 to 56.0, 30_000 to 68.0, 34_000 to 82.0, 38_000 to 98.0)
+        val download = minutes(size, percent.map { (at, done) -> at to (size * done / 100).toLong() })
+        assertEquals("$download", download.sortedDescending(), download); assertTrue("$download", download.first() <= 5)
+    }
+
     @Test fun clearHistoryDoesNotCancelActiveWorkAndTerminalHistoryIsBounded() {
         var now = 0L; val tracker = TransferTracker { ++now }
         repeat(120) { tracker.startTransfer("$it", "file", 1, false); tracker.completeTransfer("$it") }

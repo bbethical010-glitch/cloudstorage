@@ -70,7 +70,8 @@ class ActivityRingBuffer(private val capacity: Int = 50) {
             val idx = (start + i) % capacity
             buffer[idx]?.let { result.add(it) }
         }
-        return result.sortedByDescending { it.timestamp }
+        // Turned round first, so that of two in the same millisecond the later one is on top.
+        return result.asReversed().sortedByDescending { it.timestamp }
     }
 
     @Synchronized

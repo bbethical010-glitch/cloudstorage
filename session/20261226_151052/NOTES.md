@@ -14,3 +14,13 @@
 - The notification lagged because a history of more than five counted as news at every step. `TransferNotificationPolicy.hasEnded` looks only at what is shown.
 - Full run 17:44-18:05: app 607, screens 128, node-core 80, relay 105, browser 435, desktop 177 (2 skipped), builds, lint, artifacts, wording, secrets: all pass. The desktop tests needed a second
   run: the first broke off with a crash in `setRemoteDescription` of the WebRTC library, the one PR 81 is about.
+
+## The V2025, and the live page (same day, night)
+- From now on tests run on the vivo V2025 (Android 13), over Wi-Fi.
+- Time left, Stop of downloads, Activity and a broken relay download pass there with the live page. Two faults with uploads and jumping words of the time left were found and fixed the same night (ledger, 22:22-22:40), not yet tried on the phone.
+- Uncommitted: `ActivityRingBuffer.getAll` puts the later of two entries of the same millisecond on top. `HostRoutesContractTest` failed on `main` for that reason (24 of 32 repeated runs; 33 of 33 pass with it).
+  Full run 22:17-22:31 on `d3eeb02e`: every test passed; the artifact check passed after lint and `relay.jar` were made again (their files were older than the sources).
+- Lesson: `upload-correctness.spec.ts` tests the upload manager alone; what the console wraps around it was untested, and Cancel had never reached the phone from there.
+- Full run on the final code (23:13-23:27): screens 128, app 608, node-core 84, relay 105, browser 441, desktop 181 (2 skipped), no failures. Builds, lint, wording and secrets check pass; artifacts pass
+  after both lint reports and `relay.jar` were made anew. The run before it failed on two browser tests that still expected the old words and an error box in place of the transfers list; both were adjusted.
+- Not tried on a phone yet. The page's part (Cancel, wording, time left) goes live with a merge; `UPLOAD_STOPPED` and the steadier time left in the app need a new APK.

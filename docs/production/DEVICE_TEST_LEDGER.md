@@ -1708,15 +1708,46 @@ How it works: [PHONE_LAYOUT](PHONE_LAYOUT.md). Test files only in an own subfold
 - [x] Uploads of 42-63 MB: **FAIL** at first, **PASS** with `31de40e1…`. Their parts land at once, 10 to 30 seconds apart, and the time left was gone in between; it now goes by the
   last 20 seconds, waits included. Four uploads, SHA-256 equal.
 - [x] The notification kept an old number: with more than five finished files in the list every step of a moving file was posted, and Android dropped posts. **PASS** after the fix: the same as Activity.
-- [ ] The browser's side (corner box, Speed, each row), once the new page is live.
+- [x] The browser's side: **PASS** on the V2025 with the live page (below): the corner box for uploads and downloads, Speed and the row for a download. Its words change too often.
+- [ ] Speed and the row of an upload on the page.
 - [ ] The same in the computer app, once a new version of it is out.
-- [ ] With the new page live: Stop during a download over the relay says so on the page; one that breaks over the relay goes on.
+- [x] With the new page live: Stop during a download over the relay says so on the page; one that breaks over the relay goes on. **PASS** on the V2025 (below).
+
+### 2026-12-26 (22:22-22:40): vivo V2025 (Android 13), Wi-Fi: time left, Stop and Activity with the live page
+
+- **Setup:** debug APK of `main` `124e543b` (1.0.5, `c3eb72a2…`), first installation, new account, an empty folder shared. Live relay with the page of the same `main`
+  (`index-BhF5Tv6q.js`). Own random files of 60 and 100 MB in an own subfolder, removed afterwards. The owner sent five files of their own first.
+- **PASS, upload with time left:** 100 MB over the relay in 1:38. Corner box and notification said the time left all the way. SHA-256 equal on the phone.
+- **PASS, download with time left:** 100 MB over the direct link in 46 s, three times whole. Corner box, Activity on the page, Activity on the phone and the notification agreed. SHA-256 equal.
+- **PASS, Stop on the phone during a download**, direct and over the relay: the page says "This download was stopped on the device it came from. Nothing was saved."
+- **PASS, over the relay only** (direct links switched off in the tab): 60 MB whole; the same with the stream broken off after 12 MB, the page asked for the rest (206) and the SHA-256 was equal.
+  A file over 64 MB is refused with the reason.
+- **PASS:** the page's own Cancel of a download; the new entries of Activity, newest on top; "Show all" with five in "Didn't finish"; no upload parts left in the app's storage.
+- **Found, and fixed on `fix/activity-order`** (browser and app tests; still to be tried on the phone)
+  - **FAIL: Cancel of an upload on the page never reaches the phone.** `WebConsoleV2` gives every request of an upload the signal that Cancel has just ended, so the request that clears the parts away
+    is ended before it is sent (no DELETE in the browser's list). The phone showed the upload under "Moving now" for over a minute, until Stop was pressed there, and kept its parts until then. The page said
+    "Upload stopped, but staged-data cleanup was not confirmed. Inspect the destination."
+    The same wrapper also replaced the upload manager's own signal, so one refused part did not stop the other. Requests now go out as the upload manager asks for them.
+    `upload-correctness.spec.ts` calls the upload manager without the console and so did not see it; `upload-stop.spec.ts` goes through all of it.
+    Two things came up with it: the phone keeps a cancelled, finished or interrupted upload under the same id, so the same file could not be sent again in that session (now it begins as a new upload);
+    and an error on the Transfers page covered the whole list and could not be closed there (now it is the same box as on the other pages).
+  - **FAIL: Stop of an upload on the phone is told wrongly on the page:** "a file with this name already exists in the folder" (409 `UPLOAD_CONFLICT`: a part for a stopped upload is
+    answered like a name that is taken). Once an upload has begun, a 409 for a part means a Stop; a name is only looked at in the beginning and at the end.
+    The page now says "This upload was stopped on the device it goes to. Nothing was saved.", also with apps up to 1.0.5. Newer apps answer `UPLOAD_STOPPED`, which the phone and computer apps say as a Stop too.
+  - **The words of the time left jump:** "2, 3, 2 minutes" and "a minute, less than a minute, a minute" within seconds, most with uploads. In the first second over the relay it said
+    "about 11 hours left" and "about 2 hours left". Now the speed behind it is kept until it has changed by about a third, and nothing is said for the first 3 seconds or 5 MB
+    (`TimeLeft` in the console, `Trend` in the apps). Replayed, the 100 MB upload of this test changes its words 5 times instead of 17, never upwards.
+- **Found, open**
+  - The notification of an upload that stands still keeps its last time left; Activity takes it away.
+  - A download cancelled on the page is "Interrupted. Send it again." on the phone.
+
+- [ ] With the new app and page: Cancel of an upload on the page takes it off the phone's Activity; the same file can be sent again; Stop on the phone is told as a stop; the minutes only go down.
 
 ### Still open
 
 - [ ] Stop on the phone also ends a download for a tab that was open since before #72, and a folder's zip. (A file, with the page of today: passed on 2026-12-26, below.)
 - [ ] A download that begins over the relay and is taken over by the direct link in the middle.
-- [ ] A long "Didn't finish" list shows three entries and "Show all". The I2221 had none.
+- [x] A long "Didn't finish" list shows three entries and "Show all". **PASS** on the V2025 with five.
 - [ ] The time to the newest files after a full stop with a large or slow drive, from the second start on (35-50 s before, with 8,900 files).
 - [ ] Home with a real pen drive: its name and room are right. Pull it out: "Can't find your drive"; plug it in and tap Look again.
 - [ ] Recent, search and Favorites on a pen drive with thousands of files: how long the first reading takes there.
