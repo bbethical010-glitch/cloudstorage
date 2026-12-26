@@ -1,6 +1,9 @@
 package com.pratham.cloudstorage.desktop.app
 
 import kotlin.test.assertEquals
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -23,6 +26,7 @@ import androidx.compose.ui.unit.Density
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.ListOrder
 import com.pratham.cloudstorage.OtherDevice
+import com.pratham.cloudstorage.ProblemKind
 import com.pratham.cloudstorage.desktop.drives.DriveInfo
 import com.pratham.cloudstorage.desktop.host.NewVersion
 import com.pratham.cloudstorage.desktop.host.Version
@@ -86,7 +90,7 @@ class ScreensTest {
     private val screens: Map<String, View> get() = linkedMapOf(
         "setup-welcome" to setup(SetupStep.WELCOME), "setup-plug" to setup(SetupStep.DRIVE) { found = emptyList() }, "setup-found" to setup(SetupStep.DRIVE),
         "setup-several" to setup(SetupStep.DRIVE) { found = listOf(drive0(), DriveInfo("b", "SANDISK", "/y", "FAT32", 64_000_000_000, 41_000_000_000, true, "USB")) },
-        "setup-folder" to setup(SetupStep.FOLDER) { setupProblem = "That’s your whole computer. Pick one folder in it." }, "setup-name" to setup(SetupStep.ACCOUNT),
+        "setup-folder" to setup(SetupStep.FOLDER) { setupProblem = Wrong("That’s your whole computer. Pick one folder in it.", problem) }, "setup-name" to setup(SetupStep.ACCOUNT),
         "off" to off(Stage.Resting), "off-ready" to off(Stage.Ready), "off-gone" to off(Stage.DriveAway), "off-removed" to off(Stage.DriveRemoved), "off-almost" to off(Stage.AlmostRemoved), "off-folder" to off(Stage.FolderGone),
         "off-nonet" to off(Stage.NoInternet), "off-failed" to off(Stage.DidNotWork), "off-denied" to off(Stage.NotAllowed), "off-key" to off(Stage.NeedsKey(false)), "off-keygone" to off(Stage.NeedsKey(true)),
         "waking" to off(Stage.Waking(1)), "waking-slow" to off(Stage.Waking(1, true)), "awake" to off(Stage.Awake),
@@ -103,7 +107,7 @@ class ScreensTest {
         "far-off" to inTheWay("Can’t reach Dad’s phone", "It may be off, asleep or not online. Open Enablit on it and turn its cloud on, then try again.", FarFiles.Way.UNREACHABLE, dad), "far-sign-in" to inTheWay("Sign in to Laptop again", "A sign-in ends after a day, or when its password changes.", FarFiles.Way.SIGN_IN),
         "far-drive" to inTheWay("The drive isn’t plugged in", "Plug it back into Laptop, then try again.", FarFiles.Way.OTHER),
         "far-activity" to view { page = Page.ACTIVITY; notFinished = listOf(NotFinished("9", "Trip photos.zip", true, "Laptop")); moving = listOf(Moving("1", "Drone over the bay.mp4", 38, false, "2 minutes left", true, "0.9 GB of 2.4 GB", 21_000_000, other = "Laptop"), Moving("2", "Trip photos.zip", 61, true, "1 minute left", true, "671 MB of 1.1 GB", 21_000_000, other = "Laptop"), Moving("waiting:false:Laptop", "38 more files", null, true, "Waiting", true, files = 38, other = "Laptop")) },
-        "far-ask-add" to asked(FarAsk.Add, Page.FILES).apply { askProblem = "That’s the link of this computer. Copy the one on the other device." }, "far-ask-sign" to asked(FarAsk.SignIn("A", OtherDevice.Kind.UNKNOWN, "Other device", "", false, true), Page.FILES), "far-ask-sign-off" to asked(FarAsk.SignIn("A", OtherDevice.Kind.COMPUTER, "Laptop", "maya", true, false), Page.FILES),
+        "far-ask-add" to asked(FarAsk.Add, Page.FILES).apply { askProblem = Wrong("That’s the link of this computer. Copy the one on the other device.", problem) }, "far-ask-sign" to asked(FarAsk.SignIn("A", OtherDevice.Kind.UNKNOWN, "Other device", "", false, true), Page.FILES), "far-ask-sign-off" to asked(FarAsk.SignIn("A", OtherDevice.Kind.COMPUTER, "Laptop", "maya", true, false), Page.FILES),
         "far-ask-connect" to asked(FarAsk.Add), "far-ask-invited" to asked(FarAsk.SignIn("A", OtherDevice.Kind.UNKNOWN, "Maya’s device", "Sara", false, true, "Maya")),
         "far-ask-device" to far(ask = FarAsk.DeviceMenu(laptop)), "far-ask-name" to far(ask = FarAsk.NameDevice(laptop)), "far-ask-remove" to far(ask = FarAsk.Remove(laptop)), "far-ask-file" to far(ask = FarAsk.FileMenu(laptop, farFiles[4], false)), "far-ask-file-saved" to far(ask = FarAsk.FileMenu(laptop, farFiles[6], true)),
         "far-ask-folder" to far(ask = FarAsk.NewFolder(laptop, "")), "far-ask-rename" to far(ask = FarAsk.Rename(laptop, farFiles[4])), "far-ask-delete" to far(ask = FarAsk.Delete(laptop, listOf(farFiles[4]))), "far-ask-again" to far(ask = FarAsk.SavedBefore(laptop, farFiles[6])),
@@ -117,7 +121,7 @@ class ScreensTest {
         "files-choosing-pictures" to files(Kind.PHOTOS) { asPictures = true; choosing = true; files = Loaded.Here(Listing(photos, 7)); chosen = photos.take(2) },
         "far-choosing" to far { choosing = true; chosen = farFiles.takeLast(2) }, "far-pictures" to far { asPictures = true; far.files = FarFiles.Here(farFiles.takeLast(3)) },
         "ask-file-favorite" to asked(Ask.FileMenu(files[1]), Page.FILES).apply { favorites = setOf(this@ScreensTest.files[1].path) }, "ask-folder" to asked(Ask.FileMenu(CloudFile("Trips", "Trips", true, 0, now)), Page.FILES), "ask-sort" to asked(Ask.Sort, Page.FILES),
-        "ask-move" to asked(Ask.Move(files.take(3)), Page.FILES).apply { targets = Loaded.Here(listOf("Movies", "Photos", "Work", "Music", "Backups", "School", "Trips")) }, "ask-move-here" to asked(Ask.Move(files.take(1)), Page.FILES).apply { target = "Photos/2025"; targets = Loaded.Here(emptyList()); askProblem = "That folder already has something with this name." },
+        "ask-move" to asked(Ask.Move(files.take(3)), Page.FILES).apply { targets = Loaded.Here(listOf("Movies", "Photos", "Work", "Music", "Backups", "School", "Trips")) }, "ask-move-here" to asked(Ask.Move(files.take(1)), Page.FILES).apply { target = "Photos/2025"; targets = Loaded.Here(emptyList()); askProblem = Wrong("That folder already has something with this name.", problem) },
         "ask-bin-several" to asked(Ask.ToBin(files.take(3)), Page.FILES),
         "show-photo" to asked(Ask.Show(photos, 1, null), Page.FILES), "show-pdf" to asked(Ask.Show(listOf(files[1]), 0, null), Page.FILES), "show-text" to asked(Ask.Show(listOf(CloudFile("Packing list.txt", "a", false, 900_000, now)), 0, null), Page.FILES),
         "show-film" to asked(Ask.Show(listOf(files[2]), 0, null), Page.FILES), "show-song" to asked(Ask.Show(listOf(CloudFile("Old song.mp3", "a", false, 4_100_000, now)), 0, null), Page.FILES), "show-words" to asked(Ask.Show(listOf(CloudFile("Letter.docx", "a", false, 41_000, now)), 0, null), Page.FILES),
@@ -129,11 +133,14 @@ class ScreensTest {
         "ask-licences" to asked(Ask.Licences, Page.MORE), "toast" to view { toast = Toast("The name didn’t change", problem) },
         "ask-how" to asked(Ask.How), "ask-code" to asked(Ask.Code), "ask-joined" to asked(Ask.PhoneIsIn), "ask-file" to asked(Ask.FileMenu(files[0]), Page.FILES), "ask-share" to asked(Ask.ShareFile(files[0]), Page.FILES), "ask-invite" to asked(Ask.Invite),
         "ask-invited" to asked(Ask.Invited("Priya", "blue-river-lamp-581")), "ask-person" to asked(Ask.ChangePerson(Person("2", "Asha", 1, false, true)), Page.SHARING), "ask-busy" to asked(Ask.DriveBusy(false)), "ask-pick" to asked(Ask.PickDrive),
-        "ask-password" to asked(Ask.Password, Page.MORE).apply { askProblem = "The password now isn’t right." }, "ask-new-password" to asked(Ask.NewPassword, Page.MORE), "ask-look" to asked(Ask.Look, Page.MORE), "ask-advanced" to asked(Ask.Advanced, Page.MORE), "ask-shares" to asked(Ask.Shares, Page.MORE), "ask-shares-not" to asked(Ask.Shares, Page.MORE).apply { forgotten = true }, "ask-report" to asked(Ask.Report(problem)),
+        "ask-password" to asked(Ask.Password, Page.MORE).apply { askProblem = Wrong("The password now isn’t right.", problem) }, "ask-new-password" to asked(Ask.NewPassword, Page.MORE), "ask-look" to asked(Ask.Look, Page.MORE), "ask-advanced" to asked(Ask.Advanced, Page.MORE), "ask-shares" to asked(Ask.Shares, Page.MORE), "ask-shares-not" to asked(Ask.Shares, Page.MORE).apply { forgotten = true }, "ask-report" to asked(Ask.Report(problem)),
         "ask-log" to asked(Ask.Log), "ask-off" to asked(Ask.TurnOffMoving).apply { moving = this@ScreensTest.moving }, "ask-close" to asked(Ask.FirstClose), "ask-rename" to asked(Ask.Rename(files[0])), "ask-empty" to asked(Ask.EmptyBin(7), Page.BIN),
-        "ask-data" to asked(Ask.RemoveData), "ask-sent" to asked(Ask.ReportDone(Reports.Outcome.SENT, "1a2b3c4d")),
+        "ask-data" to asked(Ask.RemoveData), "ask-sent" to done(Reports.Outcome.SENT), "ask-report-saved" to done(Reports.Outcome.SAVED), "ask-report-failed" to done(Reports.Outcome.FAILED),
+        "ask-report-text" to asked(Ask.ReportText(Ask.Report(problem), "Couldn't show\nReference: 1a2b3c4d\nCode: LOAD (error)")), "ask-report-hand" to asked(Ask.Report(AppProblem("Reported by the owner", "MANUAL", ProblemKind.MANUAL))),
+        "ask-crashed" to asked(Ask.Crashed(AppProblem("Something went wrong", "CRASH", ProblemKind.CRASH))), "ask-crashed-hard" to off(Stage.Resting) { ask = Ask.Crashed(AppProblem("Enablit closed unexpectedly", "CRASH_NATIVE", ProblemKind.CRASH)) },
     )
     private fun drive0() = drive
+    private fun done(outcome: Reports.Outcome) = asked(Ask.ReportDone(outcome, Ask.Report(problem), "Couldn't show"))
     private fun files(kind: Kind, change: View.() -> Unit = {}) = view { page = Page.FILES; this.kind = kind; favorites = setOf(this@ScreensTest.files[0].path); if (kind != Kind.ALL) files = Loaded.Here(Listing(this@ScreensTest.files, 4)); change() }
     private val photos = listOf("Beach 014.jpg", "Sunset.jpg", "Portrait with a rather long name.png", "Lake.jpg", "Snow.webp", "Forest.jpg", "No picture.heic").mapIndexed { n, name -> CloudFile(name, "Trips/$name", false, 2_000_000L + n * 300_000, now - n * day) }
     /** Pictures as the app would give them, drawn here. */
@@ -227,6 +234,36 @@ class ScreensTest {
         view.ask = Ask.Look; mainClock.advanceTimeBy(600)
         onNodeWithText("Report this problem").performClick(); mainClock.advanceTimeBy(100)
         assertEquals(problem, reported)
+    }
+
+    /** What someone typed survives a look at what is sent, and so do the switch and the number. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun `a report keeps its words while the person looks at what is sent`() = runDesktopComposeUiTest(1080, 666) {
+        val view = view(); var sent: Ask.Report? = null
+        val acts = object : Acts by NoActs {
+            override fun ask(what: Ask?) { view.ask = what }
+            override fun problem(problem: AppProblem) = ask(Ask.Report(problem))
+            override fun reportByHand() = problem(AppProblem("Reported by the owner", "MANUAL", ProblemKind.MANUAL))
+            override fun previewReport(report: Ask.Report) { view.ask = Ask.ReportText(report, report.draft.id) }
+            override fun sendReport(report: Ask.Report) { sent = report }
+        }
+        setContent { CompositionLocalProvider(LocalReduceMotion provides true) { EnablitApp(view, acts) } }
+        onNodeWithText("Report a problem").performClick(); waitForIdle()
+        onNodeWithText("Send").performClick(); waitForIdle(); assertEquals(null, sent) // Not without a word.
+        onNode(hasSetTextAction()).performTextInput("The photos stay grey"); onNodeWithText("Say which kind of computer this is").performClick(); waitForIdle()
+        onNodeWithText("See what’s sent").performClick(); waitForIdle()
+        val shown = (view.ask as Ask.ReportText).text; onNodeWithText(shown).assertExists()
+        onNodeWithText("Back").performClick(); waitForIdle(); onNodeWithText("Send").performClick(); waitForIdle()
+        sent!!.draft.run { assertEquals(listOf("The photos stay grey", false, shown), listOf(note, withComputer, id)) }
+    }
+
+    /** The way to report is always in sight, and once: where the screen has a problem to say, its own report is there instead. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun `every screen has a way to report a problem`() = runDesktopComposeUiTest(1080, 666) {
+        val all = screens.filterValues { it.ask == null && it.phase != Phase.OPENING && it.stage != Stage.Awake }; var shown by mutableStateOf(all.keys.first())
+        setContent { CompositionLocalProvider(LocalReduceMotion provides true) { key(shown) { EnablitApp(all.getValue(shown), acts) } } }
+        val without = all.keys.filter { name -> shown = name; waitForIdle(); listOf("Report a problem", "Report this problem").all { onAllNodesWithText(it).fetchSemanticsNodes().isEmpty() } }
+        assertEquals(emptyList(), without)
     }
 
     /** The word is drawn once, and the screen stays as long as Enablit is still opening. A click ends it early, but not before that. */

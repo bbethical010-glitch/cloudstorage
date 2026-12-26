@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,6 +51,7 @@ fun SetupScreen(view: View, acts: Acts) {
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) { PluggedIn(view.step == SetupStep.ACCOUNT || view.step == SetupStep.DRIVE && view.found.isNotEmpty()) }
+            Btn("Report a problem", acts::reportByHand, kind = BtnKind.LINK, size = 15f, pad = PaddingValues(0.dp, 4.dp))
         }
         Box(Modifier.width(Line).fillMaxHeight().background(c.outline))
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(56.dp, 34.dp), Arrangement.spacedBy(18.dp, Alignment.CenterVertically)) {
@@ -60,7 +62,7 @@ fun SetupScreen(view: View, acts: Acts) {
                     SetupStep.FOLDER -> FolderStep(view, acts)
                     SetupStep.ACCOUNT -> AccountStep(view, acts)
                 }
-                view.setupProblem?.let { Say(it, 15f, color = c.error, weight = FontWeight.Medium) }
+                view.setupProblem?.let { Red(it, acts) }
             }
         }
     }

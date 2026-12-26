@@ -113,12 +113,12 @@ class OtherDevicesTest {
     @Test fun `from its link to its files, and back`() {
         val app = app()
         assertTrue(app.view.far.devices.isEmpty())
-        app.on { ask(FarAsk.Add); findDevice("hello") }; app.waitFor("no") { askProblem?.contains("isn’t an Enablit link") == true && !working }
-        app.on { findDevice(view.link!!) }; app.waitFor("not itself") { askProblem?.contains("link of this computer") == true && !working }
-        app.on { findDevice("https://other.example/node/" + "A".repeat(64)) }; app.waitFor("not another service") { askProblem?.contains("another online address") == true && !working }
+        app.on { ask(FarAsk.Add); findDevice("hello") }; app.waitFor("no") { askProblem?.text?.contains("isn’t an Enablit link") == true && !working }
+        app.on { findDevice(view.link!!) }; app.waitFor("not itself") { askProblem?.text?.contains("link of this computer") == true && !working }
+        app.on { findDevice("https://other.example/node/" + "A".repeat(64)) }; app.waitFor("not another service") { askProblem?.text?.contains("another online address") == true && !working }
         app.on { findDevice(laptop.link()!!) }; app.waitFor("the sign-in") { ask is FarAsk.SignIn }
         val signIn = app.view.ask as FarAsk.SignIn; assertTrue(signIn.online && !signIn.known)
-        app.on { signInDevice(signIn, "maya", "not it at all", "Laptop") }; app.waitFor("no") { askProblem?.contains("isn’t right") == true && !working }; assertEquals<Ask?>(signIn, app.view.ask)
+        app.on { signInDevice(signIn, "maya", "not it at all", "Laptop") }; app.waitFor("no") { askProblem?.text?.contains("isn’t right") == true && !working }; assertEquals<Ask?>(signIn, app.view.ask)
         app.on { signInDevice(signIn, "maya", FAR_PASSWORD, "Laptop") }; app.waitFor("its files") { here == listOf("Movies", "Work", "Contract.pdf", "note.txt") && ask == null }
         app.waitFor("its drive") { far.device?.drive == "SanDisk" && far.device?.online == true }
         assertEquals("Laptop" to "maya", app.device.name to app.device.user)
@@ -182,7 +182,7 @@ class OtherDevicesTest {
     @Test fun `folders, names, moving and its Bin`() {
         val app = app(); app.added(); val device = app.device
         app.on { ask(FarAsk.NewFolder(device, "")); farMakeFolder(view.ask as FarAsk.NewFolder, "Trips") }; app.waitFor("the folder") { here?.contains("Trips") == true && ask == null }; assertTrue(File(far, "Trips").isDirectory)
-        app.on { ask(FarAsk.NewFolder(device, "")); farMakeFolder(view.ask as FarAsk.NewFolder, "trips") }; app.waitFor("no second one") { askProblem?.startsWith("That name is taken") == true }
+        app.on { ask(FarAsk.NewFolder(device, "")); farMakeFolder(view.ask as FarAsk.NewFolder, "trips") }; app.waitFor("no second one") { askProblem?.text?.startsWith("That name is taken") == true }
         val note = app.file("note.txt")
         app.on { ask(FarAsk.Rename(device, note)); farRename(view.ask as FarAsk.Rename, "a/b") }; app.waitFor("no slash") { askProblem != null }
         app.on { farRename(view.ask as FarAsk.Rename, "letter.txt") }; app.waitFor("the new name") { here?.contains("letter.txt") == true && ask == null }

@@ -1836,3 +1836,9 @@ How it works: [OTHER_DEVICES](OTHER_DEVICES.md), [DESKTOP_FILES](DESKTOP_FILES.m
 - V4: Windows, installed app: a HEIC photo, a phone's video with sound, a song, a Word file. Sound and picture stay together over some minutes.
 - V5: a long 4K video from a slow pen drive plays, jumps and pauses; files still move meanwhile.
 - V6: Safely remove works while a video from the drive is playing.
+
+## Reporting problems on a computer (2026-12-27, DEFERRED_TESTS)
+
+- W1: the installed 1.0.8 on a Mac and on Windows: "Report a problem", a few words, Send. The dashboard shows it with the right system.
+- W2: the same without internet; it arrives by itself once internet is back.
+- W3: on Windows, end the program with a real crash in native code. The next start asks once. (`hs_err_pid….log` is looked for in the folder the app runs in and in the temporary folder.)

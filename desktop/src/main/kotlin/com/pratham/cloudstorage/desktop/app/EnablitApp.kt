@@ -96,7 +96,7 @@ private fun Said(view: View, acts: Acts, modifier: Modifier = Modifier) {
         toast.act?.let { (what, go) -> Say(what, 15.5f, Modifier.clickable(role = Role.Button) { view.toast = null; go() }, c.bg, FontWeight.Medium, underline = true) }
         toast.problem?.let { problem ->
             Say("Report this problem", 15.5f, Modifier.clickable(role = Role.Button) { view.toast = null; acts.problem(problem) }, c.bg, FontWeight.Medium, underline = true)
-            androidx.compose.material3.Icon(Lucide.X, "Close", Modifier.clickable(remember { MutableInteractionSource() }, null, role = Role.Button) { view.toast = null }, c.bg)
+            androidx.compose.material3.Icon(Lucide.X, "Close", Modifier.clickable(remember { MutableInteractionSource() }, null, role = Role.Button) { view.toast = null; acts.dismissed(problem) }, c.bg)
         }
     }
 }
