@@ -809,10 +809,10 @@ class AppModel(
             val other = it.source == TransferSource.OTHER_DEVICE
             // What another device sends comes in, and what this computer's own cloud sends goes out.
             return Moving(it.id, it.filename, it.percent, if (other) !it.isDownload else it.isDownload, when (it.status) {
-                TransferStatus.WAITING -> "Waiting"; TransferStatus.VERIFYING -> "Almost done"; TransferStatus.CANCEL_REQUESTED -> "Stopping"
+                TransferStatus.WAITING -> Words.left(it.totalBytes - it.bytesTransferred, it.steadySpeed(at)).ifEmpty { "Waiting" }; TransferStatus.VERIFYING -> "Almost done"; TransferStatus.CANCEL_REQUESTED -> "Stopping"
                 else -> if (it.totalBytes < 0) "" else Words.left(it.totalBytes - it.bytesTransferred, it.steadySpeed(at))
             }, it.canCancel && it.status != TransferStatus.CANCEL_REQUESTED, Words.sizeOf(it.bytesTransferred, it.totalBytes), speed, other = if (other) it.scope.device ?: "another device" else null,
-                toGo = if (it.totalBytes < 0) null else (it.totalBytes - it.bytesTransferred).coerceAtLeast(0))
+                toGo = if (it.totalBytes < 0) null else (it.totalBytes - it.bytesTransferred).coerceAtLeast(0), pace = it.steadySpeed(at))
         }
         val (others, own) = order.map { now.getValue(it) }.partition { it.source == TransferSource.OTHER_DEVICE }
         val one = withOther(others, ::row) + own.map(::row)

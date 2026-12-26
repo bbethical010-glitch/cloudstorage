@@ -24,8 +24,8 @@ enum class SetupStep { WELCOME, DRIVE, FOLDER, ACCOUNT }
 /** The drive as its card shows it. */
 data class DriveCard(val name: String, val free: Long? = null, val total: Long? = null, val canRemove: Boolean = false, val smallFilesOnly: Boolean = false, val folder: Boolean = false)
 data class HomeFolder(val name: String, val files: Int?)
-/** One row that moves. [size]: "62 MB of 140 MB". [files]: how many files it stands for. [other]: the other device it comes from or goes to. [toGo]: the bytes still to come, null when not known. */
-data class Moving(val id: String, val name: String, val percent: Int?, val leaving: Boolean, val left: String, val canStop: Boolean, val size: String = "", val speed: Long = 0, val files: Int = 1, val other: String? = null, val toGo: Long? = null)
+/** One row that moves. [size]: "62 MB of 140 MB". [files]: how many files it stands for. [other]: the other device it comes from or goes to. [toGo]: the bytes still to come, null when not known. [pace]: how fast they come over a longer while, which the time left goes by. */
+data class Moving(val id: String, val name: String, val percent: Int?, val leaving: Boolean, val left: String, val canStop: Boolean, val size: String = "", val speed: Long = 0, val files: Int = 1, val other: String? = null, val toGo: Long? = null, val pace: Long = speed)
 data class NotFinished(val id: String, val name: String, val leaving: Boolean, val other: String? = null)
 data class Happened(val icon: ImageVector, val tint: Int, val text: String, val at: Long, val place: String? = null)
 data class Person(val id: String, val name: String, val right: Int, val you: Boolean, val signedIn: Boolean)

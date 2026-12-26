@@ -10,3 +10,7 @@
 - The phone had it but hid it: a file reports after the screen last looked at the clock. Uploads lost their speed after each 5 MB part. Both fixed in `TransferManager`.
 - The transfer notification says it too, and now changes once a second also while a file moves fast.
 - Full run 17:12-17:24: app 603, screens 128, node-core 80, relay 105, desktop 177 (2 skipped), browser 435, builds, lint, artifacts, wording, secrets: all pass.
+- On the I2221 downloads were right, uploads had no time left: parts land together, seconds apart. `Trend` (last 20 s, waits included) is what the time left goes by now; `Pace` stays for the speed.
+- The notification lagged because a history of more than five counted as news at every step. `TransferNotificationPolicy.hasEnded` looks only at what is shown.
+- Full run 17:44-18:05: app 607, screens 128, node-core 80, relay 105, browser 435, desktop 177 (2 skipped), builds, lint, artifacts, wording, secrets: all pass. The desktop tests needed a second
+  run: the first broke off with a crash in `setRemoteDescription` of the WebRTC library, the one PR 81 is about.

@@ -49,7 +49,7 @@ object Words {
     /** All that moves, in one line: "12 files · 3 minutes left · 4 MB/s". The time only when every size is known. */
     fun moving(rows: List<Moving>, files: Int): String {
         val speed = rows.sumOf { it.speed }
-        val time = if (rows.any { it.toGo == null }) "" else left(rows.sumOf { it.toGo ?: 0 }, speed)
+        val time = if (rows.any { it.toGo == null }) "" else left(rows.sumOf { it.toGo ?: 0 }, rows.sumOf { it.pace })
         return listOf(files(files) + if (time.isEmpty()) " left" else "", time, if (speed > 0) "${size(speed)}/s" else "").filter { it.isNotEmpty() }.joinToString(" · ")
     }
 

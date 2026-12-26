@@ -58,10 +58,10 @@ class UploadNotificationManager(context: Context) {
             if (job == null) job = scope.launch {
                 // Null until the first render in this process: saved history is then a baseline, not news.
                 var previous: Map<String, TransferItem>? = null
+                var counted = 0
 
                 fun render(snapshot: TransferSnapshot) {
-                    // Bounded notifications; the summary counts all jobs and the screen shows every record.
-                    val visible = (snapshot.active.take(5) + snapshot.history.take(5)).associateBy { it.id }
+                    val visible = TransferNotificationPolicy.shown(snapshot)
                     if (!NotificationManagerCompat.from(app).areNotificationsEnabled()) {
                         // Outcomes that happen while notifications are off are not replayed later.
                         previous = visible
@@ -96,10 +96,12 @@ class UploadNotificationManager(context: Context) {
                             }
                             manager.notify(TAG_PREFIX + item.id, 0, builder.build())
                         }
-                        if (snapshot.active.isNotEmpty()) manager.notify("native-transfers", SUMMARY_ID, NotificationCompat.Builder(app, CHANNEL_ID)
+                        // Android drops posts when there are many, so the same words aren't posted again.
+                        if (snapshot.active.isNotEmpty() && snapshot.active.size != counted) manager.notify("native-transfers", SUMMARY_ID, NotificationCompat.Builder(app, CHANNEL_ID)
                             .setSmallIcon(R.drawable.ic_stat_weather_busy).setContentTitle("Enablit")
                             .setContentText("${snapshot.active.size} ${if (snapshot.active.size == 1) "file" else "files"} moving · Open Activity for details")
                             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).setGroup("native-transfers").setGroupSummary(true).build())
+                        counted = snapshot.active.size
                         previous = visible
                     } catch (_: SecurityException) {
                         // Notification permission can be revoked between the enabled check and notify.
@@ -110,9 +112,7 @@ class UploadNotificationManager(context: Context) {
 
                 // Progress once a second, however often it changes: a wait for a quiet moment never ends while a file moves
                 // fast. What has ended is said at once.
-                val ended = TransferManager.snapshot.filter { snapshot ->
-                    snapshot.items.any { it.status.terminal && previous?.get(it.id)?.status != it.status }
-                }
+                val ended = TransferManager.snapshot.filter { TransferNotificationPolicy.hasEnded(previous, it) }
                 merge(TransferManager.snapshot.sample(1_000), ended).collect { snapshot -> render(snapshot) }
             }
         }
@@ -154,6 +154,17 @@ internal fun progressText(item: TransferItem, now: Long): String = listOfNotNull
  */
 internal object TransferNotificationPolicy {
     const val RECENT_MS = 15 * 60_000L
+
+    /** Bounded notifications; the summary counts all jobs and the screen shows every record. */
+    fun shown(snapshot: TransferSnapshot): Map<String, TransferItem> =
+        (snapshot.active.take(5) + snapshot.history.take(5)).associateBy { it.id }
+
+    /**
+     * Whether a transfer has ended since the last render. Only among those that are shown: older ones never are, and
+     * counted as news they made every step of a moving file a render, more than Android accepts (phone test 2026-12-26).
+     */
+    fun hasEnded(previous: Map<String, TransferItem>?, snapshot: TransferSnapshot): Boolean =
+        shown(snapshot).values.any { it.status.terminal && previous?.get(it.id)?.status != it.status }
 
     fun toPost(previous: Map<String, TransferItem>?, visible: Collection<TransferItem>, now: Long): List<TransferItem> =
         if (previous == null) visible.filter { !it.status.terminal || now - it.lastUpdateMs in 0..RECENT_MS }

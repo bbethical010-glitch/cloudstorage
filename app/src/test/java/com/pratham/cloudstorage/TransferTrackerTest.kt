@@ -138,10 +138,8 @@ class TransferTrackerTest {
 
     /** A screen's clock is up to a second behind the file: that hid the speed and the time left (phone test 2026-12-26). */
     @Test fun aScreenThatLooksAtTheClockOnceASecondStillKnowsTheSpeed() {
-        val item = TransferItem("id", "film", 10, 100, true, lastUpdateMs = 5_900, speedBps = 7)
-        assertEquals(7L, item.recentSpeed(5_000)); assertEquals(7L, item.steadySpeed(5_000))
-        assertEquals("parts of a file on a slow connection", 7L, item.steadySpeed(5_900 + 12_000)); assertEquals(0L, item.recentSpeed(5_900 + 12_000))
-        assertEquals(0L, item.steadySpeed(5_900 + 15_001)); assertEquals(0L, item.copy(status = TransferStatus.VERIFYING).steadySpeed(5_900))
+        val item = TransferItem("id", "film", 10, 100, true, lastUpdateMs = 5_900, speedBps = 7, steadyBps = 8)
+        assertEquals(7L, item.recentSpeed(5_000)); assertEquals(8L, item.steadySpeed(5_000)); assertEquals(0L, item.recentSpeed(5_900 + 12_000))
     }
 
     /** After each part of an upload it waits for a moment; the speed must not start over with every part. */
@@ -152,11 +150,55 @@ class TransferTrackerTest {
         repeat(30) { part ->
             tracker.phase("id", TransferStatus.ACTIVE)
             repeat(5) { now += 100; sent += 1_000_000; tracker.updateProgress("id", sent) }
-            if (part > 2) seen += tracker.getActiveTransfers().single().steadySpeed(now)
+            if (part > 2) seen += tracker.getActiveTransfers().single().recentSpeed(now)
             tracker.phase("id", TransferStatus.WAITING)
-            assertEquals(0L, tracker.getActiveTransfers().single().steadySpeed(now))
         }
         assertTrue("$seen", seen.all { it in 9_000_000..11_000_000 })
+    }
+
+    /** As seen on a phone (2026-12-26): two parts of 5 MB land within half a second, then nothing for 10 seconds or more. */
+    @Test fun anUploadWhosePartsLandSecondsApartStillHasATimeLeft() {
+        var now = 0L; val tracker = TransferTracker { now }
+        val uploads = { tracker.getActiveTransfers().single() }
+        tracker.startTransfer("id", "film", 500_000_000, false, initialStatus = TransferStatus.WAITING)
+        var sent = 0L; val seen = mutableListOf<Long>()
+        for (gap in listOf(10, 11, 9, 14, 10, 10, 12, 8, 10, 10)) {
+            repeat(gap) { now += 1000; if (sent > 0) seen += uploads().steadySpeed(now) } // A screen looks once a second.
+            repeat(2) {
+                tracker.phase("id", TransferStatus.ACTIVE); tracker.updateProgress("id", sent)
+                repeat(5) { now += 50; sent += 1_000_000; tracker.updateProgress("id", sent) }
+                tracker.phase("id", TransferStatus.WAITING); tracker.updateProgress("id", sent)
+            }
+        }
+        assertTrue("$seen", seen.size > 80 && seen.all { it in 700_000..1_300_000 })
+        assertEquals("nobody sends any more", 0L, uploads().steadySpeed(now + 30_001))
+        now += 120_001; tracker.phase("id", TransferStatus.ACTIVE); tracker.updateProgress("id", sent)
+        assertEquals("not the speed from before a real wait", 0L, uploads().steadySpeed(now))
+        tracker.phase("id", TransferStatus.VERIFYING); assertEquals(0L, uploads().steadySpeed(now))
+    }
+
+    /** Counted from the last part only, two parts that land together would look very fast. */
+    @Test fun aSlowConnectionIsNotTakenForAFastOne() {
+        var now = 0L; val tracker = TransferTracker { now }
+        tracker.startTransfer("id", "film", 500_000_000, false, initialStatus = TransferStatus.WAITING)
+        var sent = 0L
+        repeat(5) {
+            now += 40_000
+            repeat(2) {
+                tracker.phase("id", TransferStatus.ACTIVE); tracker.updateProgress("id", sent)
+                repeat(10) { now += 100; sent += 500_000; tracker.updateProgress("id", sent) }
+                tracker.phase("id", TransferStatus.WAITING); tracker.updateProgress("id", sent)
+            }
+            val speed = tracker.getActiveTransfers().single().steadySpeed(now)
+            assertTrue("$speed", speed in 150_000..350_000)
+        }
+    }
+
+    @Test fun whatAnUploadAlreadyHadIsNotItsSpeed() {
+        var now = 0L; val tracker = TransferTracker { now }
+        tracker.startTransfer("id", "film", 1_000_000_000, false); tracker.updateProgress("id", 600_000_000)
+        now += 5_000; tracker.updateProgress("id", 605_000_000)
+        assertEquals(1_000_000L, tracker.getActiveTransfers().single().steadySpeed(now))
     }
 
     @Test fun clearHistoryDoesNotCancelActiveWorkAndTerminalHistoryIsBounded() {

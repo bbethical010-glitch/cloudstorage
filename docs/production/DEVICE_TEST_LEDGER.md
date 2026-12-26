@@ -1702,9 +1702,13 @@ How it works: [PHONE_LAYOUT](PHONE_LAYOUT.md). Test files only in an own subfold
 - [ ] TURN on a good connection: its speed (about 150 KB/s here, on a line losing up to a quarter of its packets, so no fair figure), and reconnecting after an outage: the next
   try fell into the outage (`FAIL_SIGNAL_TIMEOUT`) and it did not come back within the four minutes watched.
 - [ ] TURN with phone and computer on two networks, not forced.
-- **Time left, 2026-12-26 (tests pass, not tried on a device yet).** The console had none; the phone had it, but it was hidden almost always while a file moved, because the
+- **Time left, 2026-12-26 17:28-17:46, I2221, over the relay, on a line losing about a quarter of its packets.** The console had none; the phone had it, but it was hidden almost always while a file moved, because the
   file reported after the screen last looked at the clock (`recentSpeed`). An upload also lost its speed after each 5 MB part, and the notification waited for a quiet moment to change.
-- [ ] Time left stays in sight on the phone (Activity and the notification) and in the browser (corner box, Speed, each row): a download, an upload of over 100 MB, three files at once.
+- [x] Two downloads of 84 MB at once: **PASS**. The time left was there in every look, in Activity and in the notification; it said 3 minutes and took 3:18. SHA-256 equal.
+- [x] Uploads of 42-63 MB: **FAIL** at first, **PASS** with `31de40e1…`. Their parts land at once, 10 to 30 seconds apart, and the time left was gone in between; it now goes by the
+  last 20 seconds, waits included. Four uploads, SHA-256 equal.
+- [x] The notification kept an old number: with more than five finished files in the list every step of a moving file was posted, and Android dropped posts. **PASS** after the fix: the same as Activity.
+- [ ] The browser's side (corner box, Speed, each row), once the new page is live.
 - [ ] The same in the computer app, once a new version of it is out.
 - [ ] With the new page live: Stop during a download over the relay says so on the page; one that breaks over the relay goes on.
 
