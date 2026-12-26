@@ -141,6 +141,8 @@ class DirectDevice(
         private fun signal(servers: List<Map<String, String>>, library: DirectCaller) {
             val opened = client.newWebSocket(Request.Builder().url(address).build(), object : WebSocketListener() {
                 override fun onMessage(webSocket: WebSocket, text: String) {
+                    // The first word can be here before [newWebSocket] has returned; without this the offer would go nowhere, and nobody would notice for a quarter of a minute.
+                    synchronized(this@Link) { if (over) return; socket = webSocket }
                     try { heard(JsonParser.parseString(text).asJsonObject, servers, library) }
                     catch (error: RuntimeException) { DebugEventLogger.failure("DIRECT_LINK_SIGNAL", error); end("SIGNAL") }
                 }

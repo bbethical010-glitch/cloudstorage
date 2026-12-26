@@ -31,6 +31,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.WebSocketListener
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -46,6 +49,10 @@ import kotlin.test.assertTrue
 /** Files straight from one computer to another: a whole cloud and the real relay, with a link that breaks when it is told to. */
 class DirectWayTest {
     @get:Rule val temporary = TemporaryFolder()
+    /** On GitHub's slow machines one of these fails now and then; the log says at which step. */
+    @get:Rule val saying = object : org.junit.rules.TestWatcher() {
+        override fun failed(why: Throwable, test: org.junit.runner.Description) = println("The log ends:\n" + DebugEventLogger.events.value.takeLast(80).joinToString("\n"))
+    }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val closing = mutableListOf<AutoCloseable>()
     private val pen by lazy { temporary.newFolder("PEN").canonicalFile }
@@ -58,7 +65,7 @@ class DirectWayTest {
 
     private fun waitFor(what: String, done: () -> Boolean) { val until = System.nanoTime() + 30_000_000_000; while (!done()) { check(System.nanoTime() < until) { "Waited for $what" }; Thread.sleep(10) } }
 
-    private fun other(engine: () -> DirectEngine?, caller: () -> DirectCaller?, quietMs: Long = 1_200, pausesMs: List<Long> = listOf(60_000)): OtherCloud {
+    private fun other(engine: () -> DirectEngine?, caller: () -> DirectCaller?, quietMs: Long = 1_200, pausesMs: List<Long> = listOf(60_000), signals: OkHttpClient = OkHttpClient()): OtherCloud {
         val relay = LocalRelay(temporary.root).also { closing += it }
         data = ComputerData.open(temporary.root.toPath().resolve("Enablit")) { TestSecret() }.also { closing += it }
         NodeSecurity.establishLocalOwner(data.accounts, "owner", "correct horse battery")
@@ -75,7 +82,7 @@ class DirectWayTest {
         waitFor("the internet") { node.state.value.tunnel == TunnelStatus.Connected }
         val id = data.signer.identity().nodeId
         val token = OtherCloud(relay.url, id).signIn("owner", "correct horse battery").token
-        way = DirectDevice(relay.url, id, caller, { emptyList() }, scope, quietMs = quietMs, pausesMs = pausesMs).also { closing += it }
+        way = DirectDevice(relay.url, id, caller, { emptyList() }, scope, quietMs = quietMs, pausesMs = pausesMs, client = signals).also { closing += it }
         return OtherCloud(relay.url, id, token, pollMs = 50, direct = way)
     }
     private fun path(value: String = "") = CanonicalStoragePath.parse(value)
@@ -116,6 +123,13 @@ class DirectWayTest {
         assertEquals(1, TransferManager.snapshot.value.items.count { it.filename == "film.mp4" }); assertEquals(1, TransferManager.snapshot.value.items.count { it.filename == "sent.mp4" })
         assertEquals(TransferStatus.COMPLETED, TransferManager.snapshot.value.items.first { it.filename == "sent.mp4" }.status)
         assertTrue(data.cache.toFile().walk().none { it.name.startsWith("upload_") })
+    }
+
+    /** On a busy computer the online service's first word can be there before the app goes on after asking for it. */
+    @Test fun `a link is made at once when the online service answers sooner than expected`() = runBlocking {
+        val hurried = object : OkHttpClient() { override fun newWebSocket(request: Request, listener: WebSocketListener) = super.newWebSocket(request, listener).also { Thread.sleep(500) } }
+        val wire = Wire(); other({ wire }, { wire }, signals = hurried)
+        assertTrue(way.wait(5_000, insist = true)); assertEquals(1, wire.made.get())
     }
 
     @Test fun `a link that breaks costs no byte and is used again`() = runBlocking {
