@@ -2,6 +2,7 @@ package com.pratham.cloudstorage.desktop.app
 
 import com.google.gson.JsonParser
 import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.ProblemKind
 import com.pratham.cloudstorage.AuditLogger
 import com.pratham.cloudstorage.DebugEventLogger
 import com.pratham.cloudstorage.desktop.ControlService
@@ -58,7 +59,7 @@ class AppModelTest {
     @Volatile private var network = true
     /** How much later it is for the check-ins. */
     @Volatile private var later = 0L
-    @Volatile private var looking = false; private val told = java.util.concurrent.CopyOnWriteArrayList<String>()
+    @Volatile private var looking = false; @Volatile private var shown = true; private val told = java.util.concurrent.CopyOnWriteArrayList<String>()
     /** What the system says when it is asked whether the owner sits here, and how often it was. */
     @Volatile private var owner: () -> OwnerAnswer = { OwnerAnswer.YES }; @Volatile private var asked = 0
     private var copied: String? = null; private var hidden = 0; private var ended = 0
@@ -68,6 +69,7 @@ class AppModelTest {
         override fun pickFolder(done: (Path?) -> Unit) = done(null)
         override fun copy(text: String) { copied = text }
         override val inFront get() = looking
+        override val onScreen get() = shown
         override fun tell(title: String, line: String) { told += title }
         override fun hide() { hidden++ }
         override fun end() { ended++ }
@@ -88,11 +90,11 @@ class AppModelTest {
     }
 
     private fun relay() = LocalRelay(temporary.root).also { closing += it::close }.url
-    private fun model(relay: String, secret: SecretSlot? = null, ejector: EjectResult = EjectResult.SAFE_TO_UNPLUG, giveUp: Long = 60_000, control: String? = null, version: String = "from source"): AppModel {
+    private fun model(relay: String, secret: SecretSlot? = null, ejector: EjectResult = EjectResult.SAFE_TO_UNPLUG, giveUp: Long = 60_000, control: String? = null, version: String = "from source", atLogin: Boolean = false): AppModel {
         stick.mkdirs().let { File(stick, "Photos").mkdirs(); File(stick, "Photos/beach.jpg").writeText("sun"); File(stick, "note.txt").writeText("hello") }
         val usual = AppMode.practice(File(temporary.root, "practice"), relay)
         val mode = AppMode(true, usual.folder, secret?.let { { _: Path -> it } } ?: usual.key, relay, usual.drives, { ejector }, null, control, usual.devicesKey, usual.downloads, { asked++; owner() })
-        return AppModel(mode, window, ui.asCoroutineDispatcher(), { network }, readMs = 0, awakeMs = 50, giveUpMs = giveUp, times = TellTimes(longMs = 0, quietMs = 200, goneMs = 300), checkMs = 100, version = version, clock = { System.currentTimeMillis() + later }).also { closing += it::shutDown; it.on { open() } }
+        return AppModel(mode, window, ui.asCoroutineDispatcher(), { network }, readMs = 0, awakeMs = 50, giveUpMs = giveUp, times = TellTimes(longMs = 0, quietMs = 200, goneMs = 300), checkMs = 100, version = version, clock = { System.currentTimeMillis() + later }).also { closing += it::shutDown; it.on { open(atLogin) } }
     }
     private fun <T> AppModel.on(work: AppModel.() -> T): T = ui.submit<T> { work() }.get()
     private fun AppModel.waitFor(what: String, seconds: Long = 40, done: View.() -> Boolean) {
@@ -224,7 +226,7 @@ class AppModelTest {
         app.on { move(view.chosen, "Photos") }; app.waitFor("one to stay") { toast?.text?.startsWith("1 of 2 moved. That folder already has") == true && toast?.problem != null && !choosing }
         assertEquals("hello", File(stick, "note.txt").readText()); assertEquals("another", File(stick, "Photos/note.txt").readText()); assertEquals(700_000, File(stick, "Photos/big.bin").length())
         app.waitFor("it to be gone here") { shows("Photos", "Work", "note.txt") || shows("Work", "Photos", "note.txt") }; val note = file("note.txt")
-        app.on { ask(Ask.Move(listOf(note))); move(listOf(note), "Photos") }; app.waitFor("why not") { askProblem == "That folder already has something with this name." }
+        app.on { ask(Ask.Move(listOf(note))); move(listOf(note), "Photos") }; app.waitFor("why not") { askProblem?.text == "That folder already has something with this name." }
         app.on { ask(null); chooseAll(view.files.orNull!!.files.filter { it.name != "Photos" }); toBin(view.chosen) }; app.waitFor("both in the Bin") { shows("Photos") && !choosing }
         app.on { openFolder("Photos"); showPictures(true); choosing(true) }; assertTrue(app.view.choosing); app.on { go(Page.HOME) }; assertFalse(app.view.choosing)
 
@@ -267,8 +269,8 @@ class AppModelTest {
     @Test fun `a forgotten password is replaced at this computer, and the people stay`() {
         val app = model(relay()); app.setUp(); app.goOn(); val link = app.view.link!!
         app.on { ask(Ask.Invite); invite("Priya", 0) }; app.waitFor("the invitation") { ask is Ask.Invited }; val priya = (app.view.ask as Ask.Invited).password
-        app.on { ask(Ask.NewPassword); newPassword("short", "short") }; app.waitFor("at least 8") { askProblem?.contains("8 characters") == true }
-        app.on { newPassword("another long one", "another long two") }; app.waitFor("the same twice") { askProblem?.startsWith("The two aren’t") == true }; assertEquals(0, asked); assertEquals(200, signIn(link, "maya", PASSWORD))
+        app.on { ask(Ask.NewPassword); newPassword("short", "short") }; app.waitFor("at least 8") { askProblem?.text?.contains("8 characters") == true }
+        app.on { newPassword("another long one", "another long two") }; app.waitFor("the same twice") { askProblem?.text?.startsWith("The two aren’t") == true }; assertEquals(0, asked); assertEquals(200, signIn(link, "maya", PASSWORD))
         app.on { newPassword("another long one", "another long one") }; app.waitFor("the new one") { toast?.text == "Your new password is set" && ask == null }; app.waitFor("the old one to be over") { signIn(link, "maya", PASSWORD) == 401 } // It is away for a moment first.
         assertEquals(link, app.view.link); assertEquals(200, signIn(link, "maya", "another long one")); assertEquals(200, signIn(link, "Priya", priya))
         assertEquals(setOf("Maya", "Priya"), app.view.people.map { it.name }.toSet()); app.on { go(Page.FILES) }; app.waitFor("the files") { files.orNull?.files?.isNotEmpty() == true }
@@ -278,8 +280,8 @@ class AppModelTest {
     @Test fun `without a proof from the computer a forgotten password stays`() {
         val app = model(relay()); app.setUp(); app.goOn(); val link = app.view.link!!; val new = "another long one"
         fun View.still() = phase == Phase.ON && toast?.text != "Your new password is set"
-        owner = { OwnerAnswer.NO }; app.on { ask(Ask.NewPassword); newPassword(new, new) }; app.waitFor("no") { askProblem?.contains("couldn’t confirm") == true && !working }; assertTrue(app.on { view.ask == Ask.NewPassword && view.still() })
-        owner = { OwnerAnswer.NO_PASSWORD }; app.on { newPassword(new, new) }; app.waitFor("nothing to prove it with") { askProblem?.startsWith("Your computer has no password") == true && !working }; assertTrue(app.on { view.still() })
+        owner = { OwnerAnswer.NO }; app.on { ask(Ask.NewPassword); newPassword(new, new) }; app.waitFor("no") { askProblem?.text?.contains("couldn’t confirm") == true && !working }; assertTrue(app.on { view.ask == Ask.NewPassword && view.still() })
+        owner = { OwnerAnswer.NO_PASSWORD }; app.on { newPassword(new, new) }; app.waitFor("nothing to prove it with") { askProblem?.text?.startsWith("Your computer has no password") == true && !working }; assertTrue(app.on { view.still() })
         owner = { throw java.io.IOException("The Mac couldn't ask who it is (-1004)") }; app.on { newPassword(new, new) }; app.waitFor("what can be reported") { toast?.problem?.code == "PASSWORD_NEW IOException" && !working }; assertTrue(app.on { view.still() })
         // Closed while the system still asks: a yes comes too late.
         val answer = java.util.concurrent.CountDownLatch(1); owner = { answer.await(); OwnerAnswer.YES }
@@ -440,11 +442,36 @@ class AppModelTest {
     @Test fun `a report is written down here only, without paths or names of files`() {
         val app = model("http://127.0.0.1:1"); app.setUp()
         DebugEventLogger.log("TEST opened /Users/maya/Secret plan.txt")
-        app.on { ask(Ask.Report(AppProblem("Couldn't open", "FILE_OPEN"))); sendReport((view.ask as Ask.Report).problem, "It failed for C:\\Users\\maya\\tax.pdf", withComputer = false) }
+        app.on { ask(Ask.Report(AppProblem("Couldn't open", "FILE_OPEN"))); sendReport((view.ask as Ask.Report).apply { draft.note = "It failed for C:\\Users\\maya\\tax.pdf"; draft.withComputer = false }) }
         app.waitFor("thanks") { ask is Ask.ReportDone }; assertEquals(Reports.Outcome.SAVED, assertIs<Ask.ReportDone>(app.view.ask).outcome)
+        val done = app.view.ask as Ask.ReportDone; assertTrue(done.of.draft.id.take(8) in done.text)
         val text = File(temporary.root, "practice/data/reports").listFiles()!!.single().readText(); val report = JsonParser.parseString(text).asJsonObject
-        assertTrue(report["id"].asString.matches(Regex("[0-9a-f]{32}"))); assertEquals("error", report["kind"].asString); assertFalse(report.has("device"))
+        assertTrue(report["id"].asString.matches(Regex("[0-9a-f]{32}"))); assertEquals(done.of.draft.id, report["id"].asString); assertEquals("error", report["kind"].asString); assertFalse(report.has("device"))
         assertFalse("Secret" in text || "tax.pdf" in text || "maya" in text, text)
+    }
+
+    @Test fun `the log can be saved as a file to send another way, and emptied`() {
+        val app = model("http://127.0.0.1:1"); app.setUp()
+        app.on { saveLog("one\ntwo") }; app.waitFor("the file") { toast?.text?.startsWith("Saved in Downloads: Enablit log ") == true }
+        app.on { view.toast = null; saveLog("three") }; app.waitFor("another file") { toast?.text?.contains("(2)") == true }
+        assertEquals(setOf("one\ntwo", "three"), File(temporary.root, "practice/downloads").listFiles()!!.map { it.readText() }.toSet())
+        app.on { clearLog() }; assertTrue(DebugEventLogger.events.value.size < 5)
+    }
+
+    /** What broke while nobody looked is asked about once at the next start, and it goes into the report with the log from then. */
+    @Test fun `what went wrong last time is asked about once`() {
+        val crash = AppProblem("Something went wrong", "CRASH IllegalStateException", ProblemKind.CRASH, 1_700_000_000_000)
+        val first = model("http://127.0.0.1:1"); first.setUp(); DebugEventLogger.log("TEST_BEFORE_IT_BROKE"); first.crashed(crash); first.shutDown(); DebugEventLogger.clear()
+        // Started with the computer, the window hidden: the cloud goes on, and the question waits until someone looks.
+        shown = false
+        val second = model("http://127.0.0.1:1", atLogin = true); second.waitFor("the cloud to start") { stage is Stage.Waking }; Thread.sleep(1_200); assertNull(second.view.ask)
+        second.on { turnOff() }; shown = true
+        second.waitFor("the question") { ask is Ask.Crashed }
+        second.on { problem((view.ask as Ask.Crashed).problem); sendReport(view.ask as Ask.Report) }; second.waitFor("thanks") { ask is Ask.ReportDone }
+        val report = JsonParser.parseString(File(temporary.root, "practice/data/reports").listFiles()!!.single().readText()).asJsonObject
+        assertEquals("crash", report["kind"].asString); assertEquals(1_700_000_000_000, report["happenedAt"].asLong); assertTrue("TEST_BEFORE_IT_BROKE" in report["logs"].asString)
+        second.shutDown()
+        val third = model("http://127.0.0.1:1"); third.waitFor("the start screen") { phase == Phase.OFF }; Thread.sleep(1_200); assertNull(third.view.ask)
     }
 
     private companion object { const val PASSWORD = "sunny-beach-42" }

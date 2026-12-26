@@ -13,6 +13,7 @@ import com.pratham.cloudstorage.KeyValueStore
 import com.pratham.cloudstorage.ListOrder
 import com.pratham.cloudstorage.NodeSecurity
 import com.pratham.cloudstorage.OtherCloudProblem
+import com.pratham.cloudstorage.ProblemKind
 import com.pratham.cloudstorage.StorageRefusal
 import com.pratham.cloudstorage.TransferItem
 import com.pratham.cloudstorage.TransferManager
@@ -28,6 +29,7 @@ import com.pratham.cloudstorage.desktop.drives.DriveState
 import com.pratham.cloudstorage.desktop.drives.EjectResult
 import com.pratham.cloudstorage.desktop.host.CheckIns
 import com.pratham.cloudstorage.desktop.host.ComputerNode
+import com.pratham.cloudstorage.desktop.host.InDownloads
 import com.pratham.cloudstorage.desktop.host.NodeState
 import com.pratham.cloudstorage.desktop.host.Service
 import com.pratham.cloudstorage.desktop.host.Updates
@@ -67,6 +69,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
+import java.nio.file.Paths
 import java.security.SecureRandom
 
 /** What the window itself does for the model: it has the system's file window and clipboard. */
@@ -107,6 +110,7 @@ class AppModel(
     val view = View().apply { mac = ThisComputer.mac }
     private val scope = CoroutineScope(SupervisorJob() + ui)
     private val reports = Reports(mode.folder.resolve("reports"), mode.reportsTo)
+    private val lastCrash = LastCrash(mode.folder.resolve(ComputerData.LAST_RUN))
 
     private var data: ComputerData? = null
     private var node: ComputerNode? = null
@@ -159,6 +163,7 @@ class AppModel(
                 showUpdate()
                 far.begin()
                 watch()
+                askAboutCrash()
                 if (opened.first && opened.second) {
                     view.phase = Phase.OFF
                     if (atLogin) { wanted = true; turnOn() } else rest()
@@ -468,12 +473,12 @@ class AppModel(
                 else { finding?.cancel(); view.ask = null; view.folder = ""; if (view.phase == Phase.ON) refreshFiles() else settle() }
             } catch (stopped: CancellationException) { throw stopped } catch (refused: DriveNotHostable) {
                 DebugEventLogger.log("DRIVE_REFUSED ${refused.reason}")
-                view.setupProblem = when (refused.reason) {
+                view.setupProblem = Wrong(when (refused.reason) {
                     DriveNotHostable.Reason.NO_IDENTITY -> "Enablit can’t tell this drive from others, so it can’t keep it online safely. Try another drive."
                     DriveNotHostable.Reason.WHOLE_SYSTEM_DISK -> "That’s your whole computer. Pick one folder in it."
                     DriveNotHostable.Reason.SYSTEM_FOLDER -> "Your computer needs that folder for itself. Pick another one."
                     DriveNotHostable.Reason.NOT_ON_DRIVE -> "That folder can’t go online. Pick another one."
-                }
+                }, problem("A drive or folder can't be used", "DRIVE_REFUSED ${refused.reason}"))
             } catch (failure: Exception) { say("That drive couldn’t be used", "DRIVE_CHOOSE", failure) } finally { view.working = false }
         }
     }
@@ -511,7 +516,9 @@ class AppModel(
     override fun ask(what: Ask?) {
         view.askProblem = null
         if (what == Ask.PickDrive) { view.setupProblem = null; view.found = emptyList(); watchDrivesForSetup() } else if (view.ask == Ask.PickDrive) finding?.cancel()
-        if (what is Ask.Report) DebugEventLogger.log("REPORT_ASKED code=${what.problem.code}")
+        val was = view.ask
+        if (was is Ask.Crashed) dismissed(was.problem)
+        if (what is Ask.Report) { DebugEventLogger.log("REPORT_ASKED code=${what.problem.code}"); dismissed(what.problem) }
         view.ask = what
     }
 
@@ -638,8 +645,8 @@ class AppModel(
         scope.launch {
             try { act(); if (view.ask === asked) view.ask = then; if (done != null) view.toast = Toast(done) }
             catch (stopped: CancellationException) { throw stopped }
-            catch (typed: Typed) { view.askProblem = typed.message }
-            catch (no: FarProblem) { if (no.typed) view.askProblem = "${no.says.title}. ${no.says.why}" else { if (view.ask === asked && asked !is FarAsk.SignIn && asked != FarAsk.Add) view.ask = null; far.saidNo(no, "", code, failed.replace("’", "'")) } }
+            catch (typed: Typed) { wrong(code, typed.message.orEmpty()) }
+            catch (no: FarProblem) { if (no.typed) view.askProblem = Wrong("${no.says.title}. ${no.says.why}", problem(failed.replace("’", "'"), "$code ${no.code}")) else { if (view.ask === asked && asked !is FarAsk.SignIn && asked != FarAsk.Add) view.ask = null; far.saidNo(no, "", code, failed.replace("’", "'")) } }
             catch (failure: Exception) { if (view.ask === asked) view.ask = null; say(failed, code, failure) }
             finally { view.working = false }
         }
@@ -891,9 +898,9 @@ class AppModel(
         scope.launch {
             try {
                 when {
-                    wanted.isEmpty() -> view.askProblem = "Type a name first."
-                    wanted.length > 64 || wanted.any { it.isISOControl() } -> view.askProblem = "That name is too long."
-                    view.people.any { it.name.equals(wanted, ignoreCase = true) } || wanted.equals(view.owner, true) -> view.askProblem = "Someone with this name can already open your drive."
+                    wanted.isEmpty() -> wrong("PERSON_ADD", "Type a name first.")
+                    wanted.length > 64 || wanted.any { it.isISOControl() } -> wrong("PERSON_ADD", "That name is too long.")
+                    view.people.any { it.name.equals(wanted, ignoreCase = true) } || wanted.equals(view.owner, true) -> wrong("PERSON_ADD", "Someone with this name can already open your drive.")
                     else -> { accounts { NodeSecurity.createProfile(it, wanted, ROLES[right], password) }; save { putString(SEEN, (seen() - wanted.lowercase()).joinToString("\n")) }
                         did(Mission.SHARE); view.ask = Ask.Invited(wanted, password) }
                 }
@@ -990,18 +997,51 @@ class AppModel(
         DebugEventLogger.failure(code, failure)
         view.toast = Toast(text, problem(text.replace("’", "'").replace(Regex("^.* wasn't (invited|removed)$"), "A person wasn't $1"), "$code ${reason(failure)}"))
     }
-    override fun previewReport(problem: AppProblem, note: String, withComputer: Boolean) { view.ask = Ask.ReportText(problem, reports.compose(problem, note, withComputer, page()).readable()) }
+    /** [text] is one of the app's own sentences, never with a name in it. Its first words tell one from the other in the code. */
+    private fun wrong(code: String, text: String) {
+        view.askProblem = Wrong(text, problem(text.replace("’", "'"), "$code " + text.uppercase().replace(Regex("[^A-Z0-9 ]"), "").trim().split(" ").take(6).joinToString("_")))
+    }
+
+    private fun composed(report: Ask.Report) = reports.compose(report.problem, report.draft.note, report.draft.withComputer, page(), report.draft.id)
+    override fun previewReport(report: Ask.Report) { view.ask = Ask.ReportText(report, composed(report).readable()) }
     /** When the window can't be drawn. Not on the window's thread. */
     fun reportNow(problem: AppProblem) { runCatching { reports.send(reports.compose(problem, "", true, page())) }.onFailure { DebugEventLogger.failure("REPORT", it) } }
-    override fun sendReport(problem: AppProblem, note: String, withComputer: Boolean) {
+    override fun sendReport(report: Ask.Report) {
         if (view.working) return
         view.working = true
         scope.launch {
-            val report = reports.compose(problem, note, withComputer, page())
-            val outcome = withContext(Dispatchers.IO) { runCatching { reports.send(report) }.onFailure { DebugEventLogger.failure("REPORT", it) }.getOrDefault(Reports.Outcome.FAILED) }
-            view.working = false; view.ask = Ask.ReportDone(outcome, report.reference)
+            val made = composed(report)
+            val outcome = withContext(Dispatchers.IO) { runCatching { reports.send(made) }.onFailure { DebugEventLogger.failure("REPORT", it) }.getOrDefault(Reports.Outcome.FAILED) }
+            view.working = false; view.ask = Ask.ReportDone(outcome, report, made.readable())
         }
     }
+    override fun clearLog() { DebugEventLogger.clear(); view.toast = Toast("The log is empty") }
+    override fun saveLog(text: String) { scope.launch {
+        try {
+            val place = withContext(Dispatchers.IO) {
+                val bytes = text.toByteArray(); val file = InDownloads(mode.downloads(), "Enablit log ${java.time.LocalDate.now()}.txt", bytes.size.toLong())
+                try { file.open().use { it.write(bytes) }; file.keep() } catch (failure: IOException) { DebugEventLogger.failure("LOG_SAVE", failure); file.drop(); throw failure }
+                file.place!!
+            }
+            view.toast = Toast("Saved in Downloads: ${Paths.get(place).fileName}", act = "Show it" to { system("SHOW_FILE", "The folder didn’t open") { ThisComputer.show(Paths.get(place)) } })
+        } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { say("The log couldn’t be saved", "LOG_SAVE", failure) }
+    } }
+
+    /** Something nothing else caught. From any thread. */
+    fun crashed(problem: AppProblem) { runCatching { lastCrash.note(problem, page()) }.onFailure { DebugEventLogger.failure("CRASH_NOTE", it) } }
+    override fun dismissed(problem: AppProblem) {
+        if (problem.kind == ProblemKind.CRASH) runCatching { lastCrash.forget() }.onFailure { DebugEventLogger.failure("CRASH_FORGET", it) }
+    }
+    /** Once the person sees the window and nothing else is going on. Nothing waits for it. */
+    private fun askAboutCrash() { scope.launch {
+        val found = withContext(Dispatchers.IO) { runCatching { lastCrash.begin() }.onFailure { DebugEventLogger.failure("CRASH_BEGIN", it) }.getOrNull() }
+        launch(Dispatchers.IO) { while (isActive) { runCatching { lastCrash.keepLog() }.onFailure { DebugEventLogger.failure("CRASH_LOG", it) }; delay(KEEP_LOG_MS) } }
+        if (found == null) return@launch
+        while (!quiet()) delay(500)
+        view.ask = Ask.Crashed(found)
+    } }
+    private fun quiet() = window.onScreen && view.welcomed && view.ask == null && view.toast == null && view.update?.needed != true &&
+        (view.phase == Phase.SETUP || view.phase == Phase.ON || view.phase == Phase.OFF && view.stage !is Stage.Waking && view.stage != Stage.Awake)
 
     // ---- The window and the end ----
 
@@ -1030,11 +1070,13 @@ class AppModel(
         runCatching { node?.stopAndWait() }.onFailure { DebugEventLogger.failure("STOP", it) }
         runCatching { if (awakeAsked) ThisComputer.stayAwake(false) }.onFailure { DebugEventLogger.failure("STAY_AWAKE", it) }
         scope.cancel()
+        runCatching { lastCrash.end() }.onFailure { DebugEventLogger.failure("CRASH_END", it) }
         runCatching { data?.close() }.onFailure { DebugEventLogger.failure("DATA_CLOSE", it) }
     }
 
     companion object {
         val ROLES = listOf("VIEWER", "EDITOR", "MANAGER")
+        private const val KEEP_LOG_MS = 5_000L
         private const val LOOK = "desktop_look"; private const val LOGIN = "desktop_at_login"; private const val AWAKE = "desktop_stay_awake"; private const val TELLS = "desktop_tells"
         private const val ORDER = "desktop_files_order"; private const val PICTURES = "desktop_files_pictures"
         private const val MISSIONS = "desktop_missions"; private const val DONE = "desktop_missions_done"; private const val SEEN = "desktop_seen_people"; private const val CLOSED = "desktop_closed_once"

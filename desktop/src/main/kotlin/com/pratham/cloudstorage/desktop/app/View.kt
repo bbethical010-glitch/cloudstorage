@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.ProblemKind
 import com.pratham.cloudstorage.ListOrder
 import com.pratham.cloudstorage.desktop.drives.DriveInfo
 import com.pratham.cloudstorage.desktop.host.NewVersion
@@ -85,10 +86,23 @@ sealed interface Ask {
     object Licences : Ask
     /** The download page is open in the browser; the rest happens outside this window. */
     object Updating : Ask
-    data class Report(val problem: AppProblem) : Ask
-    data class ReportText(val problem: AppProblem, val text: String) : Ask
-    data class ReportDone(val outcome: Reports.Outcome, val reference: String) : Ask
+    data class Report(val problem: AppProblem, val draft: ReportDraft = ReportDraft()) : Ask
+    /** The whole report, to read before it goes. [of] is what one comes back to. */
+    data class ReportText(val of: Report, val text: String) : Ask
+    data class ReportDone(val outcome: Reports.Outcome, val of: Report, val text: String) : Ask
+    /** At the next start, about what nobody could report when it happened. */
+    data class Crashed(val problem: AppProblem) : Ask
 }
+
+/** A report while it is written. It stays the same one, with the same words and number, while the person looks at what is sent, and when it has to be tried again. */
+class ReportDraft {
+    val id: String = java.util.UUID.randomUUID().toString().replace("-", "")
+    var note by mutableStateOf("")
+    var withComputer by mutableStateOf(true)
+}
+
+/** What is wrong with what someone typed or picked. It can be reported like every other error: the app may be the one that is wrong. */
+data class Wrong(val text: String, val problem: AppProblem)
 
 /** Said at the bottom of the window for a moment. With a [problem] it stays longer and can be reported. [act]: something to do about it. */
 data class Toast(val text: String, val problem: AppProblem? = null, val act: Pair<String, () -> Unit>? = null)
@@ -120,7 +134,7 @@ class View {
     /** The question that is open is being carried out. */
     var working by mutableStateOf(false)
     /** What is wrong with what was typed. */
-    var askProblem by mutableStateOf<String?>(null)
+    var askProblem by mutableStateOf<Wrong?>(null)
     var toast by mutableStateOf<Toast?>(null)
 
     var owner by mutableStateOf("")
@@ -132,7 +146,7 @@ class View {
     var step by mutableStateOf(SetupStep.WELCOME)
     var found by mutableStateOf<List<DriveInfo>>(emptyList())
     var pickedDrive by mutableStateOf<String?>(null)
-    var setupProblem by mutableStateOf<String?>(null)
+    var setupProblem by mutableStateOf<Wrong?>(null)
 
     var homeFolders by mutableStateOf<Loaded<List<HomeFolder>>>(Loaded.Loading)
     var moving by mutableStateOf<List<Moving>>(emptyList())
@@ -181,6 +195,10 @@ interface Acts {
     fun openSettings(open: Boolean) {}
     fun ask(what: Ask?) {}
     fun problem(problem: AppProblem) = ask(Ask.Report(problem))
+    /** For what shows no error. */
+    fun reportByHand() = problem(AppProblem("Reported by the owner", "MANUAL", ProblemKind.MANUAL))
+    /** The person closed an error that was said without reporting it. */
+    fun dismissed(problem: AppProblem) {}
     fun copyLink() {}
     fun copy(text: String, said: String) {}
     fun removeDrive() {}
@@ -273,8 +291,11 @@ interface Acts {
     fun laterUpdate() {}
     fun help() {}
     fun privacy() {}
-    fun previewReport(problem: AppProblem, note: String, withComputer: Boolean) {}
-    fun sendReport(problem: AppProblem, note: String, withComputer: Boolean) {}
+    fun previewReport(report: Ask.Report) {}
+    fun sendReport(report: Ask.Report) {}
+    /** Into the Downloads folder, to send it another way. */
+    fun saveLog(text: String) {}
+    fun clearLog() {}
     fun closeWindow() {}
     fun quit(sure: Boolean = false) {}
 }

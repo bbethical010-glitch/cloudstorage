@@ -19,7 +19,7 @@ class ErrorsCanBeReportedTest {
             Regex("Toast\\((\"[^\"]*\"|\\w+)\\)").findAll(file.readText()).map { it.groupValues[1] } + Regex("carryOut\\(\"\\w+\", \"[^\"]*\", (\"[^\"]*(?:\\\$\\{[^}]*}[^\"]*)?\")").findAll(file.readText()).map { it.groupValues[1] }
         }.toSet()
         val good = setOf("done", "said", "\"Sharing stopped\"", "\"Put back where it was\"", "\"Moved to the Bin\"", "\"Link copied. Send it to anyone.\"", "\"The Bin is empty\"", "\"Saved\"",
-            "\"\${person.name} can’t open your drive any more\"", "\"Your password is changed\"", "\"You have a new link\"", "\"Deleted\"", "\"Thank you\"", "\"Moved\"", "\"Your new password is set\"", "\"These are in your Downloads folder already\"", "\"Moved to the Bin of \${what.device.name}\"")
+            "\"\${person.name} can’t open your drive any more\"", "\"Your password is changed\"", "\"You have a new link\"", "\"Deleted\"", "\"The log is empty\"", "\"Thank you\"", "\"Moved\"", "\"Your new password is set\"", "\"These are in your Downloads folder already\"", "\"Moved to the Bin of \${what.device.name}\"")
         assertTrue((said - good).isEmpty(), "If this is good news, add it to the list; otherwise use say(...): ${said - good}")
         assertTrue("\"Sharing stopped\"" in said, "this test can't read the toasts any more")
     }
@@ -40,10 +40,11 @@ class ErrorsCanBeReportedTest {
         assertTrue(silent.isEmpty(), silent.joinToString("\n"))
     }
 
-    /** Red text said by hand is only for what someone just typed or picked; everything else needs a report. */
-    @Test fun `red text is only for something to type or pick again`() {
-        val red = app.walkTopDown().filter { it.extension == "kt" }.flatMap { file -> file.readLines().filter { Regex("\\bc\\.error\\b").containsMatchIn(it) }.map { "${file.name}: ${it.trim().take(46)}" } }.toList()
-        assertEquals(listOf("Dialogs.kt: if (problem != null) Say(problem, 14.5f, color", "SetupScreen.kt: view.setupProblem?.let { Say(it, 15f, color = "), red.sorted())
+    /** Red text always comes with its report, also when someone only typed something wrong: it may be the app that is wrong. */
+    @Test fun `red text can be reported too`() {
+        val red = app.walkTopDown().filter { it.extension == "kt" }.flatMap { file -> file.readLines().filter { Regex("\\bcolors?\\.error\\b|\\bc\\.error\\b").containsMatchIn(it) }.map { "${file.name}: ${it.trim().take(20)}" } }.toList()
+        assertEquals(listOf("Frame.kt: Say(wrong.text, 15f,"), red)
+        assertTrue("Report this problem" in text("Frame.kt").substringAfter("Say(wrong.text").take(260))
     }
 
     /** Each state of trouble has a way to report it. */

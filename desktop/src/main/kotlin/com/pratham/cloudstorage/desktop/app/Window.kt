@@ -137,7 +137,7 @@ fun runEnablit(atLogin: Boolean) {
             if (view.phase == Phase.ON || view.phase == Phase.OFF) Separator()
             Item("Open Enablit", onClick = window::show)
             if (view.phase == Phase.ON) Item("Turn off", onClick = { window.show(); model.turnOff() })
-            Item("Report a problem", onClick = { window.show(); model.problem(AppProblem("Reported by the owner", "MANUAL", ProblemKind.MANUAL)) })
+            Item("Report a problem", onClick = { window.show(); model.reportByHand() })
             Item("Quit", onClick = { if (view.moving.isNotEmpty()) window.show(); model.quit() })
         }
         CompositionLocalProvider(LocalWindowExceptionHandlerFactory provides trouble) { key(trouble.window) { Window(onCloseRequest = model::closeWindow, visible = window.open, title = "Enablit", state = rememberWindowState(size = DpSize(1080.dp, 700.dp)), icon = remember { SmallCloud(color = true) }) {
@@ -181,10 +181,12 @@ private class LastCatch(private val side: TheWindow, private val model: AppModel
 
     fun happened(failure: Throwable, inWindow: Boolean = false) {
         DebugEventLogger.failure("APP_CRASH", failure)
+        val problem = AppProblem("Something went wrong", "CRASH ${failure::class.simpleName}", ProblemKind.CRASH, System.currentTimeMillis())
+        // The window may be hidden or gone: then the next start asks.
+        model.crashed(problem)
         SwingUtilities.invokeLater {
             val now = System.nanoTime()
             if (inWindow) { close = if (now - last < 10_000_000_000) close + 1 else 1; last = now }
-            val problem = AppProblem("Something went wrong", "CRASH ${failure::class.simpleName}", ProblemKind.CRASH, System.currentTimeMillis())
             if (inWindow && close > 2) lastWord(problem)
             else { model.view.toast = Toast(problem.title, problem); if (inWindow) { model.view.ask = null; window++ } }
         }
@@ -195,6 +197,7 @@ private class LastCatch(private val side: TheWindow, private val model: AppModel
         asked = true
         val report = "Report and quit"
         val answer = JOptionPane.showOptionDialog(null, "Enablit can’t show its window. Your files are fine.", "Enablit", JOptionPane.DEFAULT_OPTION, JOptionPane.ERROR_MESSAGE, null, arrayOf(report, "Quit"), report)
+        model.dismissed(problem)
         if (answer == 0) thread(name = "report") { model.reportNow(problem); SwingUtilities.invokeLater(side::end) } else side.end()
     }
 }

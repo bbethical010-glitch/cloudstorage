@@ -69,6 +69,9 @@ private enum class Led { OFF, WAITING, ON }
 private class StageLook(val sky: Sky, val weather: WeatherState, val title: String, val line: String, val plugged: Boolean = true, val led: Led = Led.OFF,
                         val settings: Boolean = true, val act: @Composable (Acts) -> Unit = {})
 
+/** These have a report of their own, which says what is wrong. */
+private val Stage.trouble get() = this is Stage.DriveAway || this is Stage.FolderGone || this is Stage.NotAllowed || this is Stage.NoInternet || this is Stage.NeedsKey || this is Stage.DidNotWork
+
 private fun problemOf(title: String, code: String) = AppProblem(title, code, screen = "start")
 
 @Composable
@@ -186,9 +189,10 @@ fun StartScreen(view: View, acts: Acts) {
         if (look.settings && view.update != null) Btn("A new version is ready", acts::getUpdate, Modifier.align(Alignment.TopStart).padding(top = 16.dp, start = 20.dp).graphicsLayer {
             if (journey.way == Way.LEAVING) alpha = journey.piece(760, 400, FastOutSlowInEasing)
         }, BtnKind.LINK, size = 15f)
-        if (look.settings) Btn("Settings", { acts.openSettings(true) }, Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 20.dp).graphicsLayer {
-            if (journey.way == Way.LEAVING) alpha = journey.piece(760, 400, FastOutSlowInEasing)
-        }, BtnKind.LINK, size = 15f)
+        Row(Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 20.dp).graphicsLayer { if (journey.way == Way.LEAVING) alpha = journey.piece(760, 400, FastOutSlowInEasing) }) {
+            if (!view.stage.trouble && view.stage != Stage.Awake) Btn("Report a problem", acts::reportByHand, kind = BtnKind.LINK, size = 15f)
+            if (look.settings) Btn("Settings", { acts.openSettings(true) }, kind = BtnKind.LINK, size = 15f)
+        }
     }
 }
 

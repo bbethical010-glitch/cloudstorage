@@ -75,8 +75,6 @@ private fun Group(title: String, modifier: Modifier, rows: List<@Composable () -
 @Composable
 private fun Pair(left: @Composable (Modifier) -> Unit, right: @Composable (Modifier) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) { left(Modifier.weight(1f)); right(Modifier.weight(1f)) }
 
-private fun manual() = AppProblem("Reported by the owner", "MANUAL", ProblemKind.MANUAL)
-
 @Composable
 private fun KeepRunning(view: View, acts: Acts, modifier: Modifier) = Group("Keep it running", modifier, listOf(
     { Switch("Start with my computer", "So your cloud is on by itself", view.atLogin, acts::setAtLogin) }, { Switch("Keep my computer awake", "Your drive is offline while it sleeps", view.stayAwake, acts::setStayAwake) },
@@ -87,7 +85,7 @@ private fun You(view: View, acts: Acts, modifier: Modifier) = Group("You", modif
     { Go("Light or dark", when (view.look) { ThemeMode.SYSTEM -> "Same as my computer"; ThemeMode.LIGHT -> "Always light"; ThemeMode.DARK -> "Always dark" }) { acts.ask(Ask.Look) } }))
 @Composable
 private fun Help(acts: Acts, modifier: Modifier) = Group("Help", modifier, listOf(
-    { Go("Report a problem", "Tell us what went wrong") { acts.problem(manual()) } }, { Go("Get help", "Questions and answers, in your browser") { acts.help() } }))
+    { Go("Report a problem", "Tell us what went wrong") { acts.reportByHand() } }, { Go("Get help", "Questions and answers, in your browser") { acts.help() } }))
 @Composable
 private fun AdvancedRow(acts: Acts, min: Int = 63) = Go("Advanced", "New link, log, privacy, about Enablit", min = min) { acts.ask(Ask.Advanced) }
 

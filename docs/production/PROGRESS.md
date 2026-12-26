@@ -4,6 +4,10 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-27 — Reporting problems on computers, branch `feat/computer-reports` (owner request).** The Mac and Windows app reports problems like the phone: [PROBLEM_REPORTS](PROBLEM_REPORTS.md#on-a-computer-dt4-brought-up-to-the-phones-level-on-2026-12-27).
+  - **Now:** built and tested on a Mac. Part of computer app 1.0.8, not published. Session [`session/20261227_011516/`](../../session/20261227_011516/).
+  - **Next:** the owner decides about publishing 1.0.8; then W1 to W3 in the [ledger](DEVICE_TEST_LEDGER.md).
+  - **Evidence:** see the session notes. Not run: Windows with a person, a report from the installed app to the live service.
 - **2026-12-27 — Connecting on Home, and previews, branch `feat/connect-and-previews`.** Owner report after trying 1.0.7. Connecting to another person's device starts on Home and takes one pasted message: [OTHER_DEVICES](OTHER_DEVICES.md). The web console shows HEIC photos. The computer app shows HEIC, videos, songs and the words of Office files: [DESKTOP_FILES](DESKTOP_FILES.md).
   - **Now:** built and tested on a Mac. Computer app 1.0.8 and phone app 1.0.6, neither published. Merging puts only the web console online. Session [`session/20261227_002443/`](../../session/20261227_002443/).
   - **Next:** the owner decides about publishing 1.0.8 and offering it on the website; then the checks V1 to V6 in the [ledger](DEVICE_TEST_LEDGER.md).

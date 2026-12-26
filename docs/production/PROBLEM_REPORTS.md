@@ -66,8 +66,20 @@ closed, crash. Still to do:
 - Pull a USB drive out while a folder is open, and report it: the log says what the drive answered.
 - With TalkBack: the sheet, the tick box and the result are read out.
 
-## On a computer (DT4)
+## On a computer (DT4; brought up to the phone's level on 2026-12-27)
 
 The Mac and Windows app reports the same way (`desktop/.../app/Reports.kt`, [DT4 notes](DESKTOP_DT4_APP.md)): every error has the link, also above an open question; a report is written down first and
-waits up to a week for internet, ten at most. Paths on a computer are taken out like the phone's. What nothing caught gives a new window with the link, or "Report and quit" when no window can be drawn.
-A computer's report says `macos` or `windows` in `platform` ([DT5](DESKTOP_DT5_NETWORK.md)); the system's version is part of the device's name. `ErrorsCanBeReportedTest` and `ScreensTest` in `:desktop` check the rule. Started from source, reports stay on the computer.
+waits up to a week for internet, ten at most. Paths on a computer are taken out like the phone's.
+A computer's report says `macos` or `windows` in `platform` ([DT5](DESKTOP_DT5_NETWORK.md)); the system's version is part of the device's name. Started from source, reports stay on the computer.
+
+- **By hand, from anywhere:** "Report a problem" is always at the bottom left while the cloud is on, at the top right of the start screen, at the bottom left while setting up, and in More, Settings and
+  the menu of the small cloud. A screen that says what is wrong has "Report this problem" instead. By hand it needs a few words.
+- **Red text** (a wrong password, a name that is taken, a drive that can't be used) has the link too. `askProblem` and `setupProblem` are a `Wrong`, which can't be made without an `AppProblem`; only `Red` draws them.
+- **The report being written** is a `ReportDraft`: the words, the switch and the number stay the same while the person looks at what is sent, and when it has to be tried again.
+- **Another way to send it:** the report and the technical log (More → Advanced) can be copied or saved in Downloads. The log can be cleared.
+- **After a crash the app asks once, at the next start** (`LastCrash`): when the person sees the window and nothing else is going on; starting the cloud never waits for it. There are two proofs: a failure
+  nothing caught, and the `hs_err_pid….log` that Java leaves when native code breaks the whole program. Of that file only its time and the name of the broken part are used. Ending without a goodbye is no
+  proof: a power cut, logging out and an installer look the same. The log from then goes along: `last-run/log.txt` in the app's own folder, written at most every 5 seconds and only when there is something new. "Remove Enablit's data" deletes it.
+- What nothing caught still gives a new window with the link at once, or "Report and quit" when no window can be drawn.
+- `ErrorsCanBeReportedTest`, `ScreensTest` ("every screen has a way to report a problem"), `LastCrashTest`, `ReportsTest` and `AppModelTest` in `:desktop` check this.
+- **Limits:** a crash before the app's own data is open, or a program ended from outside (Task Manager, Force Quit, out of memory), is not asked about. Native code that ends the program without Java noticing leaves no proof.

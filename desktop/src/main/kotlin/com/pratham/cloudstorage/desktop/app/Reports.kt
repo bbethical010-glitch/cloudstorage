@@ -13,7 +13,6 @@ import java.net.URL
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
-import java.util.UUID
 
 /** One report as it leaves the computer. The names are those the service knows from the phone; it has no field for a computer's own version number. */
 internal data class ComputerReport(
@@ -42,13 +41,13 @@ internal data class ComputerReport(
 class Reports(private val folder: Path, private val sendTo: String?) {
     enum class Outcome { SENT, SAVED, FAILED }
 
-    internal fun compose(problem: AppProblem, note: String, withComputer: Boolean, page: String): ComputerReport {
+    internal fun compose(problem: AppProblem, note: String, withComputer: Boolean, page: String, id: String = ReportDraft().id): ComputerReport {
         val events = problem.logBefore + DebugEventLogger.events.value
         var room = LOG_BYTES
         // The newest lines explain the most.
         val kept = events.takeLastWhile { room -= it.toByteArray().size + 1; room >= 0 }
         return ComputerReport(
-            id = UUID.randomUUID().toString().replace("-", ""), kind = problem.kind.name.lowercase(), title = problem.title.take(120),
+            id = id, kind = problem.kind.name.lowercase(), title = problem.title.take(120),
             code = DiagnosticRedactor.text(problem.code).take(200), screen = (problem.screen ?: page).take(40), happenedAt = problem.happenedAt ?: System.currentTimeMillis(),
             note = note.lines().joinToString("\n") { DiagnosticRedactor.text(it) }.trim().take(NOTE_LIMIT).ifEmpty { null },
             appVersionName = VERSION, device = if (withComputer) SYSTEM.take(100) else null, logs = kept.joinToString("\n"), platform = ComputerSystem.here?.platform,

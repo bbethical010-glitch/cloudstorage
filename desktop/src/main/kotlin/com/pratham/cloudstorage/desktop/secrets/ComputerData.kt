@@ -93,7 +93,7 @@ class ComputerData private constructor(
         part { savedFile.clear() }
         part { accountsFile.clear(); NodeSecurity.resetLocalOwner(accountsFile) }
         part { PrivateFiles.removeLeftovers(folder) }
-        for (name in listOf("uploads", "cache", "transfers", "history", "drives", "devices")) part { deleteTree(folder.resolve(name)) }
+        for (name in listOf("uploads", "cache", "transfers", "history", "drives", "devices", LAST_RUN)) part { deleteTree(folder.resolve(name)) }
         synchronized(this) { knownDevices = null }
         if (problems.isNotEmpty()) throw ForgetIncomplete(problems.distinctBy { it.message })
     }
@@ -101,6 +101,9 @@ class ComputerData private constructor(
     override fun close() = synchronized(openHere) { lock.close(); openHere.remove(folder); Unit }
 
     companion object {
+        /** What is known about how the last run ended ([com.pratham.cloudstorage.desktop.app.LastCrash]). */
+        const val LAST_RUN = "last-run"
+
         /** Opens the data of this computer account, or throws [AlreadyRunning]. Without a [devicesKey] no other device can be added. */
         fun open(folder: Path = defaultFolder(), devicesKey: ((Path) -> SecretSlot)? = null, key: (Path) -> SecretSlot = { systemSecret("node-key", it) }): ComputerData {
             PrivateFiles.folder(folder)

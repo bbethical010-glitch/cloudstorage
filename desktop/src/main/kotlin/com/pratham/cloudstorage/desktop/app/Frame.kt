@@ -36,6 +36,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -79,6 +81,7 @@ fun Frame(view: View, acts: Acts, page: @Composable () -> Unit) {
                     Triple(Page.SHARING, "Sharing", Lucide.Link), Triple(Page.MORE, "More", Lucide.Ellipsis))
                 places.forEachIndexed { n, (place, name, icon) -> Place(name, icon, place == view.page || place == Page.FILES && view.page == Page.BIN, Modifier.part(Part.SIDE_BUTTON, n)) { acts.go(place) } }
                 Box(Modifier.weight(1f))
+                ReportPlace(acts::reportByHand, Modifier.part(Part.DOCK))
                 Dock(view, acts, look, Modifier.part(Part.DOCK))
             }
             Box(Modifier.width(Line).fillMaxHeight().background(c.outline))
@@ -95,6 +98,15 @@ private fun Place(name: String, icon: ImageVector, on: Boolean, modifier: Modifi
     Row(modifier.fillMaxWidth().focusLine(source, 6.dp).clip(shape).background(if (on) c.secondary else if (hover) c.surface2 else Color.Transparent)
         .border(Line, if (on) c.outline else Color.Transparent, shape).press(source, role = Role.Tab, onClick = onClick).semantics { selected = on }.padding(14.dp, 11.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Ic(icon, 20.dp, color); Head(name, 16.5f, color = color, line = 1.45f) }
+}
+
+/** Always in sight, and quieter than the places above it: it opens a question, not a page. */
+@Composable
+private fun ReportPlace(onClick: () -> Unit, modifier: Modifier) {
+    val c = GraphiteTheme.colors
+    val source = remember { MutableInteractionSource() }; val hover by source.collectIsHoveredAsState()
+    Row(modifier.fillMaxWidth().focusLine(source, 6.dp).clip(RoundedCornerShape(6.dp)).background(if (hover) c.surface2 else Color.Transparent).press(source, role = Role.Button, onClick = onClick).padding(14.dp, 8.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Ic(Lucide.Bug, 18.dp, c.text2); Say("Report a problem", 14.5f) }
 }
 
 @Composable
@@ -170,6 +182,13 @@ fun LinkCard(view: View, acts: Acts, modifier: Modifier = Modifier) {
 
 @Composable
 fun ReportLink(acts: Acts, problem: AppProblem, modifier: Modifier = Modifier) = Btn("Report this problem", { acts.problem(problem) }, modifier, BtnKind.LINK, pad = PaddingValues(4.dp, 8.dp))
+
+/** What is wrong with what was typed or picked, right there. */
+@Composable
+fun Red(wrong: Wrong, acts: Acts) = Column(horizontalAlignment = Alignment.Start) {
+    Say(wrong.text, 15f, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, GraphiteTheme.colors.error, FontWeight.Medium)
+    Btn("Report this problem", { acts.problem(wrong.problem) }, kind = BtnKind.LINK, size = 14.5f, pad = PaddingValues(0.dp, 4.dp))
+}
 
 /** Something that should be here didn't come: say so, offer to try again, and to report it. */
 @Composable

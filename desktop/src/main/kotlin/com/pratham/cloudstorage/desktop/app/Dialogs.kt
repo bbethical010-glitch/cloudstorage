@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +59,7 @@ private val RIGHTS = listOf("Look and download", "Add files too", "Change and de
 
 /** Over everything, in the window: it takes the keyboard until it is answered, and Escape is "no". */
 @Composable
-internal fun Question(title: String, line: String? = null, acts: Acts, close: () -> Unit = { acts.ask(null) }, problem: String? = null, wide: Boolean = false,
+internal fun Question(title: String, line: String? = null, acts: Acts, close: () -> Unit = { acts.ask(null) }, problem: Wrong? = null, wide: Boolean = false,
                      end: @Composable RowScope.() -> Unit, content: (@Composable ColumnScope.() -> Unit)? = null) {
     val c = GraphiteTheme.colors
     Popup(Alignment.TopStart, onDismissRequest = close, properties = PopupProperties(focusable = true, dismissOnClickOutside = false, clippingEnabled = false)) {
@@ -69,7 +70,7 @@ internal fun Question(title: String, line: String? = null, acts: Acts, close: ()
                 Head(title, 25f, weight = FontWeight.Bold, line = 1.12f)
                 if (line != null) Say(line)
                 content?.invoke(this)
-                if (problem != null) Say(problem, 14.5f, color = c.error, weight = FontWeight.Medium)
+                if (problem != null) Red(problem, acts)
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(12.dp, Alignment.End), Alignment.CenterVertically, end)
             }
         }
@@ -192,21 +193,29 @@ fun Asked(view: View, acts: Acts) {
                 Say("It never has your name, your password or anything about your files. Enablit also looks for new versions, which says nothing about this computer.", 15f) }
         Ask.NewLink -> Question("Get a new link?", "Your link so far stops working, and so do links to files. Phones and browsers need the new one. Names and passwords stay the same.", acts, end = { Btn("Cancel", no); Yes(if (busy) "Just a moment…" else "Get a new link", !busy, acts::newLink) })
         Ask.RemoveData -> Question("Remove Enablit’s data?", "Your name, password, link and the people you invited are forgotten on this computer. You can’t get them back. Your files stay on the drive.", acts, end = { Btn("Cancel", no); Yes(if (busy) "Removing…" else "Remove", !busy, acts::removeData) })
-        Ask.Log -> { val text = remember { DebugEventLogger.events.value.joinToString("\n") }
-            Question("Technical log", "What Enablit did since it started. It never has your file names, passwords or links.", acts, wide = true, end = { Btn("Copy", { acts.copy(text, "Log copied") }, icon = Lucide.Copy); Yes("Close", onClick = no) }) { LogText(text) } }
+        Ask.Log -> { val events by DebugEventLogger.events.collectAsState(); val text = events.joinToString("\n")
+            Question("Technical log", "What Enablit did since it started. It never has your file names, passwords or links.", acts, wide = true,
+                end = { Btn("Clear", acts::clearLog, kind = BtnKind.LINK); Gap(); Btn("Save as a file", { acts.saveLog(text) }, icon = Lucide.Download); Btn("Copy", { acts.copy(text, "Log copied") }, icon = Lucide.Copy); Yes("Close", onClick = no) }) { LogText(text) } }
 
-        is Ask.Report -> { var note by remember { mutableStateOf("") }; var with by remember { mutableStateOf(true) }
-            Question(if (ask.problem.kind == ProblemKind.MANUAL) "What went wrong?" else "Report this problem", acts = acts, end = { Btn("Cancel", no); Yes(if (busy) "Sending…" else "Send", !busy) { acts.sendReport(ask.problem, note, with) } }) {
-                Field(null, note, { note = it }, first(), hint = "Tell us in your own words, or leave it empty", lines = 4, limit = Reports.NOTE_LIMIT, size = 16f)
-                Rows(listOf { ListRow(48.dp, role = Role.Switch, onClick = { with = !with }) { Say("Say which kind of computer this is", 15f, Modifier.weight(1f), c.text); SwitchArt(with, small = true) } })
+        is Ask.Report -> { val byHand = ask.problem.kind == ProblemKind.MANUAL; val draft = ask.draft
+            // By hand there is nothing else to go by, so it needs a few words.
+            Question(if (byHand) "Report a problem" else "Report this problem", if (byHand) "If you can, make it happen once more first. That helps us find it." else "“${ask.problem.title.replace("'", "’")}”", acts,
+                end = { Btn("Cancel", no); Yes(if (busy) "Sending…" else "Send", !busy && (!byHand || draft.note.isNotBlank())) { acts.sendReport(ask) } }) {
+                Field(if (byHand) "What went wrong?" else "What were you doing?", draft.note, { draft.note = it }, first(), hint = if (byHand) "Tell us in your own words" else "You can leave this empty", lines = 4, limit = Reports.NOTE_LIMIT, size = 16f)
+                Rows(listOf { ListRow(48.dp, role = Role.Switch, onClick = { draft.withComputer = !draft.withComputer }) { Say("Say which kind of computer this is", 15f, Modifier.weight(1f), c.text); SwitchArt(draft.withComputer, small = true) } })
                 Say("We also get a technical log. It never has your file names, passwords or links.", 14.5f)
-                Btn("See what’s sent", { acts.previewReport(ask.problem, note, with) }, kind = BtnKind.LINK, size = 14.5f, pad = androidx.compose.foundation.layout.PaddingValues(0.dp, 0.dp))
+                Btn("See what’s sent", { acts.previewReport(ask) }, kind = BtnKind.LINK, size = 14.5f, pad = androidx.compose.foundation.layout.PaddingValues(0.dp, 0.dp))
             } }
-        is Ask.ReportText -> Question("What’s sent", acts = acts, close = { acts.ask(Ask.Report(ask.problem)) }, wide = true, end = { Btn("Copy", { acts.copy(ask.text, "Report copied") }, icon = Lucide.Copy); Yes("Back") { acts.ask(Ask.Report(ask.problem)) } }) { LogText(ask.text) }
-        is Ask.ReportDone -> Question(if (ask.outcome == Reports.Outcome.FAILED) "Your report wasn’t sent" else "Thank you!", when (ask.outcome) {
-            Reports.Outcome.SENT -> "We got your report. Its number is ${ask.reference}."
-            Reports.Outcome.SAVED -> "Your report is saved and goes out by itself when we can be reached. Its number is ${ask.reference}."
-            Reports.Outcome.FAILED -> "Please try again later." }, acts, end = { Yes("Done", onClick = no) })
+        is Ask.ReportText -> Question("What’s sent", acts = acts, close = { acts.ask(ask.of) }, wide = true,
+            end = { Btn("Save as a file", { acts.saveLog(ask.text) }, icon = Lucide.Download); Btn("Copy", { acts.copy(ask.text, "Report copied") }, icon = Lucide.Copy); Yes("Back") { acts.ask(ask.of) } }) { LogText(ask.text) }
+        is Ask.ReportDone -> { val number = ask.of.draft.id.take(8); val failed = ask.outcome == Reports.Outcome.FAILED
+            Question(if (failed) "Your report wasn’t sent" else "Thank you!", when (ask.outcome) {
+                Reports.Outcome.SENT -> "We got your report. Its number is $number."
+                Reports.Outcome.SAVED -> "Your report is saved and goes out by itself when we can be reached. Its number is $number."
+                Reports.Outcome.FAILED -> "Try again, or copy it and send it to us another way." }, acts,
+                end = { if (ask.outcome != Reports.Outcome.SENT) Btn("Copy report", { acts.copy(ask.text, "Report copied") }, icon = Lucide.Copy); if (failed) Btn("Try again", { acts.ask(ask.of) }); Yes("Done", onClick = no) }) }
+        is Ask.Crashed -> Question(if (ask.problem.code.startsWith("CRASH_NATIVE")) "Enablit closed unexpectedly" else "Something went wrong last time", "Sorry about that. Send us a report, and we can find out why and fix it.", acts,
+            end = { Btn("Not now", no); Yes("Report it") { acts.problem(ask.problem) } })
     } }
 }
 
