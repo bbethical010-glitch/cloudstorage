@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.desktop.app
 
+import com.pratham.cloudstorage.VaultPermission
+import com.pratham.cloudstorage.VaultRole
 import com.google.gson.JsonParser
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.ProblemKind
@@ -301,6 +303,34 @@ class AppModelTest {
         val app = model("http://127.0.0.1:9"); app.waitFor("the welcome") { phase == Phase.SETUP }
         assertFalse(app.view.welcomed) // The window says when the word is drawn.
         app.on { open(atLogin = true) }; app.waitFor("the welcome again") { phase == Phase.SETUP }; assertTrue(app.view.welcomed)
+    }
+
+    /** Everything that doesn't need the cloud works without it; the rest says so, and nothing looks like an error. */
+    @Test fun `the app can be looked around in while the cloud is off`() {
+        val app = model(relay()); app.setUp(); assertFalse(app.view.inside)
+        app.on { lookAround() }; assertTrue(app.view.inside); assertEquals(Phase.OFF to Page.HOME, app.view.phase to app.view.page); assertEquals(Face.OFF, app.view.face); assertTrue(app.view.showMissions)
+        app.waitFor("the owner") { people.singleOrNull()?.you == true }; app.waitFor("the link") { link != null }
+        for (page in Page.entries) { app.on { go(page) }; Thread.sleep(150); assertNull(app.view.toast, "$page"); assertFalse(app.view.files is Loaded.Failed || app.view.bin is Loaded.Failed || app.view.shared is Loaded.Failed || app.view.homeFolders is Loaded.Failed, "$page") }
+        app.on { go(Page.MORE); ask(Ask.NameThis); nameThis("  Study   laptop ") }; app.waitFor("the name") { deviceName == "Study laptop" && ask == null }
+        app.on { ask(Ask.NameThis); nameThis("   ") }; app.waitFor("no name to be said") { askProblem != null }; assertEquals("Study laptop", app.view.deviceName); app.on { ask(null) }
+        app.on { ask(Ask.Invite); invite("Priya", 0) }; app.waitFor("the invitation") { ask is Ask.Invited && people.size == 2 }; assertEquals(0, hidden + ended)
+        // From inside, it turns on without leaving the page, and without taking away what is open.
+        app.on { ask(null); go(Page.FILES); view.toast = null; turnOn(); ask(Ask.NameThis) }; app.waitFor("the cloud") { phase == Phase.ON }
+        assertEquals(Page.FILES, app.view.page); assertFalse(app.view.looking); assertEquals<Ask?>(Ask.NameThis, app.view.ask); app.waitFor("the files") { files.orNull?.files?.map { it.name } == listOf("Photos", "note.txt") }
+        // Turned off, the start screen comes back.
+        app.on { ask(null); turnOff() }; assertFalse(app.view.inside); app.on { lookAround(); go(Page.FILES) }; Thread.sleep(500); assertNull(app.view.toast); assertFalse(app.view.files is Loaded.Failed)
+        app.on { turnOff() }; assertTrue(app.view.inside) // Nothing to turn off: stays as it is.
+    }
+
+    /** What the invitation says someone may do is what the cloud lets them do. */
+    @Test fun `the titles say what the gates allow`() {
+        val roles = AppModel.ROLES.map(VaultRole::fromName); assertEquals(roles.map { it.displayName }, RIGHTS.map { it.name })
+        val words = mapOf(VaultPermission.DOWNLOAD to "download", VaultPermission.UPLOAD to "add files", VaultPermission.CREATE_FOLDER to "make folders", VaultPermission.RENAME to "rename", VaultPermission.DELETE to "delete")
+        var before = emptySet<VaultPermission>()
+        for ((role, right) in roles.zip(RIGHTS)) { // Each one says what comes on top of the one before.
+            val more = if ("all that" in right.can) role.permissions - before else role.permissions
+            assertEquals(words.filterKeys { it in more }.values.toSet(), words.values.filter { it in right.can }.toSet(), right.name); before = role.permissions
+        }
     }
 
     @Test fun `without internet it waits and goes on by itself`() {

@@ -257,7 +257,7 @@ fun Route.nodeStatusRoutes(host: NodeHost) = with(host) {
             "isReady" to ready,
             // An older phone app would answer a request for a small picture with the whole file, so say when it is safe to ask.
             "thumbnails" to storage.makesThumbnails
-        )
+        ) + DeviceName.of(authStore)?.let { mapOf("deviceName" to it) }.orEmpty()
         try {
             val root = storage.root()
             val capacity = storage.capacity()

@@ -237,12 +237,21 @@ class OtherDevicesTest {
     }
 
     /** Half a file is never left, neither here nor there. */
-    @Test fun `turning off stops what is under way, and removing the data takes the devices along`() {
+    @Test fun `other devices don't need this cloud, and removing the data takes them along`() {
         File(far, "long.bin").apply { parentFile.mkdirs() }.outputStream().use { out -> repeat(400) { out.write(ByteArray(1_000_000)) } }
         val app = app(); app.added(); val device = app.device; val long = app.file("long.bin")
         app.on { save(device, long) }; app.waitFor("it to move") { moving.any { it.other == "Laptop" && !it.leaving && (it.percent ?: 0) > 0 } }; assertEquals(1, leftovers().size)
-        app.on { turnOff() }; assertEquals<Ask?>(Ask.TurnOffMoving, app.view.ask); app.on { turnOff(sure = true) }
-        app.waitFor("nothing to move") { moving.isEmpty() }; await("nothing to be left") { leftovers().isEmpty() }; assertFalse(File(downloads, "long.bin").exists())
+        // This copy isn't this cloud's: it goes on in sight, and the device stays open. (The laptop shares this test's list of what moves, so its own half is asked about.)
+        assertEquals(listOf<String?>(null), app.on { view.ownMoving.map { it.other }.distinct() })
+        app.on { turnOff(sure = true); assertEquals(Phase.OFF, view.phase); assertTrue(view.inside && view.moving.any { it.other == "Laptop" }) }
+        app.waitFor("it to be kept", 90) { moving.isEmpty() && toast?.text?.startsWith("Saved in Downloads") == true }; assertEquals(400_000_000L, File(downloads, "long.bin").length()); assertTrue(leftovers().isEmpty())
+        app.on { view.toast = null; farFolder("Work") }; app.waitFor("another folder while off") { here?.contains("Old") == true }; assertTrue(app.view.takesFiles)
+        val note = File(temporary.root, "sent.txt").apply { writeText("sent while off") }
+        app.on { addFiles(listOf(note.toPath())) }; await("it to arrive there") { File(far, "Work/sent.txt").let { it.isFile && it.readText() == "sent while off" } }; app.waitFor("rest") { moving.isEmpty() }
+        // Quitting would end a copy, so it asks; the start screen comes back once nothing of theirs is in use.
+        app.on { farFolder("") }; app.waitFor("the long one") { here?.contains("long.bin") == true }; File(downloads, "long.bin").delete()
+        app.on { save(device, long) }; app.waitFor("it to move again") { moving.any { (it.percent ?: 0) > 0 } }; app.on { quit() }; assertEquals<Ask?>(Ask.QuitMoving, app.view.ask)
+        val row = app.on { ask(null); view.moving.first() }; app.on { stopMoving(row.id) }; app.waitFor("nothing to move") { moving.isEmpty() }; await("nothing to be left") { leftovers().isEmpty() }; assertFalse(File(downloads, "long.bin").exists())
         app.on { turnOn() }; app.waitFor("the cloud") { phase == Phase.ON }
         // Many at once: a row for each that moves, one for the rest.
         val many = File(temporary.root, "many").apply { mkdirs(); repeat(12) { File(this, "f$it.bin").writeBytes(ByteArray(9_000_000)) } }

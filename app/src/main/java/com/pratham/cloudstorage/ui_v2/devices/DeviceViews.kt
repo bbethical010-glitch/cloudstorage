@@ -57,6 +57,7 @@ import com.pratham.cloudstorage.CanonicalStoragePath
 import com.pratham.cloudstorage.DeviceRow
 import com.pratham.cloudstorage.DeviceSignIn
 import com.pratham.cloudstorage.Invitation
+import com.pratham.cloudstorage.DeviceName
 import com.pratham.cloudstorage.JoinLinkContract
 import com.pratham.cloudstorage.NativeDocument
 import com.pratham.cloudstorage.NativeFileEntry
@@ -95,11 +96,11 @@ import com.pratham.cloudstorage.ui_v2.theme.GraphiteStroke
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 
 /** This phone, as it stands in the list of devices. */
-data class ThisPhone(val storage: String, val on: Boolean)
+data class ThisPhone(val storage: String, val on: Boolean, /** What its owner calls it. */ val name: String? = null)
 
 private val OtherDevice.Kind.icon: ImageVector get() = if (this == OtherDevice.Kind.PHONE) Lucide.Smartphone else Lucide.Laptop
 private fun DeviceRow.line() = when (online) { false -> "Not online"; true -> listOfNotNull(storage, "On").joinToString(" · "); null -> storage ?: "Checking…" }
-private fun ThisPhone.line() = "$storage · ${if (on) "On" else "Off"}"
+private fun ThisPhone.line() = "${if (name != null) "This phone · " else ""}$storage · ${if (on) "On" else "Off"}"
 
 /** Two lines: what it is, and how it is doing with a dot that says the same in colour. */
 @Composable
@@ -151,6 +152,7 @@ private fun DeviceList(phone: ThisPhone, state: OtherDevicesState, actions: Othe
     val shape = RoundedCornerShape(GraphiteRadius.Card)
     var menuFor by remember { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf<DeviceRow?>(null) }
+    var naming by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<DeviceRow?>(null) }
 
     @Composable
@@ -170,7 +172,9 @@ private fun DeviceList(phone: ThisPhone, state: OtherDevicesState, actions: Othe
         }
 
     Column(Modifier.fillMaxWidth().clip(shape).border(GraphiteStroke.Emphasis, c.outline, shape)) {
-        if (withPhone) row(Lucide.Smartphone, c.tintMustard, "This phone", phone.line(), phone.on, state.current == null, { onChoose(null) }, null)
+        if (withPhone) row(Lucide.Smartphone, c.tintMustard, phone.name ?: "This phone", phone.line(), phone.on, state.current == null, { onChoose(null) }) {
+            GIconButton(Lucide.Pencil, "Name this phone", { naming = true })
+        }
         state.devices.forEachIndexed { index, device ->
             if (index > 0 || withPhone) GDivider()
             row(device.kind.icon, c.tintBlue, device.name, device.line(), device.online, withPhone && state.current?.nodeId == device.nodeId, { onChoose(device.nodeId) }) {
@@ -184,15 +188,25 @@ private fun DeviceList(phone: ThisPhone, state: OtherDevicesState, actions: Othe
         }
     }
 
+    if (naming) NameThisPhone(phone.name, actions::nameThis) { naming = false }
     renaming?.let { device ->
         var name by remember(device.nodeId) { mutableStateOf(device.name) }
-        GDialog("Rename", "Only this phone calls it that.", "Rename", { actions.rename(device.nodeId, name); renaming = null }, { renaming = null }, icon = Lucide.Pencil, confirmEnabled = name.isNotBlank()) {
+        GDialog("Rename", "Only this phone calls it that. On ${device.name} itself, nothing changes.", "Rename", { actions.rename(device.nodeId, name); renaming = null }, { renaming = null }, icon = Lucide.Pencil, confirmEnabled = name.isNotBlank()) {
             GTextField(name, { name = it.take(40) }, "Name")
         }
     }
     removing?.let { device ->
         GDialog("Remove ${device.name}?", "This phone forgets it and signs out. Nothing is deleted on ${device.name}. You can add it again any time.",
             "Remove", { actions.remove(device.nodeId); removing = null }, { removing = null }, destructive = true, icon = Lucide.Unplug)
+    }
+}
+
+/** What the people see who may open this phone's files. */
+@Composable
+internal fun NameThisPhone(now: String?, onName: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(now.orEmpty()) }
+    GDialog("Name this phone", "People who open your files see this name.", "Save", { onName(name); onDismiss() }, onDismiss, icon = Lucide.Smartphone, confirmEnabled = DeviceName.clean(name) != null) {
+        GTextField(name, { name = it.take(DeviceName.LIMIT) }, "Name, like “Maya's phone”")
     }
 }
 
@@ -274,6 +288,7 @@ fun OtherDevicesScreen(
 ) {
     val c = GraphiteTheme.colors
     var showMyCode by remember { mutableStateOf(false) }
+    var naming by rememberSaveable { mutableStateOf(false) }
     BackHandler(onBack = onBack)
     LaunchedEffect(state.devices.size) { actions.look() }
     Column(modifier.fillMaxSize().background(c.bg).statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -287,8 +302,10 @@ fun OtherDevicesScreen(
                 ConnectWays(parse, onFound, onScan)
             }
         }
+        GListCard { GListRow("This phone's name", phone.name ?: "Give it one, so people know whose it is", leading = { GIconTile(Lucide.Smartphone, c.tintMustard) }, lineMax = 1, onClick = { naming = true }, onClickLabel = "Name this phone") }
         GButton("Show this phone's code", { showMyCode = true }, style = GButtonStyle.Tertiary, icon = Lucide.QrCode, fullWidth = true)
     }
+    if (naming) NameThisPhone(phone.name, actions::nameThis) { naming = false }
     if (showMyCode) QrCodeModalV2(
         title = "This phone's code", subtitle = "Scan it from Enablit on another phone (More, then Your other devices) or with its camera.",
         qrContent = JoinLinkContract.qrPayload(shareCode), codeDisplay = shareCode, onDismiss = { showMyCode = false }

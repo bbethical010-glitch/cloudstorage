@@ -10,6 +10,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.pratham.cloudstorage.ui_v2.devices.NameThisPhone
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -42,9 +47,14 @@ fun SettingsScreenV2(
     devices: List<DeviceRow> = emptyList(),
     owner: String? = null,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
+    /** What this phone is called for the people who may open it. */
+    phoneName: String? = null,
+    onNamePhone: (String) -> Unit = {},
 ) {
     val c = GraphiteTheme.colors
     val context = LocalContext.current
+    var naming by rememberSaveable { mutableStateOf(false) }
+    if (naming) NameThisPhone(phoneName, onNamePhone) { naming = false }
     val toFix = rememberMayBePaused() || autoLaunchToDo(context)
     Column(
         modifier = modifier
@@ -65,6 +75,8 @@ fun SettingsScreenV2(
                 on.isNotEmpty() -> "${on.size} are on"
                 else -> devices.joinToString { it.name }
             }, icon = Lucide.Laptop, lineMax = 1, onClick = onOpenDevices)
+            GDivider()
+            GListRow("This phone's name", phoneName ?: "Give it one, so people know whose it is", icon = Lucide.Smartphone, lineMax = 1, onClick = { naming = true }, onClickLabel = "Name this phone")
         }
 
         GSectionHeader("Settings")

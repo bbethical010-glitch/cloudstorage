@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.VaultRole
 import com.pratham.cloudstorage.ProblemKind
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
@@ -38,7 +39,13 @@ fun ActivityPage(view: View, acts: Acts) = PageBody {
     if (view.notFinished.isEmpty() && view.moving.isEmpty() && view.happened.isEmpty()) Nothing(Lucide.ArrowUpDown, "Nothing yet", "Files show up here while they move. After that you see who added, opened or changed what.")
 }
 
-private val CAN = listOf("Can look and download", "Can look, download and add files", "Can look, download, add, change and delete")
+/** What someone may be, as on the phone and in the browser. In the order of [AppModel.ROLES]; [NodeAuthorization] holds everyone to it. */
+class Right(val name: String, val can: String)
+val RIGHTS = listOf(
+    Right(VaultRole.Viewer.displayName, "Can look and download"),
+    Right(VaultRole.Editor.displayName, "Can look, download, add files and make folders"),
+    Right(VaultRole.Manager.displayName, "Can do all that, and also rename, move, delete and share links to files"),
+)
 
 @Composable
 fun SharingPage(view: View, acts: Acts) = PageBody {
@@ -48,14 +55,16 @@ fun SharingPage(view: View, acts: Acts) = PageBody {
     Column {
         PartHead("People")
         Rows(view.people.mapIndexed { n, person -> { ListRow(57.dp) {
-            Avatar(person.name, c.tint(n + 2)); TwoLines(person.name, if (person.you) "You" else CAN[person.right] + if (person.signedIn) "" else " · Hasn’t signed in yet")
+            Avatar(person.name, c.tint(n + 2)); TwoLines(person.name, if (person.you) "You" else RIGHTS[person.right].name + if (person.signedIn) "" else " · Hasn’t signed in yet")
             if (!person.you) Btn("Change", { acts.ask(Ask.ChangePerson(person)) })
         } } })
         if (view.people.size == 1) Say("Invite someone and they get a name and password of their own.", 14.5f, Modifier.padding(top = 8.dp))
     }
-    if (shared is Loaded.Failed) CouldNotShow("Your shared files didn’t come up", shared.problem, acts) { acts.go(Page.SHARING) }
+    val off = view.face == Face.OFF
+    if (off) Say("Files you shared with a link are listed here while your cloud is on.", 14.5f)
+    if (!off && shared is Loaded.Failed) CouldNotShow("Your shared files didn’t come up", shared.problem, acts) { acts.go(Page.SHARING) }
     val files = shared.orNull.orEmpty()
-    if (files.isNotEmpty()) Column {
+    if (!off && files.isNotEmpty()) Column {
         PartHead("Files you shared with a link")
         Rows(files.map { file -> { ListRow(57.dp) {
             FileTile(file.path.substringAfterLast('/'), file.isFolder); TwoLines(file.path.trimEnd('/').substringAfterLast('/'), "Anyone with the link can open it · ${Words.until(file.expiresAt)}")
@@ -81,6 +90,7 @@ private fun KeepRunning(view: View, acts: Acts, modifier: Modifier) = Group("Kee
     { Switch("Tell me what happened", "When files finish or your cloud stops", view.tells, acts::setTells) }))
 @Composable
 private fun You(view: View, acts: Acts, modifier: Modifier) = Group("You", modifier, listOf(
+    { Go("Name of this computer", view.deviceName ?: "Give it one, so people know whose it is") { acts.ask(Ask.NameThis) } },
     { Go("Change my password", "Your other devices sign in again") { acts.ask(Ask.Password) } },
     { Go("Light or dark", when (view.look) { ThemeMode.SYSTEM -> "Same as my computer"; ThemeMode.LIGHT -> "Always light"; ThemeMode.DARK -> "Always dark" }) { acts.ask(Ask.Look) } }))
 @Composable

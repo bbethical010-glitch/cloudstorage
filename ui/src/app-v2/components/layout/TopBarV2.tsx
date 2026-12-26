@@ -13,6 +13,8 @@ interface TopBarV2Props {
   onUploadFolderClick?: () => void;
   batteryPct?: number;
   freeSpace?: string;
+  /** What the owner calls the phone or computer whose files these are. */
+  deviceName?: string;
   testLogsEnabled?: boolean;
   testLogsState?: 'idle' | 'copied' | 'error';
   onCopyTestLogs?: () => void;
@@ -31,6 +33,7 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
   onUploadFolderClick,
   batteryPct,
   freeSpace,
+  deviceName,
   testLogsEnabled = false,
   testLogsState = 'idle',
   onCopyTestLogs,
@@ -89,8 +92,10 @@ export const TopBarV2: React.FC<TopBarV2Props> = ({
       </div>
 
       <div className="w-full md:w-auto flex items-center justify-end gap-2 md:gap-3 flex-wrap">
-        {(batteryPct !== undefined || freeSpace !== undefined) && (
+        {(batteryPct !== undefined || freeSpace !== undefined || deviceName !== undefined) && (
           <span className="hidden lg:inline-flex items-center gap-2 rounded-gs-button bg-gs-surface-2 px-2.5 py-1.5 text-xs tabular-nums text-gs-text-2">
+            {deviceName !== undefined && <span title={deviceName} className="max-w-[180px] truncate font-medium text-gs-text">{deviceName}</span>}
+            {deviceName !== undefined && (batteryPct !== undefined || freeSpace !== undefined) && <span>·</span>}
             {batteryPct !== undefined && <><AppIcon name="battery-warning" size={14} /><span>{batteryPct}%</span></>}
             {batteryPct !== undefined && freeSpace !== undefined && <span>·</span>}
             {freeSpace !== undefined && <span>{freeSpace}</span>}

@@ -37,7 +37,7 @@ class SlotTokenSealTest {
         val folder = temporary.root.toPath().resolve("Enablit")
         ComputerData.open(folder, { slot }) { TestSecret() }.use { data ->
             assertTrue(data.devices.all().isEmpty()); assertEquals(0, slot.reads)
-            val device = data.devices.signedIn("A".repeat(64), "Laptop", OtherDevice.Kind.UNKNOWN, "https://x.example", OtherCloudSignIn("token", "maya", 0, setOf("BROWSE")))
+            val device = data.devices.signedIn("A".repeat(64), "Laptop", OtherDevice.Kind.UNKNOWN, "https://x.example", OtherCloudSignIn("token", "maya", 0, setOf("BROWSE")), chosen = true)
             assertEquals("token", data.devices.token(device)); data.savedFiles.remember(device.nodeId, "a", 1, 1, "/place")
         }
         assertTrue(filesIn(folder).none { "token" == Files.readString(it) || "\"token\"" in Files.readString(it) })

@@ -35,3 +35,13 @@ Owner request: a clear order on every screen, and useful features where sections
 ## Next, one at a time
 7. Share a file from the phone, see and stop links; 8. others send you files without seeing yours: both change who may do what, so ask first.
 9. Add files from this phone, and photo backup. 10. A check before unplugging (never promise "eject").
+
+## The opening screen (2026-12-27, branch `feat/look-around-and-names`)
+
+Owner request: like the computer app, the phone app opens with one thing to do while the cloud is off, and the tabs come into the picture with the cloud.
+
+- `ui_v2/screens/OpeningScreenV2.kt`: the weather, one sentence, "Turn on my cloud" and the drive on its cable (`components/DriveOnGround.kt`, one drawing for both apps). `rememberOpening` decides when it is up.
+- **Past it:** "Look around first" (or "Open the app anyway" when something is wrong). That lasts until the cloud was on again; then turning it off brings the screen back. Turning on from inside stays on the page.
+- **Not in the way:** another device's files, signing in there, a scanned code, a file being looked at, and any page but Home. A cloud that stops while one of those is open changes nothing on the screen. Setup lies over it.
+- **The way in:** "Your cloud is on!" for 0.9 s, then the weather flies to its card, the page appears from the top down and the tabs follow one by one (1.5 s). With "Remove animations" the change is instant.
+- A missing drive and a failed start show there too, with what to do and "Report this problem". The one notice of Home (an update, a connection fault) shows there as well.

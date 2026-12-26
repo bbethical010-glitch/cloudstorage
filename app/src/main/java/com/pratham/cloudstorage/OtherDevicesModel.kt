@@ -44,7 +44,9 @@ data class OtherDevicesState(
     /** The latest thing said about any other device. */
     val notice: FilesNotice? = null,
     /** A file that is on this phone already, and waits for a yes before it is saved a second time. */
-    val savedBefore: NativeDocument? = null
+    val savedBefore: NativeDocument? = null,
+    /** What this phone is called for the people who may open it; null until its owner named it. */
+    val own: String? = null
 )
 
 /** What the screens can do with other devices. */
@@ -57,6 +59,8 @@ interface OtherDevicesActions {
     fun choose(nodeId: String?)
     fun signInAgain()
     fun rename(nodeId: String, name: String)
+    /** Names this phone itself, for everyone who may open it. */
+    fun nameThis(name: String)
     fun remove(nodeId: String)
     /** Asks every device whether it is online. */
     fun look()
@@ -83,6 +87,7 @@ interface OtherDevicesActions {
             override fun choose(nodeId: String?) = Unit
             override fun signInAgain() = Unit
             override fun rename(nodeId: String, name: String) = Unit
+            override fun nameThis(name: String) = Unit
             override fun remove(nodeId: String) = Unit
             override fun look() = Unit
             override fun navigate(path: CanonicalStoragePath) = Unit
@@ -113,10 +118,12 @@ class OtherDevicesModel(
     private val notices: AtomicLong = fileNoticeNumbers,
     private val saved: SavedFiles? = null,
     private val stillThere: (place: String, size: Long) -> Boolean = { _, _ -> false },
+    /** Where this phone's own name is kept. */
+    private val own: KeyValueStore? = null,
     private val open: (relay: String, nodeId: String, token: String?) -> OtherCloud = { address, id, token -> OtherCloud(address, id, token) }
 ) {
     private data class Core(val devices: List<OtherDevice>, val online: Map<String, Boolean> = emptyMap(), val current: String? = null,
-                            val signIn: DeviceSignIn? = null, val doing: String? = null, val notice: FilesNotice? = null, val savedBefore: NativeDocument? = null)
+                            val signIn: DeviceSignIn? = null, val doing: String? = null, val notice: FilesNotice? = null, val savedBefore: NativeDocument? = null, val own: String? = null)
 
     /** One sign-in to one device: a new sign-in or name makes a new one. */
     private class Connection(val device: OtherDevice, val cloud: OtherCloud, val files: OtherDeviceFiles)
@@ -124,7 +131,7 @@ class OtherDevicesModel(
     private fun connect(relay: String, nodeId: String, token: String?): OtherCloud = try { open(relay, nodeId, token) }
         catch (error: IllegalArgumentException) { throw OtherCloudProblem(OtherCloudProblem.Kind.SERVICE_DOWN, "ADDRESS_NOT_USABLE", error) }
 
-    private val core = MutableStateFlow(Core(store.all()))
+    private val core = MutableStateFlow(Core(store.all(), own = own?.let(DeviceName::of)))
     private val controllers = HashMap<String, NativeFilesController>()
     private val connections = HashMap<String, Connection>()
 
@@ -135,9 +142,9 @@ class OtherDevicesModel(
         files.combine(flowOf(now)) { shown, core ->
             val device = core.devices.firstOrNull { it.nodeId == core.current }
             OtherDevicesState(core.devices.map { row(it, core) }, device?.let { row(it, core) }, shown.takeIf { device != null }, device?.let { connection(it)?.files },
-                core.signIn, core.doing, core.notice, core.savedBefore)
+                core.signIn, core.doing, core.notice, core.savedBefore, core.own)
         }
-    }.flowOn(io).stateIn(scope, SharingStarted.Eagerly, OtherDevicesState(core.value.devices.map { row(it, core.value) }))
+    }.flowOn(io).stateIn(scope, SharingStarted.Eagerly, OtherDevicesState(core.value.devices.map { row(it, core.value) }, own = core.value.own))
 
     private fun changed() = core.update { it.copy(devices = store.all()) }
 
@@ -222,8 +229,7 @@ class OtherDevicesModel(
 
     private fun freeName(kind: OtherDevice.Kind, of: String?): String {
         val plain = if (of != null) "${of.take(28)}'s device" else when (kind) { OtherDevice.Kind.COMPUTER -> "Laptop"; OtherDevice.Kind.PHONE -> "Other phone"; OtherDevice.Kind.UNKNOWN -> "Other device" }
-        val taken = store.all().mapTo(HashSet()) { it.name.lowercase() }
-        return generateSequence(1) { it + 1 }.map { if (it == 1) plain else "$plain $it" }.first { it.lowercase() !in taken }
+        return store.free(plain)
     }
 
     private suspend fun isOnline(address: String, nodeId: String): Result<Boolean> = try { Result.success(withContext(io) { connect(address, nodeId, null).online() }) }
@@ -239,7 +245,7 @@ class OtherDevicesModel(
         signingIn = scope.launch {
             try {
                 val given = withContext(io) { connect(address, page.nodeId, null).signIn(username.trim(), password) }
-                withContext(io) { store.signedIn(page.nodeId, called, page.kind, address, given) }
+                withContext(io) { store.signedIn(page.nodeId, called, page.kind, address, given, chosen = called != page.name) }
                 core.update { it.copy(devices = store.all(), signIn = null, online = it.online + (page.nodeId to true)) }
                 DebugEventLogger.log("OTHER_DEVICE_SIGNED_IN kind=${page.kind}")
                 choose(page.nodeId, again = true)
@@ -265,13 +271,15 @@ class OtherDevicesModel(
         describe(nodeId)
     }
 
-    /** Learns what drive the device has. Its files don't wait for it. */
+    private val heardAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** Learns what drive the device has and what it is called. Its files don't wait for it. */
     private fun describe(nodeId: String) {
         val asked = connection(nodeId) ?: return
         scope.launch {
             try {
                 val drive = withContext(io) { asked.cloud.drive() } ?: return@launch
-                withContext(io) { keep { store.change(nodeId) { it.copy(storage = drive.name.ifBlank { null }, pictures = drive.makesPictures) } } }
+                withContext(io) { keep { store.heard(nodeId, drive) } }
+                heardAt[nodeId] = System.nanoTime()
                 core.update { it.copy(devices = store.all(), online = it.online + (nodeId to true)) }
             } catch (problem: OtherCloudProblem) { DebugEventLogger.log("OTHER_DEVICE_DRIVE ${problem.kind} ${problem.code}"); learn(asked.device, problem) }
         }
@@ -281,7 +289,16 @@ class OtherDevicesModel(
 
     fun rename(nodeId: String, name: String) {
         val new = name.trim().take(40).ifEmpty { return }
-        scope.launch { if (withContext(io) { keep { store.change(nodeId) { it.copy(name = new) } } }) changed() else notKept("Couldn't rename it") }
+        scope.launch { if (withContext(io) { keep { store.name(nodeId, new) } }) changed() else notKept("Couldn't rename it") }
+    }
+
+    fun nameThis(name: String) {
+        val new = DeviceName.clean(name) ?: return
+        val kept = own ?: return
+        scope.launch {
+            if (withContext(io) { DeviceName.set(kept, new) }) core.update { it.copy(own = new) }
+            else { DebugEventLogger.log("DEVICE_NAME not kept"); notKept("Couldn't name this phone") }
+        }
     }
 
     fun remove(nodeId: String) {
@@ -299,7 +316,11 @@ class OtherDevicesModel(
 
     fun look() {
         for (device in store.all()) scope.launch {
-            isOnline(device.relay, device.nodeId).onSuccess { online -> core.update { it.copy(online = it.online + (device.nodeId to online)) } }
+            isOnline(device.relay, device.nodeId).onSuccess { online ->
+                core.update { it.copy(online = it.online + (device.nodeId to online)) }
+                // Its owner may have renamed it, or put another drive in it.
+                if (online && device.sealed != null && heardAt[device.nodeId].let { it == null || System.nanoTime() - it > HEARD_NS }) withContext(io) { describe(device.nodeId) }
+            }
         }
     }
 
@@ -392,4 +413,6 @@ class OtherDevicesModel(
         }
     }
     fun cantOpen(error: Exception) { DebugEventLogger.failure("OPEN_ELSEWHERE", error); tell(false, "Can't open this file", "No app on this phone opens this type of file.", "OPEN_ELSEWHERE ${error.javaClass.simpleName}") }
+
+    private companion object { const val HEARD_NS = 5 * 60 * 1_000_000_000L }
 }

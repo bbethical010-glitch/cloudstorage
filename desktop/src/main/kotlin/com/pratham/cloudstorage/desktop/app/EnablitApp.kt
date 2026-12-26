@@ -47,13 +47,13 @@ fun EnablitApp(view: View, acts: Acts, journey: Journey? = null) = EnablitDeskto
     val c = GraphiteTheme.colors
     val way = journey ?: remember { Journey() }
     val still = rememberReduceMotion()
-    var was by remember { mutableStateOf(view.phase) }
+    var was by remember { mutableStateOf(view.inside) }
     // Set while composing, not after: one frame of the finished page before it arrives would be a flash.
-    if (journey == null && was != view.phase) {
-        val before = was; was = view.phase; way.ms = 0f
-        way.way = when { still -> Way.NONE; before == Phase.OFF && view.phase == Phase.ON -> Way.ARRIVING; before == Phase.ON && view.phase == Phase.OFF -> Way.LEAVING; else -> Way.NONE }
+    if (journey == null && was != view.inside) {
+        was = view.inside; way.ms = 0f
+        way.way = when { still -> Way.NONE; view.inside -> Way.ARRIVING; view.phase == Phase.OFF -> Way.LEAVING; else -> Way.NONE }
     }
-    if (journey == null) LaunchedEffect(view.phase) {
+    if (journey == null) LaunchedEffect(view.inside) {
         val lasts = when (way.way) { Way.NONE -> return@LaunchedEffect; Way.ARRIVING -> Journey.ARRIVES_MS; Way.LEAVING -> Journey.LEAVES_MS }
         animate(0f, lasts.toFloat(), animationSpec = tween(lasts, easing = LinearEasing)) { ms, _ -> way.ms = ms }
         way.way = Way.NONE
@@ -66,13 +66,13 @@ fun EnablitApp(view: View, acts: Acts, journey: Journey? = null) = EnablitDeskto
                 Phase.BROKEN -> Broken(view, acts)
                 Phase.SETUP -> SetupScreen(view, acts)
                 Phase.ON, Phase.OFF -> {
-                    val page = view.phase == Phase.ON || way.way == Way.LEAVING
+                    val page = view.inside || way.way == Way.LEAVING
                     if (page) Frame(view, acts) { Box(Modifier.fillMaxSize().then(if (view.page == Page.HOME) Modifier else Modifier.part(Part.PAGE))) { when (view.page) {
                         Page.HOME -> HomePage(view, acts); Page.FILES -> FilesPage(view, acts); Page.ACTIVITY -> ActivityPage(view, acts)
                         Page.SHARING -> SharingPage(view, acts); Page.MORE -> MorePage(view, acts); Page.BIN -> BinPage(view, acts)
                     } } }
-                    if (view.phase == Phase.OFF && view.restSettings) RestSettings(view, acts)
-                    else if (view.phase == Phase.OFF || way.way == Way.ARRIVING && way.ms < Journey.FLIES_MS) StartScreen(view, acts)
+                    if (!view.inside && view.restSettings) RestSettings(view, acts)
+                    else if (!view.inside || way.way == Way.ARRIVING && way.ms < Journey.FLIES_MS) StartScreen(view, acts)
                 }
             }
             // Below what is said, so that a problem while opening can be reported.

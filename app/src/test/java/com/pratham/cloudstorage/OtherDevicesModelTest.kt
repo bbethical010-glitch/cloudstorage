@@ -128,6 +128,33 @@ class OtherDevicesModelTest {
         assertEquals(1, now.devices.size)
     }
 
+    @Test fun aDeviceIsCalledWhatItsOwnerCallsItUntilRenamedHere() {
+        laptop.called = "Maya's Mac"
+        add(laptop, "Laptop")
+        assertEquals("Maya's Mac", waitFor("its own name") { it.current?.name != "Laptop" }.current!!.name)
+        laptop.called = "Studio Mac"; model.refresh()
+        waitFor("the new name") { it.current?.name == "Studio Mac" }
+        model.rename(laptop.id, "Work"); waitFor("the name given here") { it.current?.name == "Work" }
+        laptop.called = "Other"; model.refresh()
+        repeat(20) { Thread.sleep(20) }; assertEquals("Work", now.current!!.name)
+    }
+
+    @Test fun lookingOnHomeLearnsTheNameWithoutOpeningTheDevice() {
+        store.signedIn(laptop.id, "Laptop", OtherDevice.Kind.COMPUTER, clouds.address, OtherCloudSignIn(laptop.token, "owner", 1, laptop.permissions.toSet()), chosen = false)
+        laptop.called = "Maya's Mac"
+        model.look()
+        assertNull(waitFor("its name") { it.devices.singleOrNull()?.name == "Maya's Mac" }.current)
+    }
+
+    @Test fun thisPhoneKeepsItsOwnName() {
+        val kept = RuntimeEnvironment.getApplication().nodeAuthStore()
+        val here = OtherDevicesModel(scope, store, cache, DeviceTransfers(tracker, scope), { clouds.address }, notices = AtomicLong(), own = kept)
+        assertNull(here.state.value.own)
+        here.nameThis("  Sam's  phone "); repeat(200) { if (here.state.value.own == null) Thread.sleep(20) }
+        assertEquals("Sam's phone", here.state.value.own); assertEquals("Sam's phone", DeviceName.of(kept))
+        here.nameThis("   "); assertEquals("Sam's phone", DeviceName.of(kept))
+    }
+
     @Test fun aDeviceThatGoesAwayComesBackByItself() {
         add(laptop, "Laptop")
         val watching = scope.launch { model.watch(everyMs = 40) }
@@ -271,7 +298,7 @@ class OtherDevicesModelTest {
 
     @Test fun aListThatCantBeReadIsKeptAsideAndASignInOfAnotherDeviceIsUseless() {
         val given = OtherCloudSignIn("secret", "owner", 1, setOf("DOWNLOAD"))
-        val a = store.signedIn("A".repeat(64), "One", OtherDevice.Kind.PHONE, "https://one.example", given)
+        val a = store.signedIn("A".repeat(64), "One", OtherDevice.Kind.PHONE, "https://one.example", given, chosen = true)
         assertEquals("secret", store.token(a)); assertNull(store.token(a.copy(nodeId = "B".repeat(64)))); assertNull(store.token(a.copy(relay = "https://two.example")))
         assertEquals(listOf(a), OtherDeviceStore(storeFolder, Reversed).all())
         File(storeFolder, "other-devices-v1.json").writeText("[{")

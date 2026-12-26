@@ -32,6 +32,8 @@ The owner approved the final mock-up on 2026-12-23 ("Yes, build it"). The app is
   - the switch shows what the person chose, so it stays on while the drive is unplugged. Files says it can't open the drive, never that it is empty;
   - setup as on the phone: welcome, drive, name and password, turn it on, "Waking up…", your link.
   - The start (owner, 2026-12-23: "until the cloud isn't started, there should be no element visible on the screen"):
+    - **since 2026-12-27 there is a way past it** (owner): "Look around first", or "Open the app anyway" when something is wrong. The whole app opens with the cloud off (`View.looking`, `Face.OFF`, `LookAround.kt`): other devices, people, settings and history work; Files, the Bin and
+      shared files say that the cloud is off, with "Turn on my cloud" and the drive in Finder. Turning on from there stays on the page; turning off brings the start screen back, unless a file of another device is open or on its way. The Settings link is an icon now;
     - while the cloud is off, the window holds only the start screen: the weather, one sentence, "Turn on my cloud" and the drive. No menu, link or files (only one small Settings link, see below);
     - turning on goes night, dawn (three real steps), day. The weather then moves to its card and the menu, drive, link, files, activity and corner controls arrive in turn, in about two seconds;
     - turning off plays it back in under a second. If a file is moving, it asks first;

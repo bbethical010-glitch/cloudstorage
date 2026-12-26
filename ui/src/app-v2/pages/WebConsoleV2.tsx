@@ -72,8 +72,8 @@ import { classifyRequestFailure, plainTransportError, type RequestState } from '
 import { isTestLogsEnabled, recordTestLog, testLogReport } from '../lib/testDiagnostics';
 
 type V2ConnectionStatus = 'direct' | 'relay' | 'connecting' | 'offline' | 'failed' | 'unknown';
-/** `mountPoint` is what the owner calls the drive or folder. */
-type StorageInfo = { usedBytes: number; freeBytes: number; totalBytes: number; mountPoint?: string };
+/** `mountPoint` is what the owner calls the drive or folder, `deviceName` what they call the phone or computer (absent until they named it). */
+type StorageInfo = { usedBytes: number; freeBytes: number; totalBytes: number; mountPoint?: string; deviceName?: string };
 
 /** Files of one batch being read and sent at the same time: one more than the upload manager sends, so none waits on hashing. */
 const FILES_PREPARED_AT_ONCE = 4;
@@ -1390,6 +1390,8 @@ export const WebConsoleV2: React.FC = () => {
   }
 
   const driveName = typeof storage.mountPoint === 'string' && storage.mountPoint.trim() ? storage.mountPoint.trim().slice(0, 80) : undefined;
+  // Only when its owner named it.
+  const deviceName = typeof storage.deviceName === 'string' && storage.deviceName.trim() ? storage.deviceName.trim().slice(0, 40) : undefined;
   const freeSpaceText = storage.totalBytes > 0 ? `${(storage.freeBytes / 1e9).toFixed(1)} GB free` : undefined;
 
   if (auth.checking) return <CheckingSignInV2 />;
@@ -1473,6 +1475,7 @@ export const WebConsoleV2: React.FC = () => {
           onSearchChange={setSearchQuery}
           viewMode={viewMode}
           onToggleViewMode={setViewMode}
+          deviceName={deviceName}
           freeSpace={freeSpaceText}
           testLogsEnabled={testLogsEnabled}
           testLogsState={testLogsState}
@@ -1546,6 +1549,7 @@ export const WebConsoleV2: React.FC = () => {
                 onCancelDownloads={() => { transfers.filter(record => record.direction === 'download' && isTransferInFlight(record.status)).forEach(record => cancelTransfer(record.id)); }}
                 onRetryDownloads={unfinishedDownloads.length > 0 ? retryDownloads : undefined}
                 onClearHistory={() => transferStore.clearHistory()}
+                deviceName={deviceName}
                 freeSpace={freeSpaceText}
                 driveName={driveName}
               />

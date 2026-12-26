@@ -72,7 +72,8 @@ class OtherCloudProblem(val kind: Kind, val code: String, cause: Throwable? = nu
 /** What signing in gave. The password is not in it and is kept nowhere. */
 data class OtherCloudSignIn(val token: String, val username: String, val expiresAt: Long, val permissions: Set<String>)
 data class OtherCloudItem(val name: String, val path: String, val directory: Boolean, val size: Long, val modified: Long, val mimeType: String?)
-data class OtherCloudDrive(val name: String, val totalBytes: Long, val freeBytes: Long, val makesPictures: Boolean)
+data class OtherCloudDrive(val name: String, val totalBytes: Long, val freeBytes: Long, val makesPictures: Boolean,
+                           /** What its owner calls the device; null when they never said, or its app is older. */ val deviceName: String? = null)
 
 /** A file to send. It is read twice: once for its size and fingerprint, once to send it. */
 interface FileToSend {
@@ -231,7 +232,8 @@ class OtherCloud(
     fun drive(): OtherCloudDrive? = get(url("api/storage")).let { given ->
         try {
             if (!given["isReady"].asBoolean) null
-            else OtherCloudDrive(given["mountPoint"].asString, given["totalBytes"].asLong, given["freeBytes"].asLong, given["thumbnails"]?.asBoolean == true)
+            else OtherCloudDrive(given["mountPoint"].asString, given["totalBytes"].asLong, given["freeBytes"].asLong, given["thumbnails"]?.asBoolean == true,
+                DeviceName.clean(given["deviceName"]?.takeIf { it.isJsonPrimitive }?.asString))
         } catch (error: RuntimeException) { throw unreadable() }
     }
 
