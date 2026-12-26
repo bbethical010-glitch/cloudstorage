@@ -25,6 +25,8 @@ internal class Wire : DirectEngine, DirectCaller {
     /** One look at everything on its way to the caller; false drops it. */
     @Volatile var toCaller: (label: String, data: ByteArray, binary: Boolean) -> Boolean = { _, _, _ -> true }
     @Volatile var whenEnded: () -> Unit = {}
+    /** A cut link takes nothing more at once, but tells the caller only after this long. */
+    @Volatile var saysLateMs = 0L
     /** How fast bytes get to the host; 0 is at once. One line for all channels. */
     @Volatile var bytesASecond = 0
     val made = AtomicInteger()
@@ -70,7 +72,7 @@ internal class Wire : DirectEngine, DirectCaller {
         @Synchronized fun cut() {
             if (over) return
             over = true; up = false; whenEnded()
-            here.execute { events.values.forEach { it.closed() } }; there.execute { ends.values.forEach { it.second.heard?.closed() } }
+            here.execute { Thread.sleep(saysLateMs); events.values.forEach { it.closed() } }; there.execute { ends.values.forEach { it.second.heard?.closed() } }
             here.shutdown(); there.shutdown()
         }
 

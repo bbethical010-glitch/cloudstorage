@@ -68,6 +68,8 @@ class DirectDevice(
     private val helpers: () -> List<Map<String, String>>,
     private val scope: CoroutineScope,
     private val quietMs: Long = 8_000,
+    /** How long none is made after the first, second and every later failure. */
+    private val pausesMs: List<Long> = PAUSES_MS,
     private val client: OkHttpClient = signals,
 ) : DirectWay, AutoCloseable {
     private val gson = Gson()
@@ -86,13 +88,17 @@ class DirectDevice(
         return Link().also { link = it; it.begin() }
     }
     override fun want() { current() }
-    override suspend fun wait(ms: Long, insist: Boolean): Boolean = current(insist)?.let { withTimeoutOrNull(ms) { it.made.await() } } == true && ready
+    override suspend fun wait(ms: Long, insist: Boolean): Boolean = withTimeoutOrNull(ms) {
+        // One that was made may have ended since; then the next one is waited for.
+        while (true) { if (current(insist)?.made?.await() != true) return@withTimeoutOrNull false; if (ready) break; delay(10) }
+        true
+    } == true
 
     @Synchronized private fun ended(which: Link, worked: Boolean) {
         if (link !== which) return
         link = null
         // One that worked may be made again at once. Where none can be made, asking all the time helps nobody.
-        if (worked) { failures = 0; tryAgain = null } else tryAgain = System.nanoTime() + TRY_AGAIN_S[minOf(failures++, TRY_AGAIN_S.size - 1)] * 1_000_000_000L
+        if (worked) { failures = 0; tryAgain = null } else tryAgain = System.nanoTime() + pausesMs[minOf(failures++, pausesMs.size - 1)] * 1_000_000L
     }
     override fun close() { synchronized(this) { closed = true; link }?.end("CLOSED") }
 
@@ -221,7 +227,9 @@ class DirectDevice(
         }
 
         private fun say(message: Map<String, Any?>): Boolean = send("control", ByteBuffer.wrap(gson.toJson(message).toByteArray()), binary = false)
-        private fun send(channel: String, data: ByteBuffer, binary: Boolean): Boolean = synchronized(this) { call }?.channel(channel)?.send(data, binary) == true
+        /** A link that takes nothing more is over. Its own word for that can come later, and until then nobody would get a new one. */
+        private fun send(channel: String, data: ByteBuffer, binary: Boolean): Boolean =
+            (synchronized(this) { call }?.channel(channel)?.send(data, binary) == true).also { if (!it) end("NOT_SENT") }
 
         private fun heard(message: JsonObject) {
             if (message["type"]?.asString == "handshake_ack") { parts = message["parts"]?.asBoolean == true; greeted.complete(Unit); return }
@@ -379,7 +387,7 @@ class DirectDevice(
         private const val PART_ANSWER_MS = 60_000L
         private const val IDLE_S = 180
         /** As the web console does it (directRetryPolicy.ts). */
-        private val TRY_AGAIN_S = listOf(60, 120, 240)
+        private val PAUSES_MS = listOf(60_000L, 120_000L, 240_000L)
         /** What must wait until every link that was ended is closed: closing the library. */
         fun afterClosing(work: () -> Unit) = CLOSING.execute(work)
         private val CLOSING = Executors.newSingleThreadExecutor { Thread(it, "direct-link-close").apply { isDaemon = true } }

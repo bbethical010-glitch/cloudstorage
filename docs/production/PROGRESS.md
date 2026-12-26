@@ -4,9 +4,13 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-26 — A crash on switching off, and links that stayed away, branch `fix/direct-close-crash`.** Found when GitHub's Mac check failed twice on another change. Causes and how it works now: [DIRECT_FIRST](DIRECT_FIRST.md), step 4 and step 5.
+  - **Now:** built and tested on a Mac. Computer app 1.0.7, not published. 1.0.2 to 1.0.6 have both faults and must not be published. The phone app has the shared part of the change and gets it with its next version.
+  - **Next:** the owner decides whether 1.0.7 goes online; the checks of the entry below still stand.
+  - **Evidence:** see the session notes, [`session/20261226_163136/`](../../session/20261226_163136/). Not run: two real computers, a phone.
 - **2026-12-26 — A forgotten password needs a proof, branch `feat/password-proof`.** Owner's decision: an unlocked computer isn't enough. The system asks who it is before Enablit sets a new password: [DESKTOP_FILES](DESKTOP_FILES.md).
   - **Now:** built and tested on a Mac. Computer app 1.0.6, not published; the phone app is unchanged. Session [`session/20261226_124449/`](../../session/20261226_124449/).
-  - **Next:** a person tries it on a Mac and on Windows (F9, F10 in the [ledger](DEVICE_TEST_LEDGER.md)); the owner decides whether 1.0.6 goes online.
+  - **Next:** a person tries it on a Mac and on Windows (F9, F10 in the [ledger](DEVICE_TEST_LEDGER.md)); 1.0.6 must not go online (see above).
   - **Evidence:** see the session notes. Not run: a real yes with Touch ID, a PIN or a password.
 - **2026-12-26 — The rest of the list for computers, branch `feat/computer-files-and-more`.** Owner's list, items 7 to 12, 14 and 15: Recent and Favorites, moving, sorting, picture view and small pictures, choosing several, looking at photos, PDFs and texts in the window, messages of the system, and a new password for an owner who forgot theirs. How it works and its limits: [DESKTOP_FILES](DESKTOP_FILES.md).
   - **Now:** built and tested on a Mac. Version 1.0.5, not published. Session [`session/20261226_032000/`](../../session/20261226_032000/).

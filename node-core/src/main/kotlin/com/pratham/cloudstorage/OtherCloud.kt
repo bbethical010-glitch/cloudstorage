@@ -395,6 +395,8 @@ class OtherCloud(
                         val buffer = ByteArray(64 * 1024)
                         val input = response.body!!.byteStream()
                         while (count < total && !(mayGoStraight() && total - count > WORTH_CHANGING)) {
+                            // Asked again and again: the link may have failed since, and this can be the rest of a very large file.
+                            if (breaks < MOST_BREAKS && total - count > WORTH_CHANGING) way.want()
                             val read = try { input.read(buffer, 0, minOf(buffer.size.toLong(), total - count).toInt()) } catch (error: IOException) { throw OtherCloudProblem(OtherCloudProblem.Kind.INCOMPLETE, "BROKE", error) }
                             if (read < 0) throw OtherCloudProblem(OtherCloudProblem.Kind.INCOMPLETE, "BROKE")
                             keep(buffer, read)

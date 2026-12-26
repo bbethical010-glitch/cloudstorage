@@ -54,6 +54,10 @@ jobs:
           result=0; ./gradlew --no-daemon --console=plain :desktop:test || result=$?
           kill "$watcher" 2>/dev/null || true
           cat "$RUNNER_TEMP/hanging-tests.txt"
+          # A crash in a system's library ends the tests without a word of its own; its report says where it was.
+          for report in desktop/hs_err_pid*.log; do
+            if [ -f "$report" ]; then echo "== $report"; sed -n '1,/^Registers:/p' "$report" | cut -c1-300 | head -120; fi
+          done
           exit "$result"
 
       # A skipped volume test would look like a pass: only the Mac's own eject test may be left out on Windows.
