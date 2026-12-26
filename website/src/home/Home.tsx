@@ -32,7 +32,7 @@ export function Home() {
       <WeatherBoard />
     </div></section>
 
-    <section className="en-sky en-frame en-section border-t-2 border-gs-outline max-[959px]:!pb-[250px]" data-sky="" style={skyVars({ ...SKIES.busy, field: '#7552A3', soft: '#8A68B6' })}>
+    <section className="en-sky en-frame en-section border-t-2 border-gs-outline max-[959px]:!pb-[240px]" data-sky="" style={skyVars({ ...SKIES.busy, field: '#7552A3', soft: '#8A68B6' })}>
       <SkyCanvas scene="umbrella" sky={SKIES.busy} rest={[.27, .86]} />
       <div className="en-container en-cols">
         <h2 className="en-poster en-poster-lg">Yours stays yours</h2>

@@ -122,10 +122,10 @@ export function AppShow({ drive, after, reduced, onLook }: { /** Filled in here;
   }, [reduced]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const go = (to: number) => {
-    setScene(to); const hero = root.current?.closest('.hrh-root') as HTMLElement | null; const stage = root.current?.parentElement; if (!hero || !stage) return;
+    setScene(to); const hero = root.current?.closest('.hrh-root') as HTMLElement | null; const screen = root.current?.offsetHeight; if (!hero || !screen) return;
     const top = hero.getBoundingClientRect().top + window.scrollY;
-    if (reduced) { if (window.scrollY < top + stage.offsetHeight * 0.85) window.scrollTo(0, top + stage.offsetHeight * 0.85); return; }
-    going.current = { to, until: performance.now() + 2500 }; window.scrollTo({ top: top + AT[to] * stage.offsetHeight, behavior: scrollBehavior() });
+    if (reduced) { if (window.scrollY < top + screen * 0.85) window.scrollTo(0, top + screen * 0.85); return; }
+    going.current = { to, until: performance.now() + 2500 }; window.scrollTo({ top: top + AT[to] * screen, behavior: scrollBehavior() });
   };
 
   // The whole table turns with the pointer, and further when dragged. A finger that moves up or down scrolls the page.

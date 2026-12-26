@@ -28,7 +28,7 @@ for (const file of walk(dist)) {
     for (const m of text.matchAll(/<(?:script|link(?! rel="canonical")|img|iframe)[^>]+(?:src|href)="(https?:)?\/\/([^"/]+)/g)) problems.push(`${rel}: loads from ${m[2]}`);
   }
   if (file.endsWith('.css')) {
-    if (/[\d.](?:d|l)?vh\b/.test(text)) problems.push(`${rel}: heights use svh, or the page jumps on a phone`);
+    if (/[\d.]d?vh\b/.test(text)) problems.push(`${rel}: heights use svh, or the page jumps on a phone`);
     if (/outline(?:-style|-width)?:\s*(?:none|0(?![.\d]))/.test(text.replace(/@layer[^{]*\{[^}]*--tw[^}]*\}/g, ''))) problems.push(`${rel}: something removes the focus ring`);
   }
   if (file.endsWith('.css')) for (const m of text.matchAll(/url\(\s*["']?https?:\/\/([^"')/]+)/g)) problems.push(`${rel}: CSS loads from ${m[1]}`);

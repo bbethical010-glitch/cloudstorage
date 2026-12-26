@@ -24,6 +24,9 @@ npm run preview   # serve dist/ at http://localhost:4181, the way GitHub Pages w
 - **Layout:** everything that sits beside something else uses the three columns of `.en-cols`, so a page has few left edges. Shadows on colour come from
   `--en-shadow`, a shade of what they fall on (`shadowOn` in `src/sky/skies.ts`).
 - **Motion:** a sky that can't keep up draws less detail, and stands still before it would drop below 24 frames a second (`thrift` in `src/sky/SkyCanvas.tsx`).
+- **Phones:** look at 390x664, 360x560 and 320x568, and sideways at 667x331. The home page's pinned stage is `100lvh` so its sky reaches behind a folded
+  address bar; everything on it is laid out in `svh`. Chrome's phone view shows neither that bar nor Safari's faults, so also look in Safari: it
+  ignored `perspective` on the ribbon's box, which is why the depth is part of the scene's transform.
 - **Loading screens:** every page has its own, about its own subject, and each makes way for the page in its own way. The home page's is drawn
   in `index.html` and moved by `src/lib/boot.ts`; the others are drawn in `src/boot/scenes.ts`, moved by `src/boot/moves.ts`, and put into each
   page's HTML by `vite.config.ts`, so they show with the first paint. `src/boot/run.ts` is the clock they share. They play on arriving and on

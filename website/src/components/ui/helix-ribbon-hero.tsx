@@ -8,7 +8,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
  * Changed for Enablit: pictures and fonts come from this site; the portrait is a slot for the live weather; the site's
  * own navigation is used (`topInset`); colours come from --sky and --sky-fg, so the field can change with the weather;
  * `onScroll` reports the scroll; the stylesheet is injected raw, so prerendered
- * pages hydrate; it reads without JavaScript; and reduced motion gets a short, still version.
+ * pages hydrate; it reads without JavaScript; reduced motion gets a short, still version; a phone held sideways has its
+ * own layout; and the stage reaches behind a phone browser's address bar (.hrh-view is the part that is always in sight).
  */
 export interface HelixRibbonHeroProps {
   /** Screen heights of scroll the ribbon's story is timed for. */
@@ -53,9 +54,10 @@ const CAP = 0.86; const BASE = 0.925;
 
 const CSS = `
 .hrh-root{position:relative;width:100%;isolation:isolate}
-.hrh-stage{position:sticky;top:0;height:100svh;overflow:hidden;color:var(--sky-fg);background:var(--sky);transition:background-color .7s ease,color .5s ease;--hrh-g:clamp(16px,2.6vw,40px)}
-.hrh-view{position:absolute;inset:0;perspective-origin:50% 50%}
-.hrh-scene{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d}
+.hrh-root{--hrh-bar:calc(100lvh - 100svh)}
+.hrh-stage{position:sticky;top:0;height:100lvh;overflow:hidden;color:var(--sky-fg);background:var(--sky);transition:background-color .7s ease,color .5s ease;--hrh-g:clamp(16px,2.6vw,40px)}
+.hrh-view{position:absolute;inset:0 0 var(--hrh-bar)}
+.hrh-scene{position:absolute;left:50%;top:50%;width:0;height:0;transform-origin:0 0;transform-style:preserve-3d}
 .hrh-group,.hrh-screw,.hrh-line{will-change:transform}
 .hrh-screw,.hrh-group{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d}
 .hrh-slice{position:absolute;left:0;top:0;transform-origin:0 0;background-repeat:no-repeat;backface-visibility:hidden}
@@ -63,7 +65,7 @@ const CSS = `
 .hrh-ch{display:inline-block}
 .hrh-slot{position:absolute;left:0;top:0}
 .hrh-count{position:absolute;left:0;top:0;z-index:3;white-space:nowrap}
-.hrh-foot{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:var(--hrh-g)}
+.hrh-foot{position:absolute;left:0;right:0;bottom:var(--hrh-bar);z-index:4;padding:var(--hrh-g)}
 .hrh-root[data-ready=false] .hrh-view,.hrh-root[data-ready=false] .hrh-count,.hrh-root[data-ready=false] .hrh-foot{visibility:hidden}
 .hrh-root[data-ready=true] .hrh-ch{animation:hrh-rise .7s cubic-bezier(.2,.75,.2,1) both}
 .hrh-root[data-ready=true] .hrh-slot>*{animation:hrh-pop .8s cubic-bezier(.2,1.3,.4,1) .4s both}
@@ -105,12 +107,13 @@ export default function HelixRibbonHero({ screens = 3.4, pinned = 3.4, line1, li
     const L = { W: 0, H: 0, R: 0, ch: 0, pitch: 0, dTheta: 0, persp: 0, zHead: 0 };
 
     const layout = () => {
-      const W = stage.clientWidth; const H = stage.clientHeight; if (!W || !H) return;
-      const mobile = W < 720;
+      const W = view.clientWidth; const H = view.clientHeight; if (!W || !H) return;
+      const flat = H < 560 && W > H; const mobile = W < 720 && !flat;
       L.W = W; L.H = H;
       const U = Math.max(Math.min(W, H * 1.6), H * 0.62); const cw = U * 0.4;
       L.ch = cw / 1.5; L.dTheta = (Math.PI * 2) / HELIX.perTurn; L.R = cw / L.dTheta; L.pitch = L.ch * HELIX.pitch; L.persp = U * 1.05;
-      view.style.perspective = px(L.persp);
+      // The depth is the scene's own transform. As `perspective` on the box around it, Safari leaves it out.
+      (view.firstElementChild as HTMLElement).style.transform = `perspective(${px(L.persp)})`;
       const sw = 2 * L.R * Math.sin(L.dTheta / S / 2); const dy = (L.pitch * (L.dTheta / S)) / (Math.PI * 2); const skew = (Math.atan2(dy, sw) * 180) / Math.PI;
       // Two faces per slice, both readable: the back one is turned round and shows the mirror segment.
       slices.forEach((el, k) => {
@@ -130,8 +133,8 @@ export default function HelixRibbonHero({ screens = 3.4, pinned = 3.4, line1, li
       const o2 = mobile ? 0 : indent; const pw = CAP; const gap = 0.12; const lg = CAP * 0.2;
       const bw = mobile ? Math.max(w1, w2) : Math.max(w1 + gap + pw, o2 + w2); const bh = CAP * 2 + lg;
       // It starts on the same left edge as the words under it, and may run on to the right.
-      const edge = (footEl.firstElementChild as HTMLElement).offsetLeft; const f = Math.min((W - edge * 2) / bw, ((mobile ? 0.34 : 0.5) * H) / bh);
-      const capH = CAP * f; const left = edge - 0.02 * f - W / 2; const topY = mobile ? topInset + 26 - H / 2 : topInset / 2 - H * 0.1 - (bh * f) / 2;
+      const edge = (footEl.firstElementChild as HTMLElement).offsetLeft; const f = Math.min((W - edge * 2) / bw, (flat ? H - topInset - footEl.offsetHeight - 26 : (mobile ? 0.34 : 0.5) * H) / bh);
+      const capH = CAP * f; const left = edge - 0.02 * f - W / 2; const topY = flat ? topInset + 16 - H / 2 : mobile ? topInset + 26 - H / 2 : topInset / 2 - H * 0.1 - (bh * f) / 2;
       const place = (el: HTMLElement, x: number, y: number) => { el.dataset.x = String(x / s); el.dataset.y = String(y / s); };
       l1.style.fontSize = px(f / s); l2.style.fontSize = px(f / s);
       place(l1, left, topY - BASE * f + capH); place(l2, left + o2 * f, topY + capH + lg * f - BASE * f + capH);
@@ -140,6 +143,7 @@ export default function HelixRibbonHero({ screens = 3.4, pinned = 3.4, line1, li
       const card = mobile ? Math.min(W * 0.46, Math.max(84, H - footEl.offsetHeight - (H / 2 + under) - 40)) : capH;
       port.style.width = px(card / s); port.style.height = px(card / s); place(port, mobile ? left : left + (w1 + gap) * f, mobile ? under + 24 : topY);
       countEl.style.left = px(W / 2 + left + (mobile ? card + 22 : o2 * f)); countEl.style.top = px(H / 2 + under + (mobile ? 24 + card / 2 - countEl.offsetHeight / 2 : 22));
+      if (flat) { countEl.style.left = px(W / 2 + left + w2 * f + 26); countEl.style.top = px(H / 2 + under - capH / 2 - countEl.offsetHeight / 2); }
       countEl.style.maxWidth = mobile ? px(W - (W / 2 + left + card + 22) - 14) : ''; countEl.style.whiteSpace = mobile ? 'normal' : '';
       draw(true);
     };
@@ -176,7 +180,7 @@ export default function HelixRibbonHero({ screens = 3.4, pinned = 3.4, line1, li
     };
 
     // In units of the ribbon's story, so it passes 1 while the finale plays.
-    const target = () => { const h = stage.offsetHeight; return h ? Math.min(stay, Math.max(0, -root.getBoundingClientRect().top / h)) / unit : 0; };
+    const target = () => { const h = view.offsetHeight; return h ? Math.min(stay, Math.max(0, -root.getBoundingClientRect().top / h)) / unit : 0; };
     let raf = 0; let last = performance.now(); let visible = true; let speed = 0; let told = -1;
     const tick = (now: number) => {
       const dt = Math.min(64, now - last); last = now; goal = target();
@@ -191,7 +195,7 @@ export default function HelixRibbonHero({ screens = 3.4, pinned = 3.4, line1, li
     };
     // The loop sleeps while the scene is off screen.
     const io = new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; if (visible && !raf) { last = performance.now(); raf = requestAnimationFrame(tick); } });
-    io.observe(root); const ro = new ResizeObserver(layout); ro.observe(stage);
+    io.observe(root); const ro = new ResizeObserver(layout); ro.observe(view);
     layout(); cur = target(); draw(true); tell.current?.(cur * unit); raf = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); };
   }, [ready, reduced, line1, line2, indent, topInset, ribbon.length, unit, stay]);
@@ -199,7 +203,7 @@ export default function HelixRibbonHero({ screens = 3.4, pinned = 3.4, line1, li
   const letters = (text: string, from: number) => Array.from(text).map((c, i) => <span key={i} className="hrh-ch" style={{ animationDelay: `${from + i * 0.04}s` }}>{c === ' ' ? <span style={{ display: 'inline-block', width: '0.2em' }} /> : c}</span>);
 
   return (
-    <section ref={rootRef} className="hrh-root" data-ready={ready} data-sky="" style={{ height: `calc(100svh * ${stay + 1})` }}>
+    <section ref={rootRef} className="hrh-root" data-ready={ready} data-sky="" style={{ height: `calc(100svh * ${stay} + 100lvh)` }}>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <div ref={stageRef} className="hrh-stage">
         {backdrop}

@@ -22,7 +22,7 @@ function Sunrise() {
     <header ref={box} className="en-pagehead en-frame relative isolate overflow-hidden" style={{ background: `color-mix(in srgb, #D7A928 ${Math.round(v * 100)}%, #222629)`, color: day ? '#222629' : '#F0F0ED', '--sky-fg': day ? '#222629' : '#F0F0ED' } as React.CSSProperties} data-sky="">
       <svg viewBox="0 0 1440 800" preserveAspectRatio="xMidYMax slice" aria-hidden className="absolute inset-0 -z-10 size-full" stroke="#222629" strokeLinejoin="round" strokeLinecap="round">
         <g style={{ opacity: Math.max(0, 1 - v * 1.7) }} fill="#E9BE4C" stroke="none">{[[120, 160], [330, 90], [610, 210], [840, 100], [1010, 260], [1290, 140], [1370, 320], [480, 330]].map(([x, y], i) => <path key={x} d={`M${x} ${y - 12}l5 12-5 12-5-12z`} transform={i % 2 ? undefined : 'scale(1)'} />)}</g>
-        <g onPointerDown={down} onPointerMove={move} onPointerUp={() => { held.current = null; }} onPointerCancel={() => { held.current = null; }} transform={`translate(${narrow ? 790 : 1050} ${860 - v * (narrow ? 130 : 330)})`} style={{ cursor: 'grab', touchAction: 'pan-y' }}>
+        <g onPointerDown={down} onPointerMove={move} onPointerUp={() => { held.current = null; }} onPointerCancel={() => { held.current = null; }} transform={`translate(${narrow ? 720 : 1050} ${860 - v * (narrow ? 130 : 330)})`} style={{ cursor: 'grab', touchAction: 'pan-y' }}>
           {Array.from({ length: 16 }, (_, i) => <line key={i} y1="-212" y2={-238 - v * 34} strokeWidth="13" stroke={day ? '#222629' : '#F0F0ED'} transform={`rotate(${i * 22.5 + v * 40})`} />)}
           <circle r="180" fill="#C9362B" strokeWidth="6" />
         </g>
