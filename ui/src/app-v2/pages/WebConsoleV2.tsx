@@ -1140,7 +1140,7 @@ export const WebConsoleV2: React.FC = () => {
       for (let wait = 1_000; ; wait = Math.min(wait * 2, 15_000)) {
         let reason: Error;
         try {
-          const response = await request(`${endpoint}?path=${encodeURIComponent(item.path)}`, { signal, directOnly });
+          const response = await request(`${endpoint}?path=${encodeURIComponent(item.path)}`, { signal, directOnly, size: item.isDirectory ? undefined : item.size });
           if (response.ok) { cloudAnsweredAt.current = Date.now(); return response; }
           const refusal = await downloadRefusal(response);
           void response.body?.cancel().catch(() => {}); // Not awaited: the copy that was read keeps it open.

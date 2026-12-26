@@ -23,6 +23,11 @@ export interface FileDownloadOptions {
   resumable: boolean;
   /** Refuses to start through the relay. A file that started directly may still finish through it. */
   directOnly?: boolean;
+  /**
+   * How large the file is in the folder's list. The online relay answers without a length (seen 2026-12-26), and without
+   * the size the rest can't be asked for. Only a guess: every further answer must name the same size and version.
+   */
+  size?: number;
   onRoute?(route: FileRoute): void;
   /** The app on the phone is too old to say which version of a file it sends. */
   onNoVersion?(): void;
@@ -133,7 +138,7 @@ export async function openFileDownload(routes: FileRoutes, options: FileDownload
   const length = answer.headers.get('Content-Length');
   if (answer.status === 200) {
     version = answer.headers.get(FILE_VERSION);
-    total = length !== null && /^\d+$/.test(length) ? Number(length) : null;
+    total = length !== null && /^\d+$/.test(length) ? Number(length) : options.size ?? null;
   }
   let delivered = 0;
 

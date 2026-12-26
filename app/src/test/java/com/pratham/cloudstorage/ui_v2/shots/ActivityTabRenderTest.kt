@@ -12,8 +12,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import com.pratham.cloudstorage.AuditAction
@@ -72,6 +74,27 @@ class ActivityTabRenderTest {
         rule.onNodeWithText("u4.jpg").assertExists()
         rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Show fewer")); rule.onNodeWithText("Show fewer").performClick()
         rule.onNodeWithText("u4.jpg").assertDoesNotExist()
+    }
+
+    /** Phone test 2026-12-26: the name and Stop of each new download were above the visible part. */
+    @Test
+    fun aNewTransferIsInSightUnlessSomeoneReadsFurtherDown() {
+        val events = (1..60).map { AuditEvent(actor = "Guest $it", action = AuditAction.FILE_DELETE, path = "/old$it.txt", sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS) }
+        var snapshot by mutableStateOf(TransferSnapshot())
+        rule.setContent { EnablitThemeV2(themeMode = ThemeMode.LIGHT) { TransfersScreenV2(snapshot, {}, {}, events = events, owner = "Sam") } }
+        fun now(vararg items: TransferItem) { snapshot = TransferSnapshot(items.toList()); rule.waitForIdle() }
+        now(item("a", TransferStatus.ACTIVE, down = true))
+        rule.onNodeWithText("Moving now").assertIsDisplayed(); rule.onNodeWithContentDescription("Stop sending a.jpg").assertIsDisplayed()
+        now(item("a", TransferStatus.CANCELLED, down = true))
+        rule.onNodeWithText("Didn't finish").assertIsDisplayed()
+        now(item("b", TransferStatus.ACTIVE, down = true), item("a", TransferStatus.CANCELLED, down = true))
+        rule.onNodeWithContentDescription("Stop sending b.jpg").assertIsDisplayed()
+        now(*"bcd".map { item("$it", TransferStatus.ACTIVE, down = true) }.toTypedArray()) // The web page starts three at once.
+        for (name in "bcd") rule.onNodeWithContentDescription("Stop sending $name.jpg").assertIsDisplayed()
+        now()
+        rule.onNode(hasScrollToNodeAction()).performScrollToIndex(40); rule.waitForIdle()
+        now(item("e", TransferStatus.ACTIVE, down = true))
+        rule.onNodeWithContentDescription("Stop sending e.jpg").assertDoesNotExist()
     }
 
     @Test

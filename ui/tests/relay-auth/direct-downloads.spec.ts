@@ -270,6 +270,48 @@ test('Stop on the phone ends the download, on either route, and says so', async 
   expect(result.folder).toEqual({ ...stopped, asked: 1 }); // Not a RouteLostError, which would begin the zip again.
 });
 
+test('a download over the relay goes on after a break, returns to the direct link and hears about a Stop, although the relay names no size', async ({ page }) => {
+  await open(page);
+  const result = await page.evaluate(async MB => {
+    const { DirectPhone, fileOf, sha, whyItFailed } = window.phones;
+    const file = fileOf(12 * MB);
+    const run = (at4MB: (phone: InstanceType<typeof DirectPhone>) => void | Promise<void>, breaks: boolean) => {
+      const phone: InstanceType<typeof DirectPhone> = new DirectPhone({ files: { 'a.bin': file } });
+      let done = false;
+      phone.relayAnswer = (bytes, start) => {
+        let at = start;
+        const headers: Record<string, string> = { 'X-File-Version': phone.version };
+        if (start) headers['Content-Range'] = `bytes ${start}-${bytes.byteLength - 1}/${bytes.byteLength}`;
+        return new Response(new ReadableStream({ async pull(c) {
+          if (!done && at >= 4 * MB) { done = true; await at4MB(phone); if (breaks) { c.close(); return; } }
+          if (at >= bytes.byteLength) { c.close(); return; }
+          await new Promise(resolve => setTimeout(resolve, 1));
+          c.enqueue(bytes.slice(at, at + 65536)); at += 65536;
+        } }), { status: start ? 206 : 200, headers });
+      };
+      return phone;
+    };
+    const size = file.byteLength;
+    const broken = run(() => {}, true);
+    const whole = await sha(new Uint8Array(await (await broken.get('a.bin', { size })).arrayBuffer()));
+    const stopped = run(phone => phone.pressStop(false), true);
+    const error = await whyItFailed(await stopped.get('a.bin', { size }));
+    const joined = run(phone => phone.connect(), false);
+    const viaBoth = await sha(new Uint8Array(await (await joined.get('a.bin', { size })).arrayBuffer()));
+    const wrong = run(() => {}, true);
+    const changed = await whyItFailed(await wrong.get('a.bin', { size: size + 5 }));
+    return { same: whole === await sha(file), ranges: broken.relayRequests.map(r => r.range), stopped: error?.message, stoppedAsked: stopped.relayRequests.length,
+      viaBoth: viaBoth === await sha(file), direct: joined.sentDirect, changed: changed?.message };
+  }, MB);
+  expect(result.same).toBe(true);
+  expect(result.ranges).toEqual([null, `bytes=${4 * MB}-`]);
+  expect(result.stopped).toBe('This download was stopped on the device it came from. Nothing was saved.');
+  expect(result.stoppedAsked).toBe(2);
+  expect(result.viaBoth).toBe(true);
+  expect(result.direct).toBeGreaterThan(4 * MB);
+  expect(result.changed).toBe('The file changed while it was downloading. Nothing was saved. Try again.');
+});
+
 test('a folder that loses the direct link says so, because its zip can only start again', async ({ page }) => {
   await open(page);
   const result = await page.evaluate(async MB => {
