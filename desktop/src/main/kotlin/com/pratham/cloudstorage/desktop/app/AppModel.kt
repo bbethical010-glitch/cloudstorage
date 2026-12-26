@@ -972,12 +972,19 @@ class AppModel(
                 if (!mode.practice && view.atLogin) withContext(Dispatchers.IO) { ThisComputer.startAtLogin(false, "") }
                 wanted = false; waking?.cancel(); waking = null
                 far.stopAll()
+                // Or the copy of the log would be written again behind its back.
+                withContext(Dispatchers.IO) { lastCrash.forget(); lastCrash.end() }
                 checkIns!!.changingKey(scope) { node!!.forget() }
+                DebugEventLogger.clear()
                 far.forgotten()
                 view.ask = null; view.restSettings = false; view.link = null; view.atLogin = false; view.stayAwake = false; view.tells = true; view.look = ThemeMode.SYSTEM
                 view.happened = emptyList(); view.missions = emptySet(); view.owner = ""; view.driveHere = false; view.forgotten = false; trouble = null; justSetUp = false
                 view.step = SetupStep.WELCOME; view.phase = Phase.SETUP; watchDrivesForSetup()
-            } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { view.ask = null; say("Not everything could be removed", "FORGET", failure) } finally { view.working = false }
+            } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { view.ask = null; say("Not everything could be removed", "FORGET", failure) }
+            finally {
+                view.working = false
+                withContext(Dispatchers.IO) { runCatching { lastCrash.begin() }.onFailure { DebugEventLogger.failure("CRASH_BEGIN", it) } }
+            }
         }
     }
 

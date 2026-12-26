@@ -39,7 +39,7 @@ internal class LastCrash(
             brokenDown(before)?.let { (at, part) -> write(Note("Enablit closed unexpectedly", "CRASH_NATIVE $part".trim(), at, "unknown", lastLines())) }
         }
         PrivateFiles.write(run, gson.toJson(Run(pid, System.currentTimeMillis())).toByteArray(), replace = true)
-        Files.deleteIfExists(log)
+        Files.deleteIfExists(log); kept = emptyList()
         running = true
         val note = read(crash, Note::class.java) ?: return null
         return AppProblem(note.title ?: "Something went wrong", note.code ?: "CRASH", ProblemKind.CRASH, note.at, note.log.orEmpty(), note.screen)

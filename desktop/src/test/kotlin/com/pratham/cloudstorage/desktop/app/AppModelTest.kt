@@ -476,5 +476,14 @@ class AppModelTest {
         val third = model("http://127.0.0.1:1"); third.waitFor("the start screen") { phase == Phase.OFF }; Thread.sleep(1_200); assertNull(third.view.ask)
     }
 
+    /** The running app keeps a copy of its log for the case of a crash. It must not bring back what was just removed. */
+    @Test fun `removed data stays removed while the app goes on`() {
+        val app = model("http://127.0.0.1:1"); app.setUp(); val run = File(temporary.root, "practice/data/last-run")
+        DebugEventLogger.log("TEST_BEFORE_REMOVING"); app.waitFor("the copy of the log") { File(run, "log.txt").let { it.isFile && "TEST_BEFORE_REMOVING" in it.readText() } }
+        app.on { removeData() }; app.waitFor("the welcome") { phase == Phase.SETUP && !working }; app.waitFor("a new run") { File(run, "run.json").isFile }
+        DebugEventLogger.log("TEST_AFTER_REMOVING"); app.waitFor("the next copy") { File(run, "log.txt").let { it.isFile && "TEST_AFTER_REMOVING" in it.readText() } }
+        assertFalse(File(temporary.root, "practice/data").walk().any { it.isFile && "TEST_BEFORE_REMOVING" in it.readText() })
+    }
+
     private companion object { const val PASSWORD = "sunny-beach-42" }
 }

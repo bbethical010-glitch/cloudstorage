@@ -41,7 +41,7 @@ class LastCrashTest {
             .directory(left).redirectErrorStream(true).start()
         val pid = program?.pid() ?: 4242
         try {
-            program?.inputStream?.bufferedReader()?.let { while (it.readLine() != "waiting") Unit }
+            program?.inputStream?.bufferedReader()?.let { while (true) if (checkNotNull(it.readLine()) { "The program ended too early" } == "waiting") break }
             val before = run(pid); assertNull(before.begin()); before.keepLog(listOf("the last thing", "counting"))
             if (program == null) File(left, "hs_err_pid$pid.log").writeText("#\n# Problematic frame:\n# C  [webrtc-java.dll+0x12]  x\n#\n")
             else { ProcessBuilder("kill", "-SEGV", "$pid").start().waitFor(); assertTrue(program.waitFor(60, TimeUnit.SECONDS)) }
