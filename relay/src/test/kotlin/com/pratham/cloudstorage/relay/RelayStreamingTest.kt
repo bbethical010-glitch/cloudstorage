@@ -19,8 +19,8 @@ import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
+/** Downloads that arrive. Those that fail need the real server: see [RelaySlowDownloadTest]. */
 class RelayStreamingTest {
     @Test
     fun `download registers before request and preserves an immediate first frame`() = testApplication {
@@ -59,93 +59,6 @@ class RelayStreamingTest {
                 assertEquals(HttpStatusCode.OK, result.status)
                 assertContentEquals(body, result.bodyAsText().toByteArray())
             }
-        } finally {
-            agent.close()
-            sockets.close()
-        }
-    }
-
-    @Test
-    fun `sequence failure aborts the stream instead of silently completing`() = testApplication {
-        application { relayModule() }
-        val sockets = createClient { install(WebSockets) }
-        val identity = newTestAgentIdentity()
-        val agent = sockets.webSocketSession("/agent/connect?nodeId=${identity.nodeId}")
-        agent.authenticate(identity)
-        val body = "sequence mismatch".toByteArray()
-
-        try {
-            kotlinx.coroutines.coroutineScope {
-                val response = async {
-                    runCatching {
-                        client.get("/api/file-content?path=Common%2Fsequence.txt") {
-                            header("X-Node-Id", identity.nodeId)
-                        }
-                    }
-                }
-                val request = withTimeout(2_000) {
-                    (agent.incoming.receive() as Frame.Text).readText()
-                }.let { JsonParser.parseString(it).asJsonObject }
-                val requestId = UUID.fromString(request["requestId"].asString)
-
-                agent.send(Frame.Text(Gson().toJson(mapOf(
-                    "type" to "stream-response-start",
-                    "requestId" to requestId.toString(),
-                    "status" to 200,
-                    "headers" to mapOf("Content-Length" to body.size.toString())
-                ))))
-                agent.send(Frame.Binary(true, packet(requestId, 1, body)))
-
-                val abort = withTimeout(2_000) {
-                    while (true) {
-                        val frame = agent.incoming.receive()
-                        if (frame is Frame.Text &&
-                            JsonParser.parseString(frame.readText()).asJsonObject["type"]?.asString == "stream-request-abort") {
-                            break
-                        }
-                    }
-                }
-                assertEquals(Unit, abort)
-                val result = withTimeout(2_000) { response.await() }
-                assertTrue(result.isFailure || result.getOrNull()?.status?.value !in 200..299)
-            }
-        } finally {
-            agent.close()
-            sockets.close()
-        }
-    }
-
-    @Test
-    fun `oversized stream frame is rejected before it reaches the HTTP response`() = testApplication {
-        application { relayModule() }
-        val sockets = createClient { install(WebSockets) }
-        val identity = newTestAgentIdentity()
-        val agent = sockets.webSocketSession("/agent/connect?nodeId=${identity.nodeId}")
-        agent.authenticate(identity)
-
-        try {
-            val response = kotlinx.coroutines.coroutineScope {
-                val deferred = async {
-                    runCatching {
-                        client.get("/api/file-content?path=Common%2Flarge.txt") {
-                            header("X-Node-Id", identity.nodeId)
-                        }
-                    }
-                }
-                val request = withTimeout(2_000) {
-                    (agent.incoming.receive() as Frame.Text).readText()
-                }.let { JsonParser.parseString(it).asJsonObject }
-                val requestId = UUID.fromString(request["requestId"].asString)
-                agent.send(Frame.Text(Gson().toJson(mapOf(
-                    "type" to "stream-response-start",
-                    "requestId" to requestId.toString(),
-                    "status" to 200,
-                    "headers" to emptyMap<String, String>()
-                ))))
-                agent.send(Frame.Binary(true, packet(requestId, 0, ByteArray(256 * 1024 + 1))))
-                withTimeout(2_000) { deferred.await() }
-            }
-            assertTrue(response.isFailure || response.getOrNull()?.status?.value !in 200..299)
         } finally {
             agent.close()
             sockets.close()
