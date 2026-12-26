@@ -201,6 +201,27 @@ test('speed is the bytes moved over the last seconds, and nothing until there is
   expect(result.text).toBe('4.2 MB/s');
 });
 
+test('time left: in words people say, from a steady speed, and only when it is known', async ({ page }) => {
+  await page.goto('/tests/relay-auth/fixture.html');
+  const result = await page.evaluate(async () => {
+    const { formatTimeLeft, timeLeftFrom } = await import('/src/app-v2/lib/transferSpeed.ts');
+    const steady = Array.from({ length: 21 }, (_, i) => ({ at: i * 1000, bytes: i * 1_000_000 }));
+    return {
+      words: [10, 50, 170, 7_200, 400_000].map(seconds => formatTimeLeft(seconds, 1)),
+      unknown: [formatTimeLeft(100, 0), formatTimeLeft(100, null), formatTimeLeft(0, 5), timeLeftFrom([], 0, 5)].map(text => text ?? null),
+      steady: timeLeftFrom(steady, 20_000, 170_000_000),
+      // Parts of 5 MB landing 12 s apart, looked at every second: about 12 s for each 5 MB that is left.
+      slowParts: [...new Set(Array.from({ length: 12 }, (_, i) => timeLeftFrom([0, 12, 24, 36].map((s, n) => ({ at: s * 1000, bytes: n * 5_000_000 })), 36_000 + i * 1000, 100_000_000)))],
+      stalled: timeLeftFrom(steady, 51_000, 170_000_000) ?? null,
+    };
+  });
+  expect(result.words).toEqual(['Less than a minute left', 'About a minute left', 'About 3 minutes left', 'About 2 hours left', 'More than 2 days left']);
+  expect(result.unknown).toEqual([null, null, null, null]);
+  expect(result.steady).toBe('About 3 minutes left');
+  for (const text of result.slowParts) expect(text).toMatch(/^About [3-7] minutes left$/);
+  expect(result.stalled).toBeNull();
+});
+
 test('the Transfers page shows the measured speed while a file is sent', async ({ page }) => {
   const host = await installUiRepairHost(page);
   host.state.uploadMode = 'accept';
@@ -221,6 +242,11 @@ test('the Transfers page shows the measured speed while a file is sent', async (
   const speed = page.locator('dt', { hasText: 'Speed' }).locator('xpath=following-sibling::dd[1]');
   await expect(speed).toHaveText(/^\d+(\.\d)? (bytes|KB|MB|GB)\/s$/, { timeout: 15_000 });
   await expect(page.getByText('Not measured yet')).toHaveCount(0);
+  // How long it still takes: for all of it, for the file, and in the box in the corner.
+  const left = /(Less than a minute|About a minute|About \d+ minutes) left/;
+  await expect(page.locator('dt', { hasText: 'Speed' }).locator('xpath=following-sibling::dd[2]')).toHaveText(left);
+  await expect(page.locator('section').filter({ hasText: 'Moving now' }).getByText(/ of 41\.9 MB · /)).toHaveText(left);
+  await expect(page.getByRole('button', { name: /% done, (less than a|about).* left\. Open transfers$/ })).toContainText(left);
   // The sidebar shows it too.
   await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Transfers' })).toContainText(/\/s/);
 });

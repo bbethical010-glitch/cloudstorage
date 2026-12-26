@@ -27,6 +27,13 @@ class TransferNotificationPolicyTest {
         assertEquals(listOf(active, recent), TransferNotificationPolicy.toPost(null, listOf(active, recent, old), now))
     }
 
+    @Test fun theNotificationSaysHowLongItStillTakesOnceThatIsKnown() {
+        val film = TransferItem("a", "film", 30_000_000, 200_000_000, true, now, speedBps = 1_000_000)
+        assertEquals("${transferBytes(30_000_000)} of ${transferBytes(200_000_000)} · About 3 minutes left", progressText(film, now - 400))
+        assertEquals("${transferBytes(30_000_000)} of ${transferBytes(200_000_000)}", progressText(film.copy(speedBps = 0), now))
+        assertEquals("${transferBytes(30_000_000)} of unknown size", progressText(film.copy(totalBytes = -1), now))
+    }
+
     @Test fun afterBaselineOnlyChangesArePosted() {
         val done = item("a", TransferStatus.COMPLETED, now - day)
         val running = item("b", TransferStatus.ACTIVE, now - 1_000)

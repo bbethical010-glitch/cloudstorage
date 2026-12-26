@@ -4,7 +4,7 @@
 second way, Render the last. A change of route must not be noticeable.
 
 The target is not reached yet. Steps 1 and 2 are built and passed on one phone, on Wi-Fi and on mobile data (H1 and H2 in the
-[ledger](DEVICE_TEST_LEDGER.md)). TURN doesn't work yet: on 2026-12-26 the server refused every sign-in (401). Don't advertise "direct" before it has worked on several networks.
+[ledger](DEVICE_TEST_LEDGER.md)). TURN carried its first file on 2026-12-26; its speed on a good line is not measured. Don't advertise "direct" before it has worked on several networks.
 
 ## Steps
 

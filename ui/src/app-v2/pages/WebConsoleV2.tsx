@@ -65,7 +65,7 @@ import { alreadyDownloaded, rememberDownloaded, type Downloader } from '../lib/d
 import { DownloadedBeforeModalV2, type DownloadChoice } from '../components/file-browser/DownloadedBeforeModalV2';
 import { useSideNavLayout } from '../lib/sideNavLayout';
 import { filesFromDrop, folderPathOf } from '../lib/folderUpload';
-import { useTransferSpeed } from '../lib/transferSpeed';
+import { useTransferPace } from '../lib/transferSpeed';
 import { weatherForConsole } from '../lib/weather';
 import { connectionHoldMs, useSteadyValue, weatherHoldMs } from '../lib/steadyState';
 import { classifyRequestFailure, plainTransportError, type RequestState } from '../lib/requestState';
@@ -206,7 +206,7 @@ export const WebConsoleV2: React.FC = () => {
   const transferSessionId = useMemo(() => crypto.randomUUID(), [session?.token, session?.nodeId]);
   const transfers = useTransferRecords();
   const transferBatches = useTransferBatches();
-  const transferSpeed = useTransferSpeed(transfers, transferBatches);
+  const transferPace = useTransferPace(transfers, transferBatches);
   const sideNav = useSideNavLayout();
   const wideScreen = useWideScreen();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -1442,7 +1442,7 @@ export const WebConsoleV2: React.FC = () => {
         connectionStatus={steadyConnection}
         weather={consoleWeather}
         storage={storage}
-        transferSpeed={transferSpeed}
+        transferSpeed={transferPace.speed}
         fileCount={isLoadingFiles || fileRequestFailed || fileRequest.status === 'idle' ? undefined : listingProgress?.total ?? files.length}
         onDisconnect={() => { void auth.disconnect(); if (inviteCode) useHostLogin(); }}
         width={sideNav.width}
@@ -1521,7 +1521,9 @@ export const WebConsoleV2: React.FC = () => {
             ) : currentTab === 'transfers-activity' ? (
               <TransfersActivityPageV2
                 transfers={transfers}
-                activeSpeed={transferSpeed}
+                activeSpeed={transferPace.speed}
+                timeLeft={transferPace.timeLeft}
+                timeLeftOf={transferPace.timeLeftOf}
                 hasOpenBatch={transferBatches.some(batch => !batch.ended)}
                 requestState={transferViewRequest}
                 onUploadFiles={handleUploadFiles}
@@ -1845,6 +1847,7 @@ export const WebConsoleV2: React.FC = () => {
         <FloatingTransferDockV2
           transfers={transfers}
           batches={transferBatches}
+          timeLeft={transferPace.timeLeft}
           onExpandTransfers={() => setCurrentTab('transfers-activity')}
         />
 

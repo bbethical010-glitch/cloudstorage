@@ -33,7 +33,7 @@ fun ActivityPage(view: View, acts: Acts) = PageBody {
             ReportLink(acts, AppProblem("A file didn't finish", "TRANSFER_NOT_FINISHED", screen = "activity")); IconBtn(Lucide.X, "Hide ${item.name}", { acts.forgetNotFinished(item.id) })
         } } })
     }
-    if (view.moving.isNotEmpty()) Column { PartHead("Moving now") { if (view.movingFiles > 1) Say("${Words.files(view.movingFiles)} left" + (view.moving.sumOf { it.speed }.takeIf { it > 0 }?.let { " · ${Words.size(it)}/s" } ?: ""), 14.5f) }; Rows(view.moving.map { item -> { MovingRow(item) { acts.ask(Ask.StopFile(item)) } } }) }
+    if (view.moving.isNotEmpty()) Column { PartHead("Moving now") { if (view.movingFiles > 1) Say(Words.moving(view.moving, view.movingFiles), 14.5f) }; Rows(view.moving.map { item -> { MovingRow(item) { acts.ask(Ask.StopFile(item)) } } }) }
     view.happened.groupBy { Words.day(it.at) }.forEach { (day, rows) -> Column { PartHead(day); Rows(rows.map { { DayRow(it) } }) } }
     if (view.notFinished.isEmpty() && view.moving.isEmpty() && view.happened.isEmpty()) Nothing(Lucide.ArrowUpDown, "Nothing yet", "Files show up here while they move. After that you see who added, opened or changed what.")
 }

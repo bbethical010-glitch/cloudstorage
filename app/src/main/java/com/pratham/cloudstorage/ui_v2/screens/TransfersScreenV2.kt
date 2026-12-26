@@ -101,6 +101,9 @@ internal fun TransferStatus.plainLabel(isDownload: Boolean): String = when (this
 private val TransferItem.savingHere get() = isDownload && source == TransferSource.OTHER_DEVICE
 internal val TransferItem.plainLabel: String get() = if (savingHere && status == TransferStatus.INTERRUPTED) "Interrupted. Save it again." else status.plainLabel(isDownload)
 
+/** "About 3 minutes left", or null while that isn't known. */
+internal fun TransferItem.timeLeft(now: Long): String? = if (totalBytes > 0) timeLeft(totalBytes - bytesTransferred, steadySpeed(now)) else null
+
 /** "About 3 minutes left", once the speed says something. */
 internal fun timeLeft(bytesLeft: Long, speed: Long): String? {
     if (speed <= 0 || bytesLeft <= 0) return null
@@ -278,7 +281,8 @@ private fun ActiveRow(item: TransferItem, now: Long, reduceMotion: Boolean, modi
                 color = c.text,
                 modifier = Modifier.padding(end = 12.dp).semantics { contentDescription = caption }
             )
-            if (speed > 0) Text(listOfNotNull("${transferBytes(speed)}/s", timeLeft(item.totalBytes - item.bytesTransferred, speed)).joinToString(" · "), style = EnablitTypographyV2.bodySmall, color = c.text2, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+            val pace = listOfNotNull(if (speed > 0) "${transferBytes(speed)}/s" else null, item.timeLeft(now)).joinToString(" · ")
+            if (pace.isNotEmpty()) Text(pace, style = EnablitTypographyV2.bodySmall, color = c.text2, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
         }
     }
 }

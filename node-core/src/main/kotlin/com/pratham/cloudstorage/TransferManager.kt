@@ -66,7 +66,10 @@ data class TransferItem(
     val scope: TransferScope = TransferScope()
 ) {
     val percent: Int? get() = if (totalBytes > 0) (bytesTransferred.toDouble() / totalBytes * 100).toInt().coerceIn(0, 100) else null
-    fun recentSpeed(now: Long): Long = if (status == TransferStatus.ACTIVE && now - lastUpdateMs in 0..3000) speedBps else 0
+    /** [now] may be a little older than the last update: a screen looks at the clock once a second, a file moves more often. */
+    fun recentSpeed(now: Long): Long = if (status == TransferStatus.ACTIVE && now - lastUpdateMs <= 3000) speedBps else 0
+    /** What the time left is worked out from. On a slow connection the parts of a file arrive many seconds apart. */
+    fun steadySpeed(now: Long): Long = if (status == TransferStatus.ACTIVE && now - lastUpdateMs <= 15_000) speedBps else 0
 }
 
 data class TransferState(
@@ -290,8 +293,11 @@ open class TransferTracker(
         require(!status.terminal)
         val item = records[id]?.takeUnless { it.status.terminal || it.status == TransferStatus.CANCEL_REQUESTED } ?: return
         if (item.status == status) return
-        paces.remove(id)
-        records[id] = item.copy(status = status, speedBps = 0, lastUpdateMs = now())
+        // An upload waits for a moment after each of its parts. Only a real wait makes the speed from before it untrue.
+        val between = status == TransferStatus.WAITING || item.status == TransferStatus.WAITING && now() - item.lastUpdateMs <= BETWEEN_PARTS_MS
+        if (!between) paces.remove(id)
+        val speed = if (status == TransferStatus.ACTIVE) paces[id]?.perSecond ?: 0 else 0
+        records[id] = item.copy(status = status, speedBps = speed, lastUpdateMs = now())
         publish(false)
     }
 
@@ -423,6 +429,7 @@ open class TransferTracker(
     companion object {
         /** How long an interrupted download still counts as under way: a browser asks for the rest after 8 s of silence at the latest. */
         const val SETTLE_MS = 15_000L
+        private const val BETWEEN_PARTS_MS = 3_000L
         /** How long after its last sign a download can still go on. The browser gives up after two minutes (`fileDownload.ts`). */
         const val RESUME_MS = 150_000L
         /** The browser asks the direct link for a part 2 MiB ahead of what it has; a little more for what is on its way. */

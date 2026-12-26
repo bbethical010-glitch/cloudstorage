@@ -69,8 +69,8 @@ class ScreensTest {
         bin = Loaded.Here(listOf(BinnedFile("1", "Old notes.txt", "Work", false, now + 30 * day), BinnedFile("2", "Drafts", "School", true, now + 24 * day)))
         change()
     }
-    private val moving = listOf(Moving("1", "Holiday film.mp4", 64, false, "2 minutes left", true, "1.2 GB of 1.9 GB", 6_100_000), Moving("2", "Tax 2025.pdf", 38, true, "a few seconds left", true, "456 KB of 1.2 MB", 240_000))
-    private val adding = Moving(Adding.ID, "Adding 40 files", 30, false, "3 minutes left", true, "12 of 40 files · 1.2 GB of 4 GB", 15_000_000, 28)
+    private val moving = listOf(Moving("1", "Holiday film.mp4", 64, false, "2 minutes left", true, "1.2 GB of 1.9 GB", 6_100_000, toGo = 700_000_000), Moving("2", "Tax 2025.pdf", 38, true, "a few seconds left", true, "456 KB of 1.2 MB", 240_000, toGo = 744_000))
+    private val adding = Moving(Adding.ID, "Adding 40 files", 30, false, "3 minutes left", true, "12 of 40 files · 1.2 GB of 4 GB", 15_000_000, 28, toGo = 2_800_000_000)
     private val all = setOf("BROWSE", "DOWNLOAD", "UPLOAD", "CREATE_FOLDER", "RENAME", "DELETE")
     private val laptop = DeviceCard("A", "Laptop", OtherDevice.Kind.COMPUTER, "SanDisk Extreme", "maya", true, all)
     private val dad = DeviceCard("B", "Dad’s phone", OtherDevice.Kind.PHONE, "Memory card", "maya", false, setOf("BROWSE", "DOWNLOAD"))

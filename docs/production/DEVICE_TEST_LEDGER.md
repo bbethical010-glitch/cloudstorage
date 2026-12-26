@@ -1687,16 +1687,25 @@ How it works: [PHONE_LAYOUT](PHONE_LAYOUT.md). Test files only in an own subfold
 - **PASS, Stop over the relay:** stopped after 38 MB, nobody asked again.
 - **PASS, name:** the file's own name in the row, on the Stop button and in the question, on both routes.
 - **PASS:** a download with a broken local network arrived whole over the relay (SHA-256 equal); the page found the direct link by itself once the Wi-Fi was better.
-- **Found, open**
-  - **TURN refuses the sign-in.** Every TURN address answers the browser with 401, so there is never a relayed candidate. For about ten minutes phone and Mac could not reach each
+- **Found, and settled by the owner the same day (below)**
+  - **TURN refused the sign-in.** Every TURN address answers the browser with 401, so there is never a relayed candidate. For about ten minutes phone and Mac could not reach each
     other on the same Wi-Fi; TURN should have bridged it, and everything went over Render instead. Most likely `TURN_SHARED_SECRET` on Render isn't the
     `static-auth-secret` of the server, or the server's clock is wrong ([TURN_AZURE_SETUP](TURN_AZURE_SETUP.md)). Only the owner can compare them.
-- **Found, and fixed on `fix/activity-stop-in-sight` (tests pass, not tried on a phone yet)**
+- **Found, and fixed on `fix/activity-stop-in-sight`**
   - **A new transfer was hidden in Activity.** The list kept its place, so "Moving now" with the name and Stop appeared above the visible part until one scrolled up (`TransfersScreenV2`).
   - **Stopped over the relay, the page only said "Download was incomplete. No file was saved."**, after 10 s, not that it was stopped. The live relay answers for a whole file without
     `Content-Length` (for a part of one with it; where it gets lost isn't known). Without the size a download that began over the relay could not go on after a break either, nor
     change to the direct link. Now the page takes the size from the folder's list ([DIRECT_FIRST](DIRECT_FIRST.md)).
-- [ ] A download starts while Activity is open: its row with Stop is in sight, also with a long history below.
+- [x] A download starts while Activity is open: its row with Stop is in sight. **PASS** on the I2221 with `1e0b226d…`: two at once, both at the top without scrolling.
+- **TURN, 2026-12-26 16:50-17:03,** after the owner set the secret on Render again: all three addresses (UDP and TCP 3478, TLS 5349) give the browser a relayed candidate.
+  With the page forced to TURN only, a 24 MB file from the phone came 20.7 MB over TURN and, when the internet of both devices dropped out, 4.4 MB over Render; SHA-256 equal.
+- [ ] TURN on a good connection: its speed (about 150 KB/s here, on a line losing up to a quarter of its packets, so no fair figure), and reconnecting after an outage: the next
+  try fell into the outage (`FAIL_SIGNAL_TIMEOUT`) and it did not come back within the four minutes watched.
+- [ ] TURN with phone and computer on two networks, not forced.
+- **Time left, 2026-12-26 (tests pass, not tried on a device yet).** The console had none; the phone had it, but it was hidden almost always while a file moved, because the
+  file reported after the screen last looked at the clock (`recentSpeed`). An upload also lost its speed after each 5 MB part, and the notification waited for a quiet moment to change.
+- [ ] Time left stays in sight on the phone (Activity and the notification) and in the browser (corner box, Speed, each row): a download, an upload of over 100 MB, three files at once.
+- [ ] The same in the computer app, once a new version of it is out.
 - [ ] With the new page live: Stop during a download over the relay says so on the page; one that breaks over the relay goes on.
 
 ### Still open

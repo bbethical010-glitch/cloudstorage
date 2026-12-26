@@ -2,6 +2,7 @@ package com.pratham.cloudstorage
 
 import com.pratham.cloudstorage.ui_v2.components.weather.transferGlyph
 import com.pratham.cloudstorage.ui_v2.screens.plainLabel
+import com.pratham.cloudstorage.ui_v2.screens.timeLeft
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -14,12 +15,14 @@ import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.sample
 
 enum class NodeStatus { STOPPED, STARTING, ACTIVE, STOPPING, ERROR }
 
 /** Notification rendering is a projection of the same snapshot used by the native Transfers tab. */
-@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+@OptIn(FlowPreview::class)
 class UploadNotificationManager(context: Context) {
     companion object {
         const val CHANNEL_ID = "UploadProgressChannel"
@@ -79,7 +82,7 @@ class UploadNotificationManager(context: Context) {
                             val builder = NotificationCompat.Builder(app, CHANNEL_ID)
                                 .setSmallIcon(transferGlyph(item.status))
                                 .setContentTitle(item.plainLabel)
-                                .setContentText("${transferBytes(item.bytesTransferred)} of ${if (item.totalBytes > 0) transferBytes(item.totalBytes) else "unknown size"}")
+                                .setContentText(progressText(item, System.currentTimeMillis()))
                                 .setSubText(item.filename).setContentIntent(open).setOnlyAlertOnce(true)
                                 .setOngoing(!item.status.terminal).setAutoCancel(item.status.terminal)
                                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setGroup("native-transfers")
@@ -105,20 +108,12 @@ class UploadNotificationManager(context: Context) {
                     }
                 }
 
-                TransferManager.snapshot
-                    // Cancel stale progress renders when a newer snapshot arrives, while
-                    // publishing terminal transitions without waiting for the throttle.
-                    .transformLatest { snapshot ->
-                        val terminalChanged = snapshot.items.any { item ->
-                            item.status.terminal && previous?.get(item.id)?.status != item.status
-                        }
-                        if (terminalChanged) emit(snapshot)
-                        else {
-                            delay(250)
-                            emit(snapshot)
-                        }
-                    }
-                    .collect { snapshot -> render(snapshot) }
+                // Progress once a second, however often it changes: a wait for a quiet moment never ends while a file moves
+                // fast. What has ended is said at once.
+                val ended = TransferManager.snapshot.filter { snapshot ->
+                    snapshot.items.any { it.status.terminal && previous?.get(it.id)?.status != it.status }
+                }
+                merge(TransferManager.snapshot.sample(1_000), ended).collect { snapshot -> render(snapshot) }
             }
         }
     }
@@ -144,6 +139,11 @@ class UploadNotificationManager(context: Context) {
         TransferManager.getActiveTransfers().filter { it.id.startsWith("legacy:") }.forEach { TransferManager.finish(it.id, TransferStatus.INTERRUPTED) }
     }
 }
+
+/** "12.0 MB of 40.0 MB · About 3 minutes left" */
+internal fun progressText(item: TransferItem, now: Long): String = listOfNotNull(
+    "${transferBytes(item.bytesTransferred)} of ${if (item.totalBytes > 0) transferBytes(item.totalBytes) else "unknown size"}", item.timeLeft(now)
+).joinToString(" · ")
 
 /**
  * Which transfer notifications to (re)post on a render. Once a baseline exists, anything that changed

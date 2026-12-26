@@ -131,9 +131,32 @@ class TransferTrackerTest {
             if (now >= 1000) seen += tracker.getActiveTransfers().single().recentSpeed(now)
         }
         assertTrue("from ${seen.minOrNull()} to ${seen.maxOrNull()}", seen.all { it in 9_000_000..11_000_000 })
-        tracker.phase("id", TransferStatus.WAITING); tracker.phase("id", TransferStatus.ACTIVE)
+        tracker.phase("id", TransferStatus.WAITING); now += 3_001; tracker.phase("id", TransferStatus.ACTIVE)
         now += 200; tracker.updateProgress("id", sent + 1) // Not the speed from before the wait.
         assertEquals(0L, tracker.getActiveTransfers().single().recentSpeed(now))
+    }
+
+    /** A screen's clock is up to a second behind the file: that hid the speed and the time left (phone test 2026-12-26). */
+    @Test fun aScreenThatLooksAtTheClockOnceASecondStillKnowsTheSpeed() {
+        val item = TransferItem("id", "film", 10, 100, true, lastUpdateMs = 5_900, speedBps = 7)
+        assertEquals(7L, item.recentSpeed(5_000)); assertEquals(7L, item.steadySpeed(5_000))
+        assertEquals("parts of a file on a slow connection", 7L, item.steadySpeed(5_900 + 12_000)); assertEquals(0L, item.recentSpeed(5_900 + 12_000))
+        assertEquals(0L, item.steadySpeed(5_900 + 15_001)); assertEquals(0L, item.copy(status = TransferStatus.VERIFYING).steadySpeed(5_900))
+    }
+
+    /** After each part of an upload it waits for a moment; the speed must not start over with every part. */
+    @Test fun anUploadOfManyShortPartsHasASpeed() {
+        var now = 0L; val tracker = TransferTracker { now }
+        tracker.startTransfer("id", "film", 1_000_000_000, false)
+        var sent = 0L; val seen = mutableListOf<Long>()
+        repeat(30) { part ->
+            tracker.phase("id", TransferStatus.ACTIVE)
+            repeat(5) { now += 100; sent += 1_000_000; tracker.updateProgress("id", sent) }
+            if (part > 2) seen += tracker.getActiveTransfers().single().steadySpeed(now)
+            tracker.phase("id", TransferStatus.WAITING)
+            assertEquals(0L, tracker.getActiveTransfers().single().steadySpeed(now))
+        }
+        assertTrue("$seen", seen.all { it in 9_000_000..11_000_000 })
     }
 
     @Test fun clearHistoryDoesNotCancelActiveWorkAndTerminalHistoryIsBounded() {

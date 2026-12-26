@@ -97,6 +97,14 @@ class ActivityTabRenderTest {
         rule.onNodeWithContentDescription("Stop sending e.jpg").assertDoesNotExist()
     }
 
+    /** The file reported after the screen last looked at the clock, as it does almost always while it moves. */
+    @Test
+    fun aMovingFileSaysHowLongItStillTakes() {
+        val film = item("a", TransferStatus.ACTIVE, 30_000_000, 200_000_000, down = true).let { it.copy(speedBps = 1_000_000, lastUpdateMs = it.lastUpdateMs + 5_000) }
+        rule.setContent { EnablitThemeV2(themeMode = ThemeMode.LIGHT) { TransfersScreenV2(TransferSnapshot(listOf(film)), {}, {}) } }
+        rule.onNodeWithText("About 3 minutes left", substring = true).assertIsDisplayed()
+    }
+
     @Test
     fun renamingStartsWithTheNameSelectedAndNotItsEnding() {
         var renamed = ""

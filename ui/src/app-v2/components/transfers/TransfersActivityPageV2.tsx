@@ -20,6 +20,9 @@ interface TransfersActivityPageV2Props {
   onClearHistory?: () => void;
   driveName?: string;
   activeSpeed?: string;
+  /** How long everything under way still takes, and each file by the id of its transfer. */
+  timeLeft?: string;
+  timeLeftOf?: Readonly<Record<string, string>>;
   /** Files were picked or dropped and more of them are still to start. */
   hasOpenBatch?: boolean;
   freeSpace?: string;
@@ -39,6 +42,8 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
   onClearHistory,
   driveName,
   activeSpeed,
+  timeLeft,
+  timeLeftOf = {},
   hasOpenBatch = false,
   freeSpace,
   canUpload: canUploadProp,
@@ -111,6 +116,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
         <div className="rounded-gs-card border-2 border-gs-outline bg-gs-tint-blue px-[18px] py-4 text-gs-text">
           <dt className="font-headline text-[15px] font-medium">Speed</dt>
           <dd className="font-headline text-[34px] leading-[42px] font-bold tracking-[-0.02em] tabular-nums">{activeSpeed || '—'}</dd>
+          {activeSpeed && timeLeft && <dd className="text-sm tabular-nums">{timeLeft}</dd>}
           {!activeSpeed && <dd className="text-sm">{hasOpenBatch || activeTransfers.length > 0 ? 'Measuring…' : 'Not measured yet'}</dd>}
         </div>
         <div className="rounded-gs-card border-2 border-gs-outline bg-gs-tint-mustard px-[18px] py-4 text-gs-text">
@@ -173,7 +179,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
                   <div className="min-w-0 flex-[1_1_200px]">
                     <div title={item.name} className="truncate font-headline text-[19px] leading-6 font-semibold text-gs-text">{item.name}</div>
                     <div className="text-[15px] tabular-nums text-gs-text-2">
-                      {formatSize(item.bytesTransferred)}{item.totalBytes === undefined ? '' : ` of ${formatSize(item.totalBytes)}`}
+                      {formatSize(item.bytesTransferred)}{item.totalBytes === undefined ? '' : ` of ${formatSize(item.totalBytes)}`}{timeLeftOf[item.id] && <> · <span className="whitespace-nowrap">{timeLeftOf[item.id]}</span></>}
                     </div>
                   </div>
                   <StatusBadge kind={item.direction === 'upload' ? 'uploading' : 'downloading'} label={transferStatusLabel(item.status)} />
