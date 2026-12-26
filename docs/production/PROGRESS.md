@@ -5,8 +5,8 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 ## Resume pointer
 
 - **2026-12-26 — A crash on switching off, and links that stayed away, branch `fix/direct-close-crash`.** Found when GitHub's Mac check failed twice on another change. Causes and how it works now: [DIRECT_FIRST](DIRECT_FIRST.md), step 4 and step 5.
-  - **Now:** built and tested on a Mac. Computer app 1.0.7, not published. 1.0.2 to 1.0.6 have both faults and must not be published. The phone app has the shared part of the change and gets it with its next version.
-  - **Next:** the owner decides whether 1.0.7 goes online; the checks of the entry below still stand.
+  - **Now:** built and tested on a Mac. Computer app 1.0.7, online for Mac and Windows since 2026-12-26 with the owner's yes, and offered on the website since the same evening ([session](../../session/20261226_234535/notes.md)). 1.0.2 to 1.0.6 have both faults and must not be published. The phone app has the shared part of the change and gets it with its next version.
+  - **Next:** a person tries 1.0.7 on a Mac and a Windows PC, then the owner decides about the dashboard's "Newest" fields, which tell people who already have the app. The checks of the entry below still stand.
   - **Evidence:** see the session notes, [`session/20261226_163136/`](../../session/20261226_163136/). Not run: two real computers, a phone.
 - **2026-12-26 — A forgotten password needs a proof, branch `feat/password-proof`.** Owner's decision: an unlocked computer isn't enough. The system asks who it is before Enablit sets a new password: [DESKTOP_FILES](DESKTOP_FILES.md).
   - **Now:** built and tested on a Mac. Computer app 1.0.6, not published; the phone app is unchanged. Session [`session/20261226_124449/`](../../session/20261226_124449/).
