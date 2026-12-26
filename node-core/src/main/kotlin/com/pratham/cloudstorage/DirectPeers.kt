@@ -222,7 +222,14 @@ class DirectPeers(
         }
     }
 
-    private fun handleOffer(browserId: String, signalMap: Map<*, *>) {
+    /**
+     * Held while a connection is made, asked for something or closed, so that none is made while everything is being closed:
+     * it would outlive the library. Never taken in the library's own callbacks: closing waits for those.
+     */
+    private val making = Any()
+
+    private fun handleOffer(browserId: String, signalMap: Map<*, *>) = synchronized(making) {
+        if (destroyed.get()) return
         val sdp = signalMap["sdp"] as? String ?: return
         NodeLog.i(TAG, "[SIGNAL_DEBUG] OFFER_RECEIVED from $browserId")
         val link = links[browserId]?.also { NodeLog.i(TAG, "[SIGNAL_DEBUG] Reusing existing connection for ICE restart on $browserId") }
@@ -294,7 +301,7 @@ class DirectPeers(
         val link = links[browserId]
         signalingScope.launch {
             delay(afterMs)
-            if (link != null && links[browserId] === link && link.state == still) {
+            if (link != null && synchronized(making) { links[browserId] === link && link.state == still }) {
                 NodeLog.i(TAG, "ICE did not recover for $browserId ($still)")
                 end(browserId)
             }
@@ -308,7 +315,7 @@ class DirectPeers(
         val sdpMid = signalMap["sdpMid"] as? String ?: return
         val sdpMLineIndex = (signalMap["sdpMLineIndex"] as? Double)?.toInt() ?: return
 
-        links[browserId]?.addCandidate(sdpMid, sdpMLineIndex, candidate)
+        synchronized(making) { links[browserId]?.addCandidate(sdpMid, sdpMLineIndex, candidate) }
     }
 
     private fun setupControlChannel(browserId: String, dc: DirectChannel) = dc.listen(object : DirectChannelEvents {
@@ -909,7 +916,7 @@ class DirectPeers(
 
     // ── Cleanup ─────────────────────────────────────────────────────────────
 
-    private fun cleanup(browserId: String) {
+    private fun cleanup(browserId: String) = synchronized(making) {
         try {
             dataChannels.remove(browserId)?.close()
             controlChannels.remove(browserId)?.close()
@@ -928,7 +935,7 @@ class DirectPeers(
         }
     }
 
-    override fun destroy() {
+    override fun destroy() = synchronized(making) {
         if (!destroyed.compareAndSet(false, true)) return
         try {
             dataChannels.values.forEach { it.close() }

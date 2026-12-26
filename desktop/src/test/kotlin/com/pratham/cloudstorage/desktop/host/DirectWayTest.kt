@@ -58,7 +58,7 @@ class DirectWayTest {
 
     private fun waitFor(what: String, done: () -> Boolean) { val until = System.nanoTime() + 30_000_000_000; while (!done()) { check(System.nanoTime() < until) { "Waited for $what" }; Thread.sleep(10) } }
 
-    private fun other(engine: () -> DirectEngine?, caller: () -> DirectCaller?, quietMs: Long = 1_200): OtherCloud {
+    private fun other(engine: () -> DirectEngine?, caller: () -> DirectCaller?, quietMs: Long = 1_200, pausesMs: List<Long> = listOf(60_000)): OtherCloud {
         val relay = LocalRelay(temporary.root).also { closing += it }
         data = ComputerData.open(temporary.root.toPath().resolve("Enablit")) { TestSecret() }.also { closing += it }
         NodeSecurity.establishLocalOwner(data.accounts, "owner", "correct horse battery")
@@ -75,7 +75,7 @@ class DirectWayTest {
         waitFor("the internet") { node.state.value.tunnel == TunnelStatus.Connected }
         val id = data.signer.identity().nodeId
         val token = OtherCloud(relay.url, id).signIn("owner", "correct horse battery").token
-        way = DirectDevice(relay.url, id, caller, { emptyList() }, scope, quietMs = quietMs).also { closing += it }
+        way = DirectDevice(relay.url, id, caller, { emptyList() }, scope, quietMs = quietMs, pausesMs = pausesMs).also { closing += it }
         return OtherCloud(relay.url, id, token, pollMs = 50, direct = way)
     }
     private fun path(value: String = "") = CanonicalStoragePath.parse(value)
@@ -97,6 +97,8 @@ class DirectWayTest {
         fun hash() = digest.digest().hex()
     }
     private fun File.fill(of: Large) = also { it.parentFile.mkdirs(); outputStream().use { out -> of.open().use { it.copyTo(out) } } }
+    /** The relay next door would have sent the rest before there is a new link. A little for each piece, and never long in all. */
+    private inner class Patience { private var left = 2_000; fun aLittle() { if (!way.ready && left-- > 0) Thread.sleep(5) } }
     private fun relayed() = data.traffic.totals().relay
     private fun problem(work: suspend () -> Unit) = assertFailsWith<OtherCloudProblem> { runBlocking { work() } }
 
@@ -118,11 +120,10 @@ class DirectWayTest {
 
     @Test fun `a link that breaks costs no byte and is used again`() = runBlocking {
         val wire = Wire(); val cloud = other({ wire }, { wire }); val film = Large("film.mp4", 90L * MB); File(pen, film.name).fill(film)
-        var cuts = 0
+        var cuts = 0; val patience = Patience()
         val out = Arriving {
             if (it > 20L * MB && cuts == 0 || it > 50L * MB && cuts == 1) { cuts++; wire.cut() }
-            // Or the relay next door has sent the rest before there is a second link to cut.
-            else if (cuts == 1 && it < 50L * MB) for (n in 1..200) { if (way.ready) break; Thread.sleep(50) }
+            else if (cuts == 1 && it < 50L * MB) patience.aLittle()
         }
         assertEquals(film.size, cloud.download(path(film.name), film.size, out, true)); assertEquals(film.hash(), out.hash()); assertEquals(2, cuts)
         // After the second cut the relay may have sent the last part before a third link is asked for.
@@ -131,6 +132,24 @@ class DirectWayTest {
         var cut = false
         cloud.upload(Large("sent.mp4", 80L * MB), path(), { sent, _ -> if (sent > 30L * MB && !cut) { cut = true; wire.cut() } })
         assertEquals(Large("", 80L * MB).hash(), File(pen, "sent.mp4").inputStream().use(::hashOf))
+    }
+
+    @Test fun `a link that takes no more is replaced before it says that it is over`() = runBlocking {
+        // Its regular look at the link comes too late here to notice first.
+        val wire = Wire().apply { saysLateMs = 3_000 }; val cloud = other({ wire }, { wire }, quietMs = 8_000); val film = Large("film.mp4", 60L * MB); File(pen, film.name).fill(film)
+        // Cut with a piece on its way, so that there is one to confirm afterwards.
+        var pieces = 0; val patience = Patience(); wire.toCaller = { _, _, binary -> if (binary && ++pieces == 400) wire.cut(); true }
+        val out = Arriving { if (pieces >= 400) patience.aLittle() }
+        assertEquals(film.size, cloud.download(path(film.name), film.size, out, true)); assertEquals(film.hash(), out.hash())
+        assertEquals(2, wire.made.get()); assertTrue(relayed() < 30L * MB, "the relay carried ${relayed()}")
+    }
+
+    @Test fun `a new link that fails is asked for again while the relay sends the rest`() = runBlocking {
+        val wire = Wire(); val cloud = other({ wire }, { wire }, pausesMs = listOf(100)); val film = Large("film.mp4", 60L * MB); File(pen, film.name).fill(film)
+        var cut = false; val patience = Patience()
+        val out = Arriving { if (it > 10L * MB) { if (!cut) { cut = true; wire.refuses = true; wire.cut() } else { if (wire.refused.get() > 0) wire.refuses = false; patience.aLittle() } } }
+        assertEquals(film.size, cloud.download(path(film.name), film.size, out, true)); assertEquals(film.hash(), out.hash())
+        assertTrue(wire.made.get() > 2, "made ${wire.made}"); assertTrue(relayed() < 45L * MB, "the relay carried ${relayed()}")
     }
 
     @Test fun `silence is noticed, and the rest comes the other way`() = runBlocking {
