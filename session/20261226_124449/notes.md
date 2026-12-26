@@ -15,3 +15,7 @@
 - `ask-new-password` drawn in light and dark.
 
 **Not checked:** a yes given by a person, on either system (F9, F10). In CI, Windows signs in a test account through the same calls and has to see that it isn't the owner.
+
+**What GitHub's Windows machine found (first run)**
+- `GetTokenInformation` was given the size of the structure instead of the room behind it, so Windows never said whose sign-in it was. On a real PC the check would always have failed, with a report. Corrected.
+- The test's right password was refused (1326) because the account's name came without the computer's. The test now gives both.

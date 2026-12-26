@@ -147,7 +147,7 @@ internal object WindowsOwner {
         else WinNT.HANDLE(token.value).let { try { SignedIn(0, sid(it)) } finally { Kernel32.INSTANCE.CloseHandle(it) } }
     }
 
-    /** What the window of Windows would give for this name and password. */
+    /** What the window of Windows would give for this name, with the computer's or the domain's before it, and password. */
     fun packed(user: String, password: String): Memory {
         val size = IntByReference(0)
         CredUi.it.CredPackAuthenticationBufferW(0, WString(user), WString(password), null, size)
@@ -180,8 +180,9 @@ internal object WindowsOwner {
     }
 
     private fun sid(token: WinNT.HANDLE): String {
-        val user = WinNT.TOKEN_USER(1024)
-        if (!Advapi32.INSTANCE.GetTokenInformation(token, WinNT.TOKEN_INFORMATION_CLASS.TokenUser, user, user.size(), IntByReference())) throw IOException("Windows doesn't say whose sign-in this is")
+        // The account's number lies behind the structure, so the room is larger than the structure itself.
+        val room = 1024; val user = WinNT.TOKEN_USER(room)
+        if (!Advapi32.INSTANCE.GetTokenInformation(token, WinNT.TOKEN_INFORMATION_CLASS.TokenUser, user, room, IntByReference())) throw IOException("Windows doesn't say whose sign-in this is")
         return Advapi32Util.convertSidToStringSid(user.User.Sid)
     }
 

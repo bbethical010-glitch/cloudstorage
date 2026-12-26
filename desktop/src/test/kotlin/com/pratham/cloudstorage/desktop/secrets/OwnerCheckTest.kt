@@ -27,8 +27,10 @@ class OwnerCheckTest {
         fun net(vararg words: String) = ProcessBuilder("net", "user", *words).redirectErrorStream(true).start().let { it.inputStream.readBytes(); it.waitFor() }
         assertEquals(0, net(name, password, "/add"))
         try {
-            fun signIn(typed: String) = WindowsOwner.packed(name, typed).let { WindowsOwner.signIn(WindowsOwner.negotiate(), it, it.size().toInt()) }
-            val right = signIn(password); assertEquals(0, right.problem); assertNotNull(right.who); assertNotEquals(WindowsOwner.me(), right.who)
+            fun signIn(typed: String, who: String = "${System.getenv("COMPUTERNAME")}\\$name") = WindowsOwner.packed(who, typed).let { WindowsOwner.signIn(WindowsOwner.negotiate(), it, it.size().toInt()) }
+            val right = signIn(password)
+            assertEquals(0, right.problem, "as .\\name ${signIn(password, ".\\$name").problem}, as name ${signIn(password, name).problem}, package ${WindowsOwner.negotiate()}")
+            assertNotNull(right.who); assertNotEquals(WindowsOwner.me(), right.who)
             assertEquals(WindowsOwner.LOGON_FAILURE, signIn("wrong $password").problem)
             WindowsOwner.packed(name, "").let { assertTrue(WindowsOwner.isEmpty(it, it.size().toInt())) }; WindowsOwner.packed(name, password).let { assertFalse(WindowsOwner.isEmpty(it, it.size().toInt())) }
         } finally { net(name, "/delete") }
