@@ -138,6 +138,8 @@ class AppModelTest {
         val film = File(temporary.root, "Film.mp4").apply { writeBytes(ByteArray(300_000) { it.toByte() }) }; val trip = File(temporary.root, "Trip").apply { File(this, "Day 1").mkdirs(); File(this, "Day 1/a.txt").writeText("a") }
         app.on { addFiles(listOf(film.toPath(), trip.toPath())) }
         app.waitFor("the added files") { files.orNull?.files.orEmpty().map { it.name }.containsAll(listOf("Film.mp4", "Trip")) && Mission.SEND in missions }
+        // A folder is listed before what is in it has arrived.
+        app.waitFor("what is in the folder") { File(stick, "Trip/Day 1/a.txt").isFile && moving.none { it.id == Adding.ID } }
         assertTrue(film.readBytes().contentEquals(File(stick, "Film.mp4").readBytes())); assertEquals("a", File(stick, "Trip/Day 1/a.txt").readText())
         app.waitFor("one line for both") { happened.count { it.text == "You added 2 files" } == 1 }; assertTrue(app.view.moving.none { it.id == Adding.ID })
         app.on { addFiles(listOf(film.toPath())) }; app.waitFor("both") { files.orNull?.files.orEmpty().any { it.name == "Film (2).mp4" } }; assertEquals(300_000, File(stick, "Film.mp4").length())
