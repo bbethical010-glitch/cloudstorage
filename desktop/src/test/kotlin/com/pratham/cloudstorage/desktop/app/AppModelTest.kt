@@ -482,7 +482,9 @@ class AppModelTest {
         DebugEventLogger.log("TEST_BEFORE_REMOVING"); app.waitFor("the copy of the log") { File(run, "log.txt").let { it.isFile && "TEST_BEFORE_REMOVING" in it.readText() } }
         app.on { removeData() }; app.waitFor("the welcome") { phase == Phase.SETUP && !working }; app.waitFor("a new run") { File(run, "run.json").isFile }
         DebugEventLogger.log("TEST_AFTER_REMOVING"); app.waitFor("the next copy") { File(run, "log.txt").let { it.isFile && "TEST_AFTER_REMOVING" in it.readText() } }
-        assertFalse(File(temporary.root, "practice/data").walk().any { it.isFile && "TEST_BEFORE_REMOVING" in it.readText() })
+        // Windows lets nobody read the file that the running app holds locked. It is always empty.
+        val left = File(temporary.root, "practice/data").walk().filter { it.isFile && it.length() > 0 }.toList()
+        assertTrue(left.any { it.name == "log.txt" }); assertEquals(emptyList(), left.filter { "TEST_BEFORE_REMOVING" in it.readText() })
     }
 
     private companion object { const val PASSWORD = "sunny-beach-42" }
