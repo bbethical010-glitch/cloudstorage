@@ -9,7 +9,7 @@ internal val LISTING_ORDER: Comparator<HostEntry> = compareBy<HostEntry> { !it.i
     .thenBy { it.name }
 
 /** What a list may be asked to begin with (`sort=` of `/files` and `/search`). Folders always come before files; equal ones by name. */
-enum class ListOrder(internal val entries: Comparator<HostEntry>, internal val found: Comparator<IndexEntry>?) {
+enum class ListOrder(/** Not "entries": every enum has that already, and code compiled on its own took the wrong one. */ internal val listed: Comparator<HostEntry>, internal val found: Comparator<IndexEntry>?) {
     NAME(LISTING_ORDER, null),
     NEWEST(compareBy<HostEntry> { !it.isDirectory }.thenByDescending { it.lastModified }.then(LISTING_ORDER), compareByDescending<IndexEntry> { it.modifiedAt }.thenBy { it.path }),
     LARGEST(compareBy<HostEntry> { !it.isDirectory }.thenByDescending { if (it.isDirectory) 0L else it.size }.then(LISTING_ORDER), compareByDescending<IndexEntry> { it.size }.thenBy { it.path });
