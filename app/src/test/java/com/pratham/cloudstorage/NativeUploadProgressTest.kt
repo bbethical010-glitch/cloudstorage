@@ -58,6 +58,6 @@ class NativeUploadProgressTest {
         assertEquals("CANCELLED", store.status(owner, row.id) { true }.state)
         assertEquals(TransferStatus.CANCELLED, tracker.transferHistory.value.single().status)
         assertFalse(storage.root.resolve("file.txt").exists())
-        assertThrows(UploadConflict::class.java) { store.complete(owner, row.id) { true } }
+        assertThrows(UploadStopped::class.java) { store.complete(owner, row.id) { true } }
     }
 }

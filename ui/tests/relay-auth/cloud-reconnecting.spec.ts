@@ -74,7 +74,7 @@ test('an upload can be stopped while it waits', async ({ page }) => {
       { signal: controller.signal, onWaiting: () => setTimeout(() => controller.abort()), onError: value => { message = value.message; } }, { 'X-Node-Id': 'SYNTHETIC' });
     return message;
   }).catch(String);
-  expect(error).toMatch(/cancelled before anything was sent/);
+  expect(error).toMatch(/^You cancelled this upload\. Nothing was saved\.$/);
 });
 
 test('other pages say the cloud can’t be reached, never that the app is old or an item is gone', async ({ page }) => {

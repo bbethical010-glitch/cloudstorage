@@ -201,25 +201,49 @@ test('speed is the bytes moved over the last seconds, and nothing until there is
   expect(result.text).toBe('4.2 MB/s');
 });
 
-test('time left: in words people say, from a steady speed, and only when it is known', async ({ page }) => {
+test('time left: in words people say, steady, and only when it is known', async ({ page }) => {
   await page.goto('/tests/relay-auth/fixture.html');
   const result = await page.evaluate(async () => {
-    const { formatTimeLeft, timeLeftFrom } = await import('/src/app-v2/lib/transferSpeed.ts');
-    const steady = Array.from({ length: 21 }, (_, i) => ({ at: i * 1000, bytes: i * 1_000_000 }));
+    const { formatTimeLeft, TimeLeft } = await import('/src/app-v2/lib/transferSpeed.ts');
+    /** What is shown, second by second, while [arrivals] come in: only where the words change. */
+    const shown = (arrivals: number[][], total: number, until: number) => {
+      const left = new TimeLeft(0, 0); const words: string[] = [];
+      for (let now = 0, next = 0; now <= until; now += 500) {
+        while (next < arrivals.length && arrivals[next][0] * 1000 <= now) { left.arrived(arrivals[next][0] * 1000, arrivals[next][1] * 1e6); next++; }
+        const text = left.text(now, total * 1e6 - (arrivals[next - 1]?.[1] ?? 0) * 1e6) ?? '-';
+        if (text !== words[words.length - 1]) words.push(text);
+      }
+      return words;
+    };
+    // An upload and a download over the relay as they went on a phone (2026-12-26): when, in seconds, and how many MB.
+    const upload = [16, 17.5, 27, 29, 38, 39, 46, 51, 56, 60, 63, 68, 70, 73, 77, 81, 83, 87, 90].map((at, i) => [at, (i + 1) * 5.24]);
+    const download = [[5, 0.06], [6, 0.6], [7, 1.3], [8, 2.5], [9, 4.4], [10, 6.9], [11, 8.8], [12, 10.7], [13, 12.6], [14, 14.5], [16, 17.6], [18, 20], [20, 24], [22, 28], [26, 35], [30, 43], [34, 52], [38, 62]];
     return {
       words: [10, 50, 170, 7_200, 400_000].map(seconds => formatTimeLeft(seconds, 1)),
-      unknown: [formatTimeLeft(100, 0), formatTimeLeft(100, null), formatTimeLeft(0, 5), timeLeftFrom([], 0, 5)].map(text => text ?? null),
-      steady: timeLeftFrom(steady, 20_000, 170_000_000),
+      unknown: [formatTimeLeft(100, 0), formatTimeLeft(100, null), formatTimeLeft(0, 5)].map(text => text ?? null),
+      steady: shown(Array.from({ length: 20 }, (_, i) => [i + 1, i + 1]), 190, 20_000),
+      upload: shown(upload, 104.8, 90_000),
+      download: shown(download, 62.9, 38_000),
+      slower: shown(Array.from({ length: 80 }, (_, i) => [i + 1, i < 40 ? (i + 1) * 2 : 80 + (i - 39) * 0.5]), 200, 80_000),
       // Parts of 5 MB landing 12 s apart, looked at every second: about 12 s for each 5 MB that is left.
-      slowParts: [...new Set(Array.from({ length: 12 }, (_, i) => timeLeftFrom([0, 12, 24, 36].map((s, n) => ({ at: s * 1000, bytes: n * 5_000_000 })), 36_000 + i * 1000, 100_000_000)))],
-      stalled: timeLeftFrom(steady, 51_000, 170_000_000) ?? null,
+      slowParts: shown([[12, 5], [24, 10], [36, 15]], 115, 47_000),
+      stalled: shown([[4, 4], [8, 8]], 100, 60_000),
     };
   });
   expect(result.words).toEqual(['Less than a minute left', 'About a minute left', 'About 3 minutes left', 'About 2 hours left', 'More than 2 days left']);
-  expect(result.unknown).toEqual([null, null, null, null]);
-  expect(result.steady).toBe('About 3 minutes left');
-  for (const text of result.slowParts) expect(text).toMatch(/^About [3-7] minutes left$/);
-  expect(result.stalled).toBeNull();
+  expect(result.unknown).toEqual([null, null, null]);
+  expect(result.steady).toEqual(['-', 'About 4 minutes left', 'About 3 minutes left']);
+  // Never back and forth, and no hours at the start.
+  const minutes = (words: string[]) => words.filter(text => text !== '-').map(text => text.startsWith('Less') ? 0 : text.includes('a minute') ? 1 : Number(text.match(/About (\d+) minutes/)![1]));
+  for (const words of [result.upload, result.download, result.slowParts]) {
+    expect(minutes(words)).toEqual([...minutes(words)].sort((a, b) => b - a));
+    expect(minutes(words)[0]).toBeLessThanOrEqual(6);
+    expect(words.length).toBeLessThanOrEqual(6);
+  }
+  expect(result.upload[result.upload.length - 1]).toBe('Less than a minute left');
+  // A line that really gets slower says so.
+  expect(Math.max(...minutes(result.slower).slice(2))).toBeGreaterThan(2);
+  expect(result.stalled).toEqual(['-', 'About 2 minutes left', '-']);
 });
 
 test('the Transfers page shows the measured speed while a file is sent', async ({ page }) => {

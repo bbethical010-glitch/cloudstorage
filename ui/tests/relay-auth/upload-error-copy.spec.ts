@@ -11,7 +11,6 @@ const cases: Array<[number, string | undefined, string, RegExp]> = [
   [504, 'NODE_UNREACHABLE', 'phone-unavailable', /went offline/],
   [404, 'NODE_NOT_FOUND', 'phone-unavailable', /went offline/],
   [504, undefined, 'timed-out', /did not answer in time/],
-  [409, 'UPLOAD_CONFLICT', 'conflict', /already exists/],
   [413, 'REQUEST_BODY_TOO_LARGE', 'too-large', /larger than/],
   [503, 'UPLOAD_STORAGE_UNAVAILABLE', 'storage-disconnected', /drive could not be written to/],
   [429, 'UPLOAD_CAPACITY_REACHED', 'busy', /busy/],
@@ -35,6 +34,17 @@ for (const [status, code, kind, text] of cases) {
     expect(classifyRequestFailure(new Error(message), { online: true }).kind).toBe(kind);
   });
 }
+
+test('a taken name is said at the beginning or the end; a part is only refused because someone pressed Stop there', () => {
+  for (const stage of ['init', 'complete'] as const) {
+    const message = describeUploadRejection(stage, 409, 'UPLOAD_CONFLICT');
+    expect(message).toMatch(/already exists.*HTTP 409/);
+    expect(classifyRequestFailure(new Error(message), { online: true }).kind).toBe('conflict');
+  }
+  for (const [stage, code] of [['chunk', 'UPLOAD_CONFLICT'], ['chunk', 'UPLOAD_STOPPED'], ['complete', 'UPLOAD_STOPPED']] as const) {
+    expect(describeUploadRejection(stage, 409, code, 1)).toBe('This upload was stopped on the device it goes to. Nothing was saved.');
+  }
+});
 
 test('rejection copy names the stage that failed', () => {
   expect(describeUploadRejection('init', 502, 'NODE_DISCONNECTED')).toContain('starting the upload');

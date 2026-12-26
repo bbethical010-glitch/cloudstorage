@@ -126,6 +126,19 @@ class OtherCloudAnswersTest {
         assertEquals("DELETE /api/uploads/v1/$id", asked.last()); assertTrue(asked.none { "chunk" in it })
     }
 
+    /** It was told as a name that is taken. */
+    @Test fun anUploadThatIsStoppedOverThereSaysSo() {
+        answer = { what, _ -> when {
+            what == "GET /api/uploads/v1/context" -> 200 to """{"storageId":"s"}"""
+            what == "POST /api/uploads/v1/init" -> 200 to """{"uploadId":"${"ab".repeat(32)}"}"""
+            "chunk" in what -> 409 to """{"error":"UPLOAD_STOPPED"}"""
+            what.startsWith("DELETE") -> 200 to "{}"
+            else -> folder()
+        } }
+        val file = object : FileToSend { override val name = "a.txt"; override fun open() = "a".byteInputStream() }
+        assertEquals(Kind.STOPPED_THERE, problem { runBlocking { cloud().upload(file, path()) } }.kind)
+    }
+
     @Test fun aStopDoesNotWaitForASilentService() = runBlocking {
         val announced = CompletableDeferred<Unit>()
         answer = { what, _ -> if (what == "GET /api/uploads/v1/context") 200 to """{"storageId":"s"}""" else if (what == "POST /api/uploads/v1/init") { announced.complete(Unit); Thread.sleep(20_000); 200 to "{}" } else folder() }

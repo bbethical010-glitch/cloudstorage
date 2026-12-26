@@ -10,6 +10,8 @@ import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
 class UploadConflict : Exception()
+/** Someone stopped this upload: whoever still sends parts of it, or wants it put in place, is told so. */
+class UploadStopped : Exception()
 class UploadMissing : Exception()
 class UploadRefused(val reason: StorageRefusal) : Exception()
 
@@ -166,6 +168,7 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
     fun receive(owner: UploadOwner, id: String, index: Int, hash: String, input: InputStream, allowed: (String) -> Boolean): UploadRecord = synchronized(lockOf(id)) {
         val row = read(id, owner); current(allowed, row)
         require(index in 0 until row.spec.chunks && hash.matches(Regex("[a-f0-9]{64}")))
+        if (row.state == "CANCELLED") throw UploadStopped()
         if (row.state != "UPLOADING") throw UploadConflict()
         if (row.hashes[index] != null && row.hashes[index] != hash) throw UploadConflict()
         val length = minOf(row.spec.chunkSize.toLong(), row.spec.size - index.toLong() * row.spec.chunkSize)
@@ -213,6 +216,7 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
     fun complete(owner: UploadOwner, id: String, allowed: (String) -> Boolean): UploadRecord = synchronized(lockOf(id)) {
         val row = read(id, owner); current(allowed, row)
         if (row.state == "COMPLETED") { observe(row); return@synchronized row }
+        if (row.state == "CANCELLED") throw UploadStopped()
         if (row.state != "UPLOADING" || row.hashes.size != row.spec.chunks) throw UploadConflict()
         val target = CanonicalStoragePath.parse(row.spec.path)
         if (storage.entry(target) != null) throw UploadConflict()

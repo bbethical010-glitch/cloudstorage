@@ -41,9 +41,6 @@ function movedBytes(transfers: readonly TransferRecord[]): number {
   return transfers.reduce((sum, record) => sum + Math.max(0, record.bytesTransferred), 0);
 }
 
-/** The time left goes by a longer stretch than the speed, or its minutes would jump. */
-const TIME_LEFT_WINDOW_MS = 20_000;
-
 /** "About 3 minutes left", in the words the phone app uses; nothing until there is a speed to go by. */
 export function formatTimeLeft(bytesLeft: number, rate: number | null): string | undefined {
   if (!rate || rate <= 0 || !(bytesLeft > 0)) return undefined;
@@ -56,11 +53,43 @@ export function formatTimeLeft(bytesLeft: number, rate: number | null): string |
   return hours <= 48 ? `About ${hours} hours left` : 'More than 2 days left';
 }
 
-/** How long [bytesLeft] still takes, going by [samples]. Not said while nothing has arrived for a long time. */
-export function timeLeftFrom(samples: readonly SpeedSample[], now: number, bytesLeft: number): string | undefined {
-  const last = samples[samples.length - 1];
-  if (!last || now - last.at > SLOW_WINDOW_MS) return undefined;
-  return formatTimeLeft(bytesLeft, bytesPerSecond([...samples, { at: now, bytes: last.bytes }], now, TIME_LEFT_WINDOW_MS));
+/** The time left goes by a longer stretch than the speed. */
+const TIME_LEFT_WINDOW_MS = 20_000;
+/** The first few bytes say how long it took to begin, not how fast it goes. A whole part of an upload does say something. */
+const FIRST_NEWS_MS = 3_000;
+const ENOUGH_BYTES = 5_000_000;
+/** The speed the time left goes by is kept until the measured one differs by more than this. */
+const CLEARLY = 1.35;
+
+/**
+ * How long something still takes. It is measured when bytes arrive, and the speed is kept until it has clearly changed: at
+ * one speed the time left only goes down, while at one that follows every step the minutes jumped up and down, up to six
+ * times in one upload (phone test 2026-12-26). The apps do the same (`Trend` in TransferManager.kt).
+ */
+export class TimeLeft {
+  private readonly samples: SpeedSample[];
+  private firstNews?: number;
+  private rate = 0;
+
+  constructor(at: number, bytes: number) { this.samples = [{ at, bytes }]; }
+
+  arrived(at: number, bytes: number): void {
+    const { samples } = this;
+    if (bytes <= samples[samples.length - 1].bytes) return;
+    samples.push({ at, bytes });
+    while (samples.length > 2 && at - samples[1].at >= TIME_LEFT_WINDOW_MS) samples.shift();
+    this.firstNews ??= at;
+    const moved = bytes - samples[0].bytes;
+    const elapsed = at - samples[0].at;
+    if (elapsed < MIN_SPAN_MS || (!this.rate && moved < ENOUGH_BYTES && at - this.firstNews < FIRST_NEWS_MS)) return;
+    const measured = moved * 1000 / elapsed;
+    if (!this.rate || Math.max(measured / this.rate, this.rate / measured) > CLEARLY) this.rate = measured;
+  }
+
+  /** For [bytesLeft]. Not said while nothing has arrived for a long time. */
+  text(now: number, bytesLeft: number): string | undefined {
+    return now - this.samples[this.samples.length - 1].at > SLOW_WINDOW_MS ? undefined : formatTimeLeft(bytesLeft, this.rate);
+  }
 }
 
 /** The bytes one transfer still needs, or null when its size isn't known (a folder is packed on the way). */
@@ -100,7 +129,8 @@ const NOT_KNOWN: TransferPace = { timeLeftOf: {} };
  */
 export function useTransferPace(transfers: readonly TransferRecord[], batches: readonly TransferBatch[] = []): TransferPace {
   const samples = useRef<SpeedSample[]>([]);
-  const each = useRef(new Map<string, SpeedSample[]>());
+  const all = useRef<TimeLeft | null>(null);
+  const each = useRef(new Map<string, TimeLeft>());
   const [pace, setPace] = useState<TransferPace>(NOT_KNOWN);
   const moving = transfers.some(record => isTransferInFlight(record.status)) || batches.some(batch => !batch.ended);
   const startedAt = useRef(0);
@@ -111,8 +141,9 @@ export function useTransferPace(transfers: readonly TransferRecord[], batches: r
   useEffect(() => {
     // Clearing the history lowers the total: start measuring again rather than report a negative speed.
     const list = samples.current;
-    if (list.length > 0 && total < list[list.length - 1].bytes) { list.length = 0; startedAt.current = total; }
+    if (list.length > 0 && total < list[list.length - 1].bytes) { list.length = 0; startedAt.current = total; all.current = null; }
     addSample(list, { at: Date.now(), bytes: total });
+    if (all.current) all.current.arrived(Date.now(), total); else all.current = new TimeLeft(Date.now(), total);
   }, [total]);
 
   useEffect(() => {
@@ -121,17 +152,18 @@ export function useTransferPace(transfers: readonly TransferRecord[], batches: r
     // A file that waited or paused is measured anew when it goes on.
     for (const id of each.current.keys()) if (!ids.has(id)) each.current.delete(id);
     for (const record of going) {
-      const list = each.current.get(record.id) ?? [];
-      each.current.set(record.id, list);
-      if (list.length === 0 || record.bytesTransferred > list[list.length - 1].bytes) addSample(list, { at: Date.now(), bytes: record.bytesTransferred });
+      const known = each.current.get(record.id);
+      if (known) known.arrived(Date.now(), record.bytesTransferred);
+      else each.current.set(record.id, new TimeLeft(Date.now(), record.bytesTransferred));
     }
   }, [transfers]);
 
   useEffect(() => {
-    if (!moving) { samples.current = []; each.current.clear(); setPace(NOT_KNOWN); return; }
+    if (!moving) { samples.current = []; all.current = null; each.current.clear(); setPace(NOT_KNOWN); return; }
     // The starting point: a new transfer begins at 0 bytes, which does not change the total, so nothing else records it.
     samples.current = [{ at: Date.now(), bytes: latest.current.total }];
     startedAt.current = latest.current.total;
+    all.current = new TimeLeft(Date.now(), latest.current.total);
     // Re-measured every second, so a stalled transfer shows its speed falling rather than the last fast figure.
     const tick = () => {
       const now = Date.now();
@@ -143,10 +175,10 @@ export function useTransferPace(transfers: readonly TransferRecord[], batches: r
       const rate = bytesPerSecond([...list, { at: now, bytes: list[list.length - 1].bytes }], now);
       if (rate !== null && moved !== startedAt.current) {
         next.speed = formatSpeed(rate);
-        next.timeLeft = timeLeftFrom(list, now, allBytesToGo(records, groups) ?? 0);
+        next.timeLeft = all.current?.text(now, allBytesToGo(records, groups) ?? 0);
       }
       for (const record of records) {
-        const left = record.status === 'active' ? timeLeftFrom(each.current.get(record.id) ?? [], now, bytesToGo(record) ?? 0) : undefined;
+        const left = record.status === 'active' ? each.current.get(record.id)?.text(now, bytesToGo(record) ?? 0) : undefined;
         if (left) next.timeLeftOf[record.id] = left;
       }
       // The same words again: nothing to draw.

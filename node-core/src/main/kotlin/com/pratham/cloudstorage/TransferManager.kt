@@ -140,10 +140,17 @@ class Pace(private var since: Long, private var from: Long) {
     private companion object { const val MEASURE_MS = 1000L }
 }
 
-/** How much moved over the last 20 seconds or so, so that parts that land together, seconds apart, still make one steady speed. */
+/**
+ * How much moved over the last 20 seconds or so, so that parts that land together, seconds apart, still make one steady speed.
+ * The time left goes by it, so it is kept until what is measured differs clearly: at one speed the time left only goes
+ * down, while at one that follows every step the minutes jumped up and down (phone test 2026-12-26). The console does the
+ * same (`TimeLeft` in transferSpeed.ts).
+ */
 class Trend(since: Long, from: Long) {
     private class Mark(val at: Long, var bytes: Long)
     private val marks = ArrayDeque<Mark>().apply { add(Mark(since, from)) }
+    private var firstNews = 0L
+    private var said = 0L
     fun at(now: Long, bytes: Long): Long {
         // Said right at the start: what was already there when an upload goes on.
         if (marks.size == 1 && now - marks.first().at < 100) { marks.first().bytes = bytes; return 0 }
@@ -151,10 +158,19 @@ class Trend(since: Long, from: Long) {
         if (marks.size > 1 && now - marks.last().at < 1000) marks.last().bytes = bytes else marks.add(Mark(now, bytes))
         while (marks.size > 2 && now - marks[1].at >= WINDOW_MS) marks.removeFirst()
         val from = marks.first(); val elapsed = now - from.at
-        return if (elapsed < 3000) 0 else (bytes - from.bytes).coerceAtLeast(0) * 1000 / elapsed
+        val moved = bytes - from.bytes
+        if (moved <= 0) return said
+        if (firstNews == 0L) firstNews = now
+        // The first few bytes say how long it took to begin, not how fast it goes. A whole part of an upload does say something.
+        if (elapsed < 3000 || (said == 0L && moved < ENOUGH && now - firstNews < 3000)) return said
+        val measured = moved * 1000 / elapsed
+        if (said == 0L || measured > said * CLEARLY || measured < said / CLEARLY) said = measured
+        return said
     }
     companion object {
         private const val WINDOW_MS = 20_000L
+        private const val CLEARLY = 1.35
+        private const val ENOUGH = 5_000_000L
         /** After this long without news the time left isn't said any more. */
         const val STALE_MS = 30_000L
         /** A slow connection may need this long for one part, and that counts. After more, the sender was away. */
