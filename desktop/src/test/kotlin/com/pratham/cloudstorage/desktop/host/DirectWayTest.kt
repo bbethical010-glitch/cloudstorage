@@ -147,7 +147,7 @@ class DirectWayTest {
     @Test fun `a new link that fails is asked for again while the relay sends the rest`() = runBlocking {
         val wire = Wire(); val cloud = other({ wire }, { wire }, pausesMs = listOf(100)); val film = Large("film.mp4", 60L * MB); File(pen, film.name).fill(film)
         var cut = false; val patience = Patience()
-        val out = Arriving { if (it > 10L * MB) { if (!cut) { cut = true; wire.refuses = true; wire.cut() } else { if (wire.made.get() > 1) wire.refuses = false; patience.aLittle() } } }
+        val out = Arriving { if (it > 10L * MB) { if (!cut) { cut = true; wire.refuses = true; wire.cut() } else { if (wire.refused.get() > 0) wire.refuses = false; patience.aLittle() } } }
         assertEquals(film.size, cloud.download(path(film.name), film.size, out, true)); assertEquals(film.hash(), out.hash())
         assertTrue(wire.made.get() > 2, "made ${wire.made}"); assertTrue(relayed() < 45L * MB, "the relay carried ${relayed()}")
     }

@@ -29,7 +29,7 @@ internal class Wire : DirectEngine, DirectCaller {
     @Volatile var saysLateMs = 0L
     /** How fast bytes get to the host; 0 is at once. One line for all channels. */
     @Volatile var bytesASecond = 0
-    val made = AtomicInteger()
+    val made = AtomicInteger(); val refused = AtomicInteger()
     val toHost = AtomicLong(); val fromHost = AtomicLong()
     private val calls = ConcurrentHashMap<String, Call>()
 
@@ -57,7 +57,7 @@ internal class Wire : DirectEngine, DirectCaller {
         private val ends = events.keys.associateWith { End(it, toCaller = false) to End(it, toCaller = true) }
         private var answer = false
 
-        override fun offer(onOffer: (String) -> Unit, onFailure: (String) -> Unit) = if (refuses) onFailure("refused") else onOffer(name)
+        override fun offer(onOffer: (String) -> Unit, onFailure: (String) -> Unit) = if (refuses) { refused.incrementAndGet(); onFailure("refused") } else onOffer(name)
         override fun answered(sdp: String, onDone: () -> Unit, onFailure: (String) -> Unit) { check(sdp == "answer to $name"); answer = true; onDone() }
         /** As with the library: an address is of no use before the answer. */
         override fun addCandidate(mid: String, line: Int, sdp: String) {
