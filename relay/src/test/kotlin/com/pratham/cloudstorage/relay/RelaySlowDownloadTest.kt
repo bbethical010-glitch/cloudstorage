@@ -26,8 +26,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Downloads whose reader pauses, on the real Netty server with real sockets (testApplication has neither buffers nor
- * write timeouts). On 2026-12-20 a phone on 5G sent files faster than they were read: after 10 s without room both the
+ * Downloads that pause or fail, on the real Netty server with real sockets. testApplication has neither buffers nor
+ * write timeouts, and a response that fails there can take the whole server with it, the phone's connection included.
+ * On 2026-12-20 a phone on 5G sent files faster than they were read: after 10 s without room both the
  * relay's queue and Netty gave up, and 35 and 50 MiB files arrived cut short.
  */
 class RelaySlowDownloadTest {
@@ -68,6 +69,21 @@ class RelaySlowDownloadTest {
         assertFalse(result.get(30, TimeUnit.SECONDS).complete, "a cut-off download must not look finished")
         sender.join(5_000)
         assertPhoneAnswers("one failed download must not disconnect the phone")
+    }
+
+    @Test fun `a piece out of order ends that download visibly, and only that one`() = refused { request -> phone.data(request, sequence = 1, from = 0, size = 17) }
+
+    @Test fun `a piece that is too large ends that download visibly, and only that one`() = refused { request -> phone.data(request, sequence = 0, from = 0, size = STREAM_MAX_PAYLOAD_BYTES + 1) }
+
+    /** Ten in a row over one connection: whatever a bad download breaks must not be the phone's connection. */
+    private fun refused(bad: (JsonObject) -> Unit) = repeat(10) {
+        val result = read(mustBegin = false) {}
+        val request = phone.next("streaming-request")
+        phone.start(request, emptyMap()); bad(request)
+        assertEquals(request["requestId"], phone.next("stream-request-abort")["requestId"])
+        val body = result.get(5, TimeUnit.SECONDS)
+        assertFalse(body.complete, "a refused download must not look finished"); assertEquals(0, body.bytes, "nothing of a refused piece may arrive")
+        assertPhoneAnswers("one refused download must not disconnect the phone")
     }
 
     @Test fun `the phone is told to stop when the browser leaves`() {
@@ -114,13 +130,18 @@ class RelaySlowDownloadTest {
 
     private data class Body(val bytes: Long, val complete: Boolean, val firstWrongByte: Long)
 
-    /** A plain HTTP/1.1 reader with a small buffer. [onRead] runs after each chunk. */
-    private fun read(onRead: (Int) -> Unit): CompletableFuture<Body> = CompletableFuture.supplyAsync({
+    /**
+     * A plain HTTP/1.1 reader with a small buffer. [onRead] runs after each chunk. Without [mustBegin] the answer may
+     * also be another status or a closed connection, as when nothing was sent yet; neither looks like a finished file.
+     */
+    private fun read(mustBegin: Boolean = true, onRead: (Int) -> Unit): CompletableFuture<Body> = CompletableFuture.supplyAsync({
         Socket("127.0.0.1", port).use { socket ->
             socket.receiveBufferSize = 64 * 1024
             socket.getOutputStream().write("GET /api/share/x/download HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Node-Id: ${identity.nodeId}\r\n\r\n".toByteArray())
             val input = socket.getInputStream().buffered()
-            assertTrue(input.line().contains(" 200 ")); while (input.line().isNotEmpty()) Unit
+            val status = try { input.line() } catch (closed: java.io.IOException) { if (mustBegin) throw closed else "" }
+            if (!mustBegin && !status.contains(" 200 ")) return@use Body(0, false, -1)
+            assertTrue(status.contains(" 200 ")); while (input.line().isNotEmpty()) Unit
             var bytes = 0L; var wrong = -1L; var reads = 0
             try {
                 while (true) {
@@ -183,12 +204,12 @@ class RelaySlowDownloadTest {
 
         fun send(message: Map<String, Any?>) { synchronized(this) { socket.sendText(Gson().toJson(message), true).join() } }
 
-        private fun start(request: JsonObject, extra: Map<String, Any?>) = send(mapOf("type" to "stream-response-start",
+        fun start(request: JsonObject, extra: Map<String, Any?>) = send(mapOf("type" to "stream-response-start",
             "requestId" to request["requestId"].asString, "status" to 200, "headers" to emptyMap<String, String>()) + extra)
 
         private fun end(request: JsonObject) = send(mapOf("type" to "stream-response-end", "requestId" to request["requestId"].asString))
 
-        private fun data(request: JsonObject, sequence: Int, from: Long, size: Int) {
+        fun data(request: JsonObject, sequence: Int, from: Long, size: Int) {
             val id = UUID.fromString(request["requestId"].asString)
             val packet = ByteBuffer.allocate(21 + size).putLong(id.mostSignificantBits).putLong(id.leastSignificantBits).put(0).putInt(sequence)
             repeat(size) { packet.put(pattern(from + it)) }
