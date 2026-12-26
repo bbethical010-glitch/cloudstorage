@@ -32,7 +32,7 @@ On a Mac, 2026-12-27, everything on the final code unless noted:
 | Shared code (`node-core`) | 95, 0 failed |
 | Relay | 105, 0 failed |
 | Web page, browser tests | 444, 0 failed |
-| Computer app | 205, 0 failed, 2 skipped. Run before the last change to the web page, which it doesn't contain |
+| Computer app | 205, 0 failed, 2 skipped. It contains the web page; that run had the page before its last change. GitHub's Mac and Windows checks run it with the final one |
 | Debug and release builds, lint, artifact check, wording, secrets | passed |
 
 Found by the tests and repaired on the way: a screen reader could find the opening screen under the first setup; with a fault showing, the opening screen could be without its button;
