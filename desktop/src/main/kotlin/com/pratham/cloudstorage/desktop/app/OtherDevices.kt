@@ -268,12 +268,12 @@ internal class OtherDevices(
         catch (problem: OtherCloudProblem) { DebugEventLogger.log("OTHER_DEVICE_ONLINE ${problem.kind} ${problem.code}") }
     } }
 
-    /** While Home or Files is open: who is online, and a device that couldn't be reached opens by itself once it is back. */
-    suspend fun watch(everyMs: Long) {
+    /** While Home or Files is on the screen: who is online, and a device that couldn't be reached opens by itself once it is back. */
+    suspend fun watch(everyMs: Long, seen: () -> Boolean) {
         var turn = 0
         while (true) {
             delay(everyMs); turn++
-            if (view.phase != Phase.ON || view.page != Page.FILES && view.page != Page.HOME || far.devices.isEmpty()) continue
+            if (!seen() || view.phase != Phase.ON || view.page != Page.FILES && view.page != Page.HOME || far.devices.isEmpty()) continue
             val trouble = far.files as? FarFiles.Trouble
             if (view.page == Page.FILES && far.open != null && trouble != null && trouble.way != FarFiles.Way.SIGN_IN && (trouble.way == FarFiles.Way.UNREACHABLE || turn % 3 == 0)) load(quietly = true)
             if (turn % 3 == 0) look()

@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.pratham.cloudstorage.Invited
 import com.pratham.cloudstorage.HostReachability
 import com.pratham.cloudstorage.VaultRole
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButton

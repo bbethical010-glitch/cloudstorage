@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pratham.cloudstorage.Invited
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.DeviceRow
 import com.pratham.cloudstorage.DriveInfo

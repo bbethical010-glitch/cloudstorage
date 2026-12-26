@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.DebugEventLogger
+import com.pratham.cloudstorage.Invited
 import com.pratham.cloudstorage.HostReachability
 import com.pratham.cloudstorage.JoinLinkContract
 import com.pratham.cloudstorage.VaultRole
@@ -75,13 +76,6 @@ internal fun LinkSheet(link: String, shareCode: String, reachability: HostReacha
 }
 
 private val inviteRoles = listOf(VaultRole.Viewer to "Viewer", VaultRole.Editor to "Contributor", VaultRole.Manager to "Manager")
-
-/** How inviting someone went. */
-sealed interface Invited {
-    /** [message] is what to send. [password] isn't in it. */
-    data class Yes(val name: String, val password: String, val message: String) : Invited
-    data class No(val why: String, val problem: AppProblem) : Invited
-}
 
 /** A name and what they can do; then the message to send, and the password to tell them. */
 @Composable

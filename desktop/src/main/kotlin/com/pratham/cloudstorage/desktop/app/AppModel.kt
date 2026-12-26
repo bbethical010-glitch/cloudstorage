@@ -78,6 +78,8 @@ interface WindowSide {
     fun copy(text: String)
     /** The person is looking at the window right now. */
     val inFront: Boolean
+    /** The window is on the screen, also behind others. */
+    val onScreen: Boolean get() = true
     /** What a window of the system belongs in front of. */
     val asParent: java.awt.Window? get() = null
     /** A message of the system, for when they aren't. */
@@ -216,7 +218,7 @@ class AppModel(
             launch { TransferManager.snapshot.sample(300).collect { show(it.items) } }
             // Without news for a while the speed and the time left are no longer true.
             launch { while (isActive) { delay(1000); if (movingNow.value) show(TransferManager.snapshot.value.items) } }
-            launch { far.watch(watchMs) }
+            launch { far.watch(watchMs) { window.onScreen } }
             launch { node.activity.events.collect { happened(it) } }
             launch { AuditLogger.history.sample(300).collect { showHistory() } }
             launch { node.filesChanged.sample(400).collect { if (view.phase == Phase.ON) refreshFiles() } }

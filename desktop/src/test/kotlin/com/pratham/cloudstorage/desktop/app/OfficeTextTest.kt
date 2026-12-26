@@ -35,3 +35,7 @@ class OfficeTextTest {
         OfficeText.read("a.docx", zip("word/document.xml" to "<w:document $w>" + "<w:p><w:r><w:t>${"long ".repeat(100)}</w:t></w:r></w:p>".repeat(1_000) + "</w:document>")).let { assertTrue(it.cut && it.lines.size < 500, "${it.lines.size}") }
     }
 }
+
+/** A Word file with one line. */
+internal fun aLetter(line: String): ByteArray = ByteArrayOutputStream().also { out -> ZipOutputStream(out).use { zip -> zip.putNextEntry(ZipEntry("word/document.xml"))
+    zip.write("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>$line</w:t></w:r></w:p></w:body></w:document>".toByteArray()) } }.toByteArray()

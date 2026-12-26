@@ -25,7 +25,7 @@ import com.pratham.cloudstorage.ui_v2.components.graphite.GTextField
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.devices.ConnectSheet
 import com.pratham.cloudstorage.ui_v2.screens.InviteSheet
-import com.pratham.cloudstorage.ui_v2.screens.Invited
+import com.pratham.cloudstorage.Invited
 import com.pratham.cloudstorage.ui_v2.theme.EnablitThemeV2
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 import com.pratham.cloudstorage.ui_v2.theme.ThemeMode

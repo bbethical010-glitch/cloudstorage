@@ -19,7 +19,6 @@ import androidx.activity.viewModels
 import com.pratham.cloudstorage.ui_v2.components.graphite.GDialog
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
-import com.pratham.cloudstorage.ui_v2.screens.Invited
 import com.pratham.cloudstorage.ui_v2.screens.MainAppContainerV2
 import com.pratham.cloudstorage.ui_v2.screens.UpdateGateV2
 import com.pratham.cloudstorage.ui_v2.screens.UpdateOfferV2
@@ -686,20 +685,8 @@ class MainActivity : ComponentActivity() {
         return newCode
     }
 
-    /** Gives [name] a sign-in of their own, and the message that brings them here. The owner's own password stays out of it. */
     private suspend fun invitePerson(name: String, role: VaultRole): Invited = withContext(Dispatchers.IO) {
-        val link = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrlState.value, shareCodeState.value)
-            ?: return@withContext Invited.No("Your link isn't ready yet. Turn your cloud on, then try again.", AppProblem("Couldn't invite someone", "INVITE NO_LINK"))
-        try {
-            val people = ProfileManager(nodeAuthStore())
-            val password = EasyPassword.of(java.security.SecureRandom()::nextInt)
-            val person = people.create(name, role.roleName, password)
-            Invited.Yes(person.displayName, password, Invitation.write(people.listProfiles().firstOrNull { it.isOwner }?.displayName, link, person.displayName))
-        } catch (error: RuntimeException) {
-            // A name that is taken, or an owner setup that isn't finished.
-            DebugEventLogger.failure("INVITE", error)
-            Invited.No(if (error is IllegalArgumentException) error.message ?: "Try another name." else "Finish setting up your own name and password, then try again.", AppProblem("Couldn't invite someone", "INVITE ${error.javaClass.simpleName}"))
-        }
+        invite(nodeAuthStore(), NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrlState.value, shareCodeState.value), name, role)
     }
 
     private fun copyToClipboard(value: String, toastText: String) {
