@@ -116,9 +116,14 @@ class FileTransferJournal(private val directory: File) : TransferJournal {
 
 /**
  * The rest of one file for one person, from byte [from] to its end. [file] stands for the person, the file and its
- * version; it is only compared, and only kept in memory.
+ * version; it is only compared, and only kept in memory. [total] is -1 for a zip that is made on the way.
  */
-data class FilePart(val file: String, val from: Long, val total: Long)
+data class FilePart(val file: String, val from: Long, val total: Long) {
+    companion object {
+        /** What [file] begins with, whatever the version: the person, by their session, and the file's [path]. */
+        fun of(session: String, path: String) = "$session\n$path\n"
+    }
+}
 
 private val settling by lazy { Executors.newSingleThreadScheduledExecutor { work -> Thread(work, "transfers").apply { isDaemon = true } } }
 
@@ -199,6 +204,9 @@ open class TransferTracker(
     }
     /** When someone here stopped sending a file, by [FilePart.file]. The browser may take that for a broken link and ask for the rest. */
     private val stops = HashMap<String, Long>()
+    /** A browser said that it cancelled one of these entries, before its connection was seen to end. */
+    private class Word(val entries: Set<String>, val at: Long)
+    private val words = ArrayList<Word>()
     private val paces = HashMap<String, Pace>()
     private val trends = HashMap<String, Trend>()
     private var journal: TransferJournal? = null
@@ -298,6 +306,11 @@ open class TransferTracker(
         if (item.status == TransferStatus.CANCEL_REQUESTED) return parts.values.any { it.entry == item.id }
         if (status != TransferStatus.FAILED && status != TransferStatus.INTERRUPTED) return false
         if (parts.values.any { it.entry == item.id }) return true
+        words.removeAll { now() - it.at > SETTLE_MS }
+        words.firstOrNull { item.id in it.entries }?.let { word ->
+            words.remove(word); end(item.id, TransferStatus.CANCELLED, null, null, null, true)
+            return true
+        }
         // The browser usually asks for the rest within seconds. Until then this is a pause, not the end.
         val pause = item.copy(status = TransferStatus.WAITING, speedBps = 0, steadyBps = 0, lastUpdateMs = now())
         records[item.id] = pause; paces.remove(item.id); trends.remove(item.id)
@@ -435,6 +448,19 @@ open class TransferTracker(
         publish(false)
     }
 
+    /**
+     * The person who was downloading it cancelled that in their browser. Without a word it looks like a lost connection.
+     * [file] is from [FilePart.of]. Nothing is stopped for it: the same file may be under way twice, and only the
+     * connection that ends is the cancelled one. It ended already, or it is the next to end.
+     */
+    @Synchronized fun cancelledThere(file: String): Boolean {
+        val asked = records.values.filter { !it.status.terminal && files[it.id]?.file?.startsWith(file) == true }
+        val waiting = asked.firstOrNull { it.status == TransferStatus.WAITING }
+        if (waiting != null) end(waiting.id, TransferStatus.CANCELLED, null, null, null, true)
+        else if (asked.isNotEmpty()) words += Word(asked.mapTo(HashSet()) { it.id }, now())
+        return asked.isNotEmpty()
+    }
+
     fun requestCancellation(id: String) {
         val callback = synchronized(this) {
             val item = records[id]?.takeUnless { it.status.terminal || it.status == TransferStatus.CANCEL_REQUESTED } ?: return
@@ -452,7 +478,7 @@ open class TransferTracker(
     @Synchronized fun getActiveTransfers() = records.values.filter { !it.status.terminal }
     @Synchronized fun clearHistory() { records.entries.removeAll { it.value.status.terminal }; publish(true) }
     /** Only reset test/session metadata after producers have stopped. Never a user cancellation action. */
-    @Synchronized fun clear() { records.clear(); cancellation.clear(); parts.clear(); announced.clear(); stops.clear(); paces.clear(); trends.clear(); publish(true) }
+    @Synchronized fun clear() { records.clear(); cancellation.clear(); parts.clear(); announced.clear(); stops.clear(); words.clear(); paces.clear(); trends.clear(); publish(true) }
 
     private fun publish(forceSave: Boolean) {
         records.values.filter { it.status.terminal }.sortedByDescending { it.lastUpdateMs }.drop(100).forEach { records.remove(it.id) }

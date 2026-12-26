@@ -23,4 +23,9 @@
 - Lesson: `upload-correctness.spec.ts` tests the upload manager alone; what the console wraps around it was untested, and Cancel had never reached the phone from there.
 - Full run on the final code (23:13-23:27): screens 128, app 608, node-core 84, relay 105, browser 441, desktop 181 (2 skipped), no failures. Builds, lint, wording and secrets check pass; artifacts pass
   after both lint reports and `relay.jar` were made anew. The run before it failed on two browser tests that still expected the old words and an error box in place of the transfers list; both were adjusted.
-- Not tried on a phone yet. The page's part (Cancel, wording, time left) goes live with a merge; `UPLOAD_STOPPED` and the steadier time left in the app need a new APK.
+- Merged as #83 and tried on the V2025 the same night (ledger, 23:43-00:01): all pass. Before that: the page's part (Cancel, wording, time left) goes live with a merge; `UPLOAD_STOPPED` and the steadier time left in the app need a new APK.
+- 2026-12-27, branch `fix/cancelled-download-and-stalled-notice`: the two leftovers of that phone test. (1) The page tells the phone when a person cancels a download (`cancelled=true` on `/api/file-content`), so it is "Stopped" there and not
+  "Interrupted". Nothing is stopped for it, because the same file may be under way twice. (2) `standingStill` renders the notifications once more when nothing moves, so an old time left goes away. Also: a folder's zip over the direct link is listed once.
+- Full run 00:19-00:35: screens 128, app 614, node-core 85, relay 105, browser 441, desktop 181 (2 skipped), no failures. Builds, lint, wording and secrets check pass; artifacts pass after both lint reports and `relay.jar` were made anew.
+- Lesson: Ktor's in-memory test client never hangs up. A test of a cancelled download needs `nodeEngine` on a real port. After an odd ClassCastException in an enum, compile node-core with `--rerun` first: the build cache was wrong.
+- To do on the V2025 with a new APK: see the ledger, "Found, and fixed on `fix/cancelled-download-and-stalled-notice`".

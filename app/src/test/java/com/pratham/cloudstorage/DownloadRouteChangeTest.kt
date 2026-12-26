@@ -125,6 +125,48 @@ class DownloadRouteChangeTest {
         assertEquals(TransferStatus.CANCELLED, only.status); pass(20_000); assertEquals(TransferStatus.CANCELLED, only.status)
     }
 
+    /** Phone test 2026-12-26: it was "Interrupted. Send it again." */
+    @Test fun cancelledInTheBrowserIsStoppedWhetherTheLinkOrTheWordComesFirst() {
+        val file = FilePart.of("sam", "film.mp4")
+        direct("a"); tracker.updateProgress("a", mb); tracker.finish("a", TransferStatus.INTERRUPTED)
+        assertTrue(tracker.cancelledThere(file)); assertEquals(TransferStatus.CANCELLED, only.status)
+        pass(60_000); assertEquals(TransferStatus.CANCELLED, only.status); assertFalse("nothing left to cancel", tracker.cancelledThere(file))
+        tracker.clearHistory()
+
+        for (ending in listOf(TransferStatus.INTERRUPTED, TransferStatus.FAILED)) { // A zip whose connection breaks has "failed".
+            direct("b") { throw AssertionError("nothing is stopped for a word") }; tracker.updateProgress("b", mb)
+            assertTrue(tracker.cancelledThere(file)); assertEquals(TransferStatus.ACTIVE, only.status)
+            tracker.finish("b", ending); assertEquals(TransferStatus.CANCELLED, only.status)
+            // It wasn't stopped here: a download that began since goes on when its route changes.
+            assertFalse(tracker.wasStopped(rest(mb))); tracker.clearHistory()
+        }
+    }
+
+    @Test fun cancellingOneOfTwoDownloadsOfAFileLeavesTheOtherAlone() {
+        direct("a"); tracker.updateProgress("a", mb); direct("b"); tracker.updateProgress("b", 5)
+        fun states() = tracker.snapshot.value.items.associate { it.id to it.status }
+        assertTrue(tracker.cancelledThere(FilePart.of("sam", "film.mp4"))); tracker.finish("b", TransferStatus.INTERRUPTED)
+        assertEquals(mapOf("a" to TransferStatus.ACTIVE, "b" to TransferStatus.CANCELLED), states())
+        tracker.finish("a", TransferStatus.INTERRUPTED); assertEquals("the word was for one", TransferStatus.WAITING, states()["a"])
+    }
+
+    @Test fun aWordIsNotKeptForALaterDownload() {
+        direct("a"); assertTrue(tracker.cancelledThere(FilePart.of("sam", "film.mp4")))
+        tracker.completeTransferVerified("a", 200, size, null) // All of it had been sent before the browser hung up.
+        tracker.clearHistory(); direct("b"); tracker.updateProgress("b", mb); tracker.finish("b", TransferStatus.INTERRUPTED)
+        assertEquals(TransferStatus.WAITING, only.status)
+    }
+
+    @Test fun cancellingEndsOnlyOnesOwnDownloadOfThatFile() {
+        direct("a", person = "ann"); tracker.updateProgress("a", mb)
+        assertFalse(tracker.cancelledThere(FilePart.of("sam", "film.mp4"))); assertFalse(tracker.cancelledThere(FilePart.of("ann", "film")))
+        assertEquals(TransferStatus.ACTIVE, only.status)
+        // Begun again at once: the one that already waits is meant, not the new one.
+        tracker.finish("a", TransferStatus.INTERRUPTED); direct("b", person = "ann"); tracker.updateProgress("b", 5)
+        assertTrue(tracker.cancelledThere(FilePart.of("ann", "film.mp4")))
+        assertEquals(mapOf("a" to TransferStatus.CANCELLED, "b" to TransferStatus.ACTIVE), tracker.snapshot.value.items.associate { it.id to it.status })
+    }
+
     @Test fun aSmallRestIsCountedAndOtherSmallAnswersAreNot() {
         tracker.announce("x", rest(size - 5_000)); tracker.finishRest("x", 5_000)
         assertTrue(tracker.snapshot.value.items.isEmpty())

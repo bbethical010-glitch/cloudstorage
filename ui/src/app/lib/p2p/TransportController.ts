@@ -34,7 +34,7 @@ export interface ControllerFetchOptions extends RequestInit {
   size?: number;
 }
 
-/** A whole file, or a folder as a zip. Pictures of files and parts of files are ordinary requests. */
+/** A whole file, or a folder as a zip. Pictures of files, parts of files and the word that one was cancelled are ordinary requests. */
 function isFileRead(url: URL, method: string, options: ControllerFetchOptions): boolean {
   if (method !== 'GET' || options.bypassP2P || new Headers(options.headers).has('Range')) return false;
   return url.pathname === '/api/download-folder' || (url.pathname === '/api/file-content' && !url.searchParams.has('thumb'));

@@ -13,9 +13,15 @@ async function openWith(page: Page, count: number, answer?: (route: Route, name:
   host.state.thumbnails = false;
   host.files = host.files.filter(file => file.name === UI_REPAIR_FOLDER);
   for (let i = 1; i <= count; i++) host.files.push({ id: `n${i}`, name: `clip-${i}.bin`, path: `/clip-${i}.bin`, isDirectory: false, size: sizes[i] ?? 4, lastModified: 1_700_000_000_000 + i });
-  const seen = { asked: [] as string[], now: 0, most: 0, refused: 0, saved: [] as string[] };
+  const seen = { asked: [] as string[], now: 0, most: 0, refused: 0, saved: [] as string[], cancelled: [] as string[] };
   await page.route(url => url.pathname === '/api/file-content' && !url.searchParams.has('thumb'), async route => {
-    const name = new URL(route.request().url()).searchParams.get('path')!.split('/').pop()!;
+    const query = new URL(route.request().url()).searchParams;
+    const name = query.get('path')!.split('/').pop()!;
+    if (query.has('cancelled')) {
+      expect(await route.request().headerValue('Range')).toBe('bytes=1-1'); // Older apps send this much instead of the file.
+      seen.cancelled.push(name);
+      return route.fulfill({ json: { cancelled: true } });
+    }
     seen.asked.push(name);
     if (seen.now >= LIMIT) { seen.refused++; return refuse(route, 429, 'RELAY_CAPACITY'); }
     seen.most = Math.max(seen.most, ++seen.now);
@@ -137,8 +143,11 @@ test('waiting files show, can be cancelled one by one or together, and are never
   await expect(page.getByText('3 more waiting for their turn')).toBeVisible();
   await page.getByRole('button', { name: 'Cancel all downloads' }).click();
   await expect(page.getByRole('heading', { name: /Finished\s*\(12\)/ })).toBeVisible();
+  // The device hears it for those it was sending, once each. It knows nothing of the others.
+  await expect.poll(() => [...seen.cancelled].sort()).toEqual([...seen.asked].sort());
   open();
   await page.waitForTimeout(500);
+  expect(seen.cancelled).toHaveLength(3);
   expect(seen.asked).toHaveLength(3);
   expect(seen.saved).toEqual([]);
 });
@@ -153,6 +162,7 @@ test('signing out stops the files that were still waiting', async ({ page }) => 
   await expect(page.getByText(/sign-in ended/i).first()).toBeVisible();
   open();
   await page.waitForTimeout(500);
+  expect(seen.cancelled).toEqual([]); // Nobody cancelled anything.
   expect(seen.asked).toHaveLength(3);
   expect(seen.saved).toEqual([]);
 });

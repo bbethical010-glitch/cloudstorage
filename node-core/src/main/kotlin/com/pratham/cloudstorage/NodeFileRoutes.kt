@@ -165,6 +165,13 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
 
             val contentPath = CanonicalStoragePath.parse(requestedPath).relative
 
+            // Cancelled in the browser: the phone would take the silence for a broken link. Part of this route on purpose: whoever may
+            // download the file may say so, only about their own download, and older apps answer something short. For a folder's zip too.
+            if (call.request.queryParameters["cancelled"] == "true") {
+                val known = TransferManager.cancelledThere(FilePart.of(call.storagePrincipal().session.tokenHash, contentPath))
+                return@get call.respond(mapOf("cancelled" to known))
+            }
+
             val rootDoc = storage.root()
                 ?: run {
                     call.respond(
@@ -216,7 +223,7 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
             val reader = session.displayName
             // "bytes=N-": the way a download goes on after its route changed. A player asks like this too, but no download of the same file is under way then.
             val from = if (rangeHeader == null) 0L else Regex("bytes=(\\d+)-").matchEntire(rangeHeader)?.groupValues?.get(1)?.toLongOrNull()
-            val part = if (version == null || from == null || from >= fileSize) null else FilePart("${session.tokenHash}\n$contentPath\n$version", from, fileSize)
+            val part = if (version == null || from == null || from >= fileSize) null else FilePart(FilePart.of(session.tokenHash, contentPath) + version, from, fileSize)
             if (part != null && TransferManager.wasStopped(part)) return@get call.respond(HttpStatusCode.Forbidden, mapOf("error" to TransferTracker.STOPPED))
             val goesOn = part != null && TransferManager.continues(part)
             val direct = call.request.headers[LocalForwardingPolicy.DIRECT_REQUEST]
@@ -252,7 +259,7 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
                     }
                     // The direct link keeps its own entry in Activity. An empty file has nothing to follow.
                     if (direct != null || fileSize <= 0) send(this)
-                    else sendPart(part ?: FilePart("once:${java.util.UUID.randomUUID()}", 0, fileSize), name, HttpStatusCode.OK, this) { send(it) }
+                    else sendPart(part ?: FilePart(FilePart.of(session.tokenHash, contentPath) + java.util.UUID.randomUUID(), 0, fileSize), name, HttpStatusCode.OK, this) { send(it) }
                 }
                 AuditLogger.done(AuditAction.FILE_DOWNLOAD, contentPath, reader, fileSize)
             }
