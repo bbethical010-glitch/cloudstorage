@@ -13,11 +13,13 @@ import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.sample
+import kotlinx.coroutines.flow.transformLatest
 
 enum class NodeStatus { STOPPED, STARTING, ACTIVE, STOPPING, ERROR }
 
@@ -59,6 +61,7 @@ class UploadNotificationManager(context: Context) {
                 // Null until the first render in this process: saved history is then a baseline, not news.
                 var previous: Map<String, TransferItem>? = null
                 var counted = 0
+                var withTimeLeft = emptySet<String>()
 
                 fun render(snapshot: TransferSnapshot) {
                     val visible = TransferNotificationPolicy.shown(snapshot)
@@ -78,11 +81,13 @@ class UploadNotificationManager(context: Context) {
                         // summary is canceled in the same render pass; terminal outcomes must
                         // remain observable after the active transfer has ended.
                         if (snapshot.active.isEmpty()) manager.cancel("native-transfers", SUMMARY_ID)
-                        TransferNotificationPolicy.toPost(previous, visible.values, System.currentTimeMillis()).forEach { item ->
+                        val now = System.currentTimeMillis()
+                        val outdated = TransferNotificationPolicy.outdated(withTimeLeft, visible.values, now)
+                        (TransferNotificationPolicy.toPost(previous, visible.values, now) + outdated).distinctBy { it.id }.forEach { item ->
                             val builder = NotificationCompat.Builder(app, CHANNEL_ID)
                                 .setSmallIcon(transferGlyph(item.status))
                                 .setContentTitle(item.plainLabel)
-                                .setContentText(progressText(item, System.currentTimeMillis()))
+                                .setContentText(progressText(item, now))
                                 .setSubText(item.filename).setContentIntent(open).setOnlyAlertOnce(true)
                                 .setOngoing(!item.status.terminal).setAutoCancel(item.status.terminal)
                                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setGroup("native-transfers")
@@ -102,6 +107,7 @@ class UploadNotificationManager(context: Context) {
                             .setContentText("${snapshot.active.size} ${if (snapshot.active.size == 1) "file" else "files"} moving · Open Activity for details")
                             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).setGroup("native-transfers").setGroupSummary(true).build())
                         counted = snapshot.active.size
+                        withTimeLeft = visible.values.filter { it.timeLeft(now) != null }.mapTo(HashSet()) { it.id }
                         previous = visible
                     } catch (_: SecurityException) {
                         // Notification permission can be revoked between the enabled check and notify.
@@ -113,7 +119,7 @@ class UploadNotificationManager(context: Context) {
                 // Progress once a second, however often it changes: a wait for a quiet moment never ends while a file moves
                 // fast. What has ended is said at once.
                 val ended = TransferManager.snapshot.filter { TransferNotificationPolicy.hasEnded(previous, it) }
-                merge(TransferManager.snapshot.sample(1_000), ended).collect { snapshot -> render(snapshot) }
+                merge(TransferManager.snapshot.sample(1_000), ended, TransferManager.snapshot.standingStill(Trend.STALE_MS + 1_000)).collect { snapshot -> render(snapshot) }
             }
         }
     }
@@ -166,6 +172,10 @@ internal object TransferNotificationPolicy {
     fun hasEnded(previous: Map<String, TransferItem>?, snapshot: TransferSnapshot): Boolean =
         shown(snapshot).values.any { it.status.terminal && previous?.get(it.id)?.status != it.status }
 
+    /** Those last posted with a time left that no longer holds: nothing has arrived for a while. */
+    fun outdated(withTimeLeft: Set<String>, visible: Collection<TransferItem>, now: Long): List<TransferItem> =
+        visible.filter { it.id in withTimeLeft && !it.status.terminal && it.timeLeft(now) == null }
+
     fun toPost(previous: Map<String, TransferItem>?, visible: Collection<TransferItem>, now: Long): List<TransferItem> =
         if (previous == null) visible.filter { !it.status.terminal || now - it.lastUpdateMs in 0..RECENT_MS }
         else visible.filter { previous[it.id] != it }
@@ -178,3 +188,8 @@ class TransferCancelReceiver : BroadcastReceiver() {
         intent.getStringExtra("transferId")?.let(TransferManager::requestCancellation)
     }
 }
+
+/** Says it once more when nothing has moved for [ms]: nothing changes then, and the last time left would stay for good. */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun Flow<TransferSnapshot>.standingStill(ms: Long): Flow<TransferSnapshot> =
+    transformLatest { if (it.active.isNotEmpty()) { delay(ms); emit(it) } }

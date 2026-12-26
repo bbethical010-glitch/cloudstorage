@@ -1709,7 +1709,7 @@ How it works: [PHONE_LAYOUT](PHONE_LAYOUT.md). Test files only in an own subfold
   last 20 seconds, waits included. Four uploads, SHA-256 equal.
 - [x] The notification kept an old number: with more than five finished files in the list every step of a moving file was posted, and Android dropped posts. **PASS** after the fix: the same as Activity.
 - [x] The browser's side: **PASS** on the V2025 with the live page (below): the corner box for uploads and downloads, Speed and the row for a download. Its words change too often.
-- [ ] Speed and the row of an upload on the page.
+- [x] Speed and the row of an upload on the page. **PASS** on the V2025 (23:43, below).
 - [ ] The same in the computer app, once a new version of it is out.
 - [x] With the new page live: Stop during a download over the relay says so on the page; one that breaks over the relay goes on. **PASS** on the V2025 (below).
 
@@ -1723,7 +1723,7 @@ How it works: [PHONE_LAYOUT](PHONE_LAYOUT.md). Test files only in an own subfold
 - **PASS, over the relay only** (direct links switched off in the tab): 60 MB whole; the same with the stream broken off after 12 MB, the page asked for the rest (206) and the SHA-256 was equal.
   A file over 64 MB is refused with the reason.
 - **PASS:** the page's own Cancel of a download; the new entries of Activity, newest on top; "Show all" with five in "Didn't finish"; no upload parts left in the app's storage.
-- **Found, and fixed on `fix/activity-order`** (browser and app tests; still to be tried on the phone)
+- **Found, and fixed on `fix/activity-order`** (tried on the phone the same night: PASS, below)
   - **FAIL: Cancel of an upload on the page never reaches the phone.** `WebConsoleV2` gives every request of an upload the signal that Cancel has just ended, so the request that clears the parts away
     is ended before it is sent (no DELETE in the browser's list). The phone showed the upload under "Moving now" for over a minute, until Stop was pressed there, and kept its parts until then. The page said
     "Upload stopped, but staged-data cleanup was not confirmed. Inspect the destination."
@@ -1737,11 +1737,28 @@ How it works: [PHONE_LAYOUT](PHONE_LAYOUT.md). Test files only in an own subfold
   - **The words of the time left jump:** "2, 3, 2 minutes" and "a minute, less than a minute, a minute" within seconds, most with uploads. In the first second over the relay it said
     "about 11 hours left" and "about 2 hours left". Now the speed behind it is kept until it has changed by about a third, and nothing is said for the first 3 seconds or 5 MB
     (`TimeLeft` in the console, `Trend` in the apps). Replayed, the 100 MB upload of this test changes its words 5 times instead of 17, never upwards.
-- **Found, open**
-  - The notification of an upload that stands still keeps its last time left; Activity takes it away.
-  - A download cancelled on the page is "Interrupted. Send it again." on the phone.
+- **Found, and fixed on `fix/cancelled-download-and-stalled-notice`** (app, server and browser tests; still to be tried on the phone)
+  - The notification of an upload that stood still kept its last time left. Now it is taken away after about half a minute.
+  - A download cancelled on the page was "Interrupted. Send it again." on the phone. Now the page says that it was cancelled, and the phone shows "Stopped" ([DIRECT_FIRST](DIRECT_FIRST.md)).
+  - Read in the code, not seen on a phone: a folder's zip over the direct link was in Activity twice.
+- **Known, not changed:** a download from another device that is cancelled in the Android or computer app is still "Interrupted" on the device it came from.
 
-- [ ] With the new app and page: Cancel of an upload on the page takes it off the phone's Activity; the same file can be sent again; Stop on the phone is told as a stop; the minutes only go down.
+- [ ] With the new app and page: cancel a download of a file and of a folder on the page, over the direct link and over the relay: the phone says "Stopped", once each.
+- [ ] Download the same file twice at once and cancel one: the other arrives whole.
+- [ ] Take the network away during an upload: after about half a minute its notification no longer says how long it takes.
+
+- [x] With the new app and page: Cancel of an upload on the page takes it off the phone's Activity; the same file can be sent again; Stop on the phone is told as a stop; the minutes only go down. **PASS** (below).
+
+### 2026-12-26 (23:43-00:01): vivo V2025 (Android 13), Wi-Fi: Cancel, Stop and the time left with the fixes of #83
+
+- **Setup:** debug APK of `main` `7b9ffcf1` (still 1.0.5, `c99a883c…`) installed over the one before; account, shared folder and settings kept. After the update the cloud was off until the app was opened.
+  Live page `index-CEBjHZEA.js`. Own random files of 60 MB in an own subfolder, removed afterwards.
+- **PASS, Cancel of an upload on the page:** DELETE answered 200, the row said "Cancelling" and after 2 s "Cancelled", no error box. The phone had it as "Stopped" the next time it was read (within 7 s). No parts left in the app's storage.
+- **PASS, the same file again:** after Cancel (whole, 1:23 over the relay, SHA-256 equal) and after Stop (begun, then cancelled in 1.5 s).
+- **PASS, Stop on the phone during an upload:** 409 `UPLOAD_STOPPED`; the page says "This upload was stopped on the device it goes to. Nothing was saved.", ends the other part, and keeps the list in sight. The box closes with Dismiss.
+- **PASS, time left:** upload 3, 2, 1, less than a minute on the page, in Activity and in the notification; download over the direct link 2 (or 1), less than a minute. Never upwards, no hours at the start. Speed and the row of the upload show.
+- **PASS:** Activity newest on top; no crash.
+- **Not tried:** sending again after an upload that was interrupted while it was put in place (browser tests only); the wording when a Cancel is not confirmed (browser tests only).
 
 ### Still open
 

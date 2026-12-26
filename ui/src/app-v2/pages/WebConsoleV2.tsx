@@ -1198,6 +1198,16 @@ export const WebConsoleV2: React.FC = () => {
     transferStore.update(id, { progress: 100, bytesTransferred: blob.size, totalBytes: blob.size, status: 'completed' });
   };
 
+  /**
+   * Without a word the device takes a cancelled download for a lost connection, and says "Interrupted" there. The range is
+   * for older apps, which don't know the question: they answer one byte instead of the file.
+   */
+  const tellCancelled = (item: FileNode) => {
+    void request(`/api/file-content?path=${encodeURIComponent(item.path)}&cancelled=true`, { headers: { Range: 'bytes=1-1' }, signal: AbortSignal.timeout(10_000) })
+      .then(response => response.body?.cancel())
+      .catch(error => console.warn('[DOWNLOADS] the device could not be told of a cancelled download:', error instanceof Error ? error.name : 'unknown'));
+  };
+
   /** Downloads all of [items], a few at a time, and tells once at the end how it went. */
   const startDownloads = async (items: readonly FileNode[]) => {
     if (!session || !transferSessionScope) { setOperationError('Session or host changed. Download was not started.'); return; }
@@ -1222,14 +1232,17 @@ export const WebConsoleV2: React.FC = () => {
     const problems: string[] = [];
     await Promise.all(rows.map(async row => {
       let done = () => {};
+      let begun = false;
       try {
         done = await downloadTurns.current.take(row.controller.signal);
+        begun = true;
         transferStore.update(row.id, { status: 'starting' });
         await saveOne(row, startedAt);
         saved++;
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Download failed. No file was saved.';
         const cancelled = transferReasons.current.get(row.id) === 'cancelled';
+        if (cancelled && begun && activeSession.current === session) tellCancelled(row.item);
         if (!cancelled) { problems.push(message); console.warn(`[DOWNLOADS] a file was not saved: ${message}`); }
         transferStore.update(row.id, { status: cancelled ? 'cancelled' : 'failed', error: message });
       } finally {

@@ -160,6 +160,7 @@ class NodeServerOnAComputerTest {
     private lateinit var drive: File
     private var routes = emptyList<Pair<HttpMethod, String>>()
     private lateinit var storage: Folder
+    private lateinit var host: NodeHost
     private val scope = CoroutineScope(SupervisorJob())
     private val fileChanges = java.util.concurrent.atomic.AtomicInteger()
 
@@ -168,7 +169,7 @@ class NodeServerOnAComputerTest {
         File(drive, "Photos").mkdir(); File(drive, "Photos/beach.txt").writeText("sun and sea")
         storage = Folder(drive)
         NodeSecurity.establishLocalOwner(auth, "owner", "synthetic owner password")
-        val host = NodeHost(
+        host = NodeHost(
             scope = scope, authStore = auth, shareStore = MemoryStore(), storage = storage, offlineStorage = storage, shareStorage = storage,
             bin = BinStore(File(temporary.root, "bin.json"), storage, rootKey = { "volume-1" }), search = NoSearch, sync = NoSync,
             uploadJournal = temporary.newFolder(), nodeId = { "A".repeat(64) }, relayBaseUrl = { "https://relay.example" }, running = { true },
@@ -443,6 +444,50 @@ class NodeServerOnAComputerTest {
             }
             assertEquals(TransferStatus.CANCELLED, TransferManager.snapshot.value.items.single().status)
             assertEquals("sun and sea", ask(null, null).bodyAsText()); assertEquals("and sea", ask("bytes=4-", null).bodyAsText())
+        } finally { TransferManager.clear() }
+    }
+
+    /** Phone test 2026-12-26: a download cancelled in the browser was "Interrupted. Send it again." */
+    @Test fun aDownloadCancelledInTheBrowserIsStoppedForFilesAndFolders() = computer { token ->
+        TransferManager.clear()
+        try {
+            File(drive, "Films").mkdirs()
+            for (name in listOf("film.bin", "Films/film.bin")) File(drive, name).outputStream().use { out -> val part = kotlin.random.Random(7).nextBytes(1 shl 20); repeat(64) { out.write(part) } }
+            suspend fun cancelled(path: String) = client.get("/api/file-content?path=$path&cancelled=true") { header("X-Session-Token", token); header(HttpHeaders.Range, "bytes=1-1") }
+                .also { assertTrue(it.headers[HttpHeaders.ContentLength] != null, "without a length the direct link would list it as a download") }.bodyAsText().filterNot { it.isWhitespace() }
+            // Over a real connection: the test's own client never hangs up.
+            val server = nodeEngine("127.0.0.1", 0) { nodeServer(host) }.start()
+            try {
+                val port = server.resolvedConnectors().single().port
+                for ((path, address) in listOf("film.bin" to "/api/file-content?path=film.bin", "Films" to "/api/download-folder?path=/Films")) for (wordFirst in listOf(true, false)) {
+                    TransferManager.clear()
+                    val asking = java.net.URL("http://127.0.0.1:$port$address").openConnection() as java.net.HttpURLConnection
+                    asking.setRequestProperty("X-Session-Token", token)
+                    withTimeout(10_000) { kotlinx.coroutines.withContext(Dispatchers.IO) { java.io.DataInputStream(asking.inputStream).readFully(ByteArray(1 shl 20)) } }
+                    suspend fun ends(status: TransferStatus) = withTimeout(10_000) { TransferManager.snapshot.first { it.items.single().status == status } }
+                    if (!wordFirst) { asking.disconnect(); ends(TransferStatus.WAITING) }
+                    assertEquals("""{"cancelled":true}""", cancelled(path), "$path, word first: $wordFirst")
+                    if (wordFirst) { ends(TransferStatus.ACTIVE); asking.disconnect() }
+                    ends(TransferStatus.CANCELLED)
+                    assertEquals("""{"cancelled":false}""", cancelled(path), "it is over")
+                }
+            } finally { server.stop(0, 0) }
+            // One that is left alone finishes.
+            TransferManager.clear()
+            client.get("/api/download-folder?path=/Photos") { header("X-Session-Token", token) }.let { assertEquals(HttpStatusCode.OK, it.status) }
+            withTimeout(10_000) { TransferManager.snapshot.first { now -> now.items.singleOrNull()?.status == TransferStatus.COMPLETED } }
+            // Over the direct link, which lists it itself: once, and it can be told the same way.
+            TransferManager.clear()
+            client.get("/api/download-folder?path=/Photos") { header("X-Session-Token", token); header(LocalForwardingPolicy.DIRECT_REQUEST, "direct-1") }.let { assertEquals(HttpStatusCode.OK, it.status) }
+            assertTrue(TransferManager.snapshot.value.items.isEmpty(), "not listed twice")
+            TransferManager.startTransfer("direct-1", "Photos.zip", -1, true, TransferSource.HOST_WEBRTC, cancel = {})
+            TransferManager.finish("direct-1", TransferStatus.INTERRUPTED)
+            assertEquals("""{"cancelled":true}""", cancelled("Photos")); assertEquals(TransferStatus.CANCELLED, TransferManager.snapshot.value.items.single().status)
+            client.get("/api/download-folder?path=/Photos") { header("X-Session-Token", token); header(LocalForwardingPolicy.DIRECT_REQUEST, "direct-2") }
+            TransferManager.startTransfer("direct-2", "Photos.zip", -1, true, TransferSource.HOST_WEBRTC, cancel = {})
+            TransferManager.completeTransferVerified("direct-2", 200, 500, "f".repeat(64))
+            assertEquals(TransferStatus.COMPLETED, TransferManager.snapshot.value.items.single { it.id == "direct-2" }.status)
+            assertEquals(HttpStatusCode.Unauthorized, client.get("/api/file-content?path=film.bin&cancelled=true").status)
         } finally { TransferManager.clear() }
     }
 
