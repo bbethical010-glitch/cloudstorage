@@ -3,9 +3,19 @@
 The phone app opens the files of another device with Enablit, a computer or a phone, in its own Files tab. Before, a scanned code led to the web console in the browser (PR #57).
 Approved mock-up: device bar over the files, "Choose a device", "Sign in", item menu, "Can't reach Laptop".
 
+## Connecting starts on Home (2026-12-27, branch `feat/connect-and-previews`)
+
+Owner report: connecting to someone else's device was too hard to find and took too many steps. Now, on the phone and on the computer:
+
+- **Home** has "Other devices": the devices with their state, one tap from their files, and "Connect to a device". The places in Files and More stay.
+- **Inviting** makes one message with the link, the person's name and what to do. The password is never in it; the owner sees it once and tells it separately. The phone now makes a sign-in for the person, as the computer did.
+  Before, the phone sent a link that only the owner could use, with a choice of how long it lasts; that choice is gone. People stay until they are removed under Sharing.
+- **Connecting:** paste the whole message. The app finds the link and the name in it and asks only for the password. A link alone works too, in every form Enablit shows one.
+- `node-core/.../Invitation.kt` writes and reads the message, one copy for both apps; `EasyPassword.kt` makes the password.
+
 ## What it does (step 1)
 
-- **Adding:** the bar over the files, or More, then Your other devices. Scan the code the other device shows, or paste its link. Then its own username and password. "Open it in the browser instead" stays on the sign-in page.
+- **Adding:** Home, the bar over the files, or More, then Your other devices. Scan the code the other device shows, or paste its link. Then its own username and password. "Open it in the browser instead" stays on the sign-in page.
 - **Files there:** open folders, search in the open folder, look at photos, PDFs, texts, songs and videos, save to this phone, add files from it, new folder, rename, move to another folder, move to that device's Bin.
   Only what the sign-in there may do is offered; the other device checks every request anyway.
 - **It works without a drive on this phone** and while this phone's own cloud is off.
@@ -24,9 +34,9 @@ Approved mock-up: device bar over the files, "Choose a device", "Sign in", item 
 
 ## On a computer (2026-12-26, branch `feat/computer-other-devices`)
 
-Approved mock-up: a row "This computer, Laptop, Dad's phone, Add a device" at the top of Files, and a blue head over the files of another device.
+Approved mock-up: a row "This computer, Laptop, Dad's phone, Connect to a device" at the top of Files, and a blue head over the files of another device.
 
-- **Where it is:** Files. Before the first device there is one button, "Open another device". Paste the link that "Copy link" gives on the other device, then its own name and password. A link looks the same for a phone and a computer, so the person names the device.
+- **Where it is:** Home and Files. Before the first device, Files has one button, "Open another device". Paste the link that "Copy link" gives on the other device, then its own name and password. A link looks the same for a phone and a computer, so the person names the device.
 - **Files there:** open folders, search in the open folder, save to Downloads, send files and whole folders (button or drop), new folder, rename, move, move to that device's Bin. Only what the sign-in there may do is offered.
 - `desktop/.../app/OtherDevices.kt`: what happens. `DevicePage.kt`, `DeviceDialogs.kt`: the screens. `host/InDownloads.kt`: a file is hidden (`.enablit-….part`) until it is whole, never replaces another one, and its name is made safe for this computer.
   `secrets/SlotTokenSeal.kt`: the sign-ins are sealed with a key of their own in Keychain or behind DPAPI, made at the first device. A key the system keeps back is an error and is never replaced.

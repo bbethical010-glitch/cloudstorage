@@ -13,9 +13,11 @@ import java.awt.Color
 import java.awt.RenderingHints
 import java.awt.geom.AffineTransform
 import java.awt.image.BufferedImage
+import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.nio.file.Path
 import java.util.concurrent.Semaphore
 import javax.imageio.IIOImage
 import javax.imageio.ImageIO
@@ -30,8 +32,8 @@ import kotlin.math.max
  * about itself is checked before anything is made of it: its size, then its width and height.
  */
 object Pictures {
-    /** What can be shown. An iPhone's own format (HEIC) can't be read here; its icon stays. */
-    fun canShow(name: String): Boolean = FileTypes.of(name) in SHOWN
+    /** What can be shown. */
+    fun canShow(name: String): Boolean = FileTypes.of(name) in SHOWN || Media.isPhoto(name)
     private val SHOWN = setOf("image/jpeg", "image/png", "image/gif", "image/bmp", "image/webp", "image/tiff")
     /** Larger files are no photos a person took, and all of the file has to fit in memory. */
     const val MOST_BYTES = 80L * 1024 * 1024
@@ -50,6 +52,13 @@ object Pictures {
     } catch (failure: IOException) { throw failure }
     // The system's reader answers a damaged file with whatever went wrong inside it.
     catch (failure: RuntimeException) { throw IOException("Picture not readable", failure) }
+
+    /** The same for a file of which [path] is asked only when it is an iPhone's photo (HEIC), whatever its name says. */
+    fun read(name: String, input: InputStream, most: Int, path: () -> Path?): BufferedImage {
+        val whole = BufferedInputStream(input); whole.mark(16); val start = whole.readNBytes(12); whole.reset()
+        if (!Media.isPhoto(start)) return read(name, whole, most)
+        return Media.photo(path() ?: throw IOException("Not there any more"), most)
+    }
 
     private fun small(reader: ImageReader, stream: ImageInputStream, most: Int): BufferedImage {
         reader.setInput(stream, true, true)
@@ -150,7 +159,7 @@ object Pictures {
 }
 
 /**
- * The small pictures of photos for lists, here and in browsers and phones. They are kept in memory for a while and never
+ * The small pictures of photos and films for lists, here and in browsers and phones. They are kept in memory for a while and never
  * written anywhere: Enablit doesn't keep a copy of what is on the drive.
  */
 internal class SmallPictures(private val mostBytes: Long = 24L * 1024 * 1024) {
@@ -159,14 +168,15 @@ internal class SmallPictures(private val mostBytes: Long = 24L * 1024 * 1024) {
     /** A page of a hundred photos asks for all of them at once. */
     private val turns = Semaphore(2, true)
 
-    /** Null when the file is no photo that can be read. [open] is only called for one that isn't kept. */
-    fun of(id: String, name: String, bytes: Long, changedAt: Long, pixels: Int, open: () -> InputStream?): ByteArray? {
-        if (!Pictures.canShow(name) || bytes <= 0 || bytes > Pictures.MOST_BYTES) return null
+    /** Null when the file is no photo or film that can be read. [open] and [path] are only called for one that isn't kept. */
+    fun of(id: String, name: String, bytes: Long, changedAt: Long, pixels: Int, path: () -> Path?, open: () -> InputStream?): ByteArray? {
+        val film = Media.isFilm(name)
+        if (!can(name) || bytes <= 0 || !film && bytes > Pictures.MOST_BYTES) return null
         val key = "$pixels:$bytes:$changedAt:$id"
         synchronized(kept) { kept[key] }?.let { return it.takeIf { found -> found.isNotEmpty() } }
         turns.acquire()
         val made = try {
-            synchronized(kept) { kept[key] } ?: (open() ?: return null).use { Pictures.jpeg(Pictures.read(name, it, pixels)) }
+            synchronized(kept) { kept[key] } ?: if (film) Media.still(path() ?: return null, pixels) else (open() ?: return null).use { Pictures.jpeg(Pictures.read(name, it, pixels, path)) }
         } catch (failure: StorageNotAnsweringException) { throw failure }
         catch (failure: IOException) {
             // The drive may just have been pulled out: only a file that was read and makes no sense is remembered as such.
@@ -181,5 +191,9 @@ internal class SmallPictures(private val mostBytes: Long = 24L * 1024 * 1024) {
         }
         return made.takeIf { it.isNotEmpty() }
     }
-    private companion object { const val EXTRA = 200 }
+    companion object {
+        private const val EXTRA = 200
+        /** Photos, and a picture out of a film. */
+        fun can(name: String): Boolean = Pictures.canShow(name) || Media.isFilm(name)
+    }
 }

@@ -9,7 +9,7 @@ Owner request: a clear order on every screen, and useful features where sections
 
 | Tab | Its job | Holds |
 |---|---|---|
-| Home | Is my cloud on, is my drive fine, what is new | the weather card (tap = on/off), one notice, the drive with its room, Send your link, four newest files, Get started in the first days |
+| Home | Is my cloud on, is my drive fine, what is new | the weather card (tap = on/off), one notice, the drive with its room, Send your link, other devices with Connect to a device, four newest files, Get started in the first days |
 | Files | Find and change files | All, Recent, Favorites, Bin; search over the whole drive; Add (Scan a page, New folder); another device's files |
 | Activity | What happened | Moving now, Didn't finish, the history by day |
 | Sharing | Who gets in | your link, People, Public folder, Invite |

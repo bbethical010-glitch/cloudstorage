@@ -50,6 +50,7 @@ library versions as `:app`. Both use the package `com.pratham.cloudstorage`.
 | `app/.../Saf*Storage.kt`, `node-core/.../HostStorage.kt`, `AuthorizedStorageOperations.kt` | All file I/O: SAF/DocumentFile on the phone, behind the `HostStorage` port |
 | `node-core/.../RelayTunnelClient.kt` | Outbound WebSocket tunnel to the relay |
 | `desktop/.../drives/` | The computer's side of storage: the chosen external drive, by volume identity ([DT2](docs/production/DESKTOP_DT2_DRIVE_STORAGE.md)). All file access goes through `HostedDrive.place()` and `DriveStorage.locate()` |
+| `desktop/.../drives/Media.kt` | HEIC, videos and songs through FFmpeg (and `sips` on a Mac) as separate processes ([DESKTOP_FILES](docs/production/DESKTOP_FILES.md)). Eject ends them first |
 | `desktop/.../secrets/` | The computer's key (Keychain, DPAPI), accounts and settings, opened once through `ComputerData` ([DT3](docs/production/DESKTOP_DT3_IDENTITY.md)). A key that can't be read is an error, never replaced |
 | `desktop/.../host/` | `ComputerNode`: the running cloud on a computer, with its own local port ([DT4](docs/production/DESKTOP_DT4_APP.md)). Never assume port 8080 there |
 | `desktop/.../host/CheckIns.kt` | The computer's check-ins with the control service, and its pause and block ([DT5](docs/production/DESKTOP_DT5_NETWORK.md)). Nothing may wait for them |
@@ -57,6 +58,7 @@ library versions as `:app`. Both use the package `com.pratham.cloudstorage`.
 | `desktop/.../app/Shown.kt`, `Viewer.kt`, `Tells.kt`, `drives/Pictures.kt` | Looking at files in the window, small pictures, messages of the system ([DESKTOP_FILES](docs/production/DESKTOP_FILES.md)) |
 | `desktop/.../app/` | The app itself: `AppModel` (what clicks do), `View` (what screens show), `CloudView` (what is said about the state). From source it only practises: `:desktop:practiceRelay`, then `:desktop:run` |
 | `node-core/.../OtherCloud.kt`, `OtherDeviceStore.kt`, `DeviceTransfers.kt`; `app/.../OtherDevices*.kt`, `FilesPlace.kt`; `desktop/.../app/OtherDevices.kt`, `DevicePage.kt` | Another device's files in the phone and computer apps, over the relay; from a computer the files themselves go direct ([OTHER_DEVICES](docs/production/OTHER_DEVICES.md)) |
+| `node-core/.../Invitation.kt` | The one message that brings someone to another device's files, written and read by both apps. The password is never in it |
 | `node-core/.../DirectPeers.kt`, `DirectWay.kt`, `DirectEngine.kt` | Direct connections: `DirectPeers` answers browsers and other devices, for both kinds of host; `DirectWay` begins one, so far only from a computer. Each app brings its WebRTC library: `app/.../PhoneDirectEngine.kt`, `desktop/.../host/ComputerDirectEngine.kt` ([DIRECT_FIRST](docs/production/DIRECT_FIRST.md)) |
 | `app/.../P2PClientService.kt` | An older client of the phone; the app no longer opens it |
 | `app/.../SyncManager.kt` | WorkManager sync |

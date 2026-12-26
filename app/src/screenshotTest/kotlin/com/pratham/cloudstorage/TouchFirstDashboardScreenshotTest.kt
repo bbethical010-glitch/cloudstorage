@@ -24,7 +24,7 @@ fun touchFirstDashboardIdleScreenshot() {
             onToggleNode = {},
             onSelectFolder = {},
             onCopyCode = {},
-            onShareInvite = { _, _ -> },
+            onShareInvite = { _, _ -> error("nobody is invited here") },
             onOpenFiles = {}
         )
     }

@@ -57,10 +57,34 @@ internal fun Places(view: View, acts: Acts) = FlowRow(Modifier.fillMaxWidth(), A
     val c = GraphiteTheme.colors; val far = view.far
     PlaceCard(Lucide.Monitor, "This computer", view.drive.name, null, far.open == null, c.secondary, c.onSecondary) { acts.openDevice(null) }
     far.devices.forEach { device ->
-        PlaceCard(device.kind.icon, device.name, when (device.online) { true -> "On"; false -> "Not online"; null -> "Looking…" }, when (device.online) { true -> c.success; false -> c.errorFill; null -> c.text3 },
-            far.open == device.id, c.tintBlue, c.text) { acts.openDevice(device.id) }
+        DeviceTab(device, far.open == device.id) { acts.openDevice(device.id) }
     }
-    Box(Modifier.heightIn(min = 56.dp), Alignment.Center) { Btn("Add a device", { acts.ask(FarAsk.Add) }, kind = BtnKind.LINK) }
+    Box(Modifier.heightIn(min = 56.dp), Alignment.Center) { Btn("Connect to a device", { acts.ask(FarAsk.Add) }, kind = BtnKind.LINK) }
+}
+
+/** On Home: the other devices, one click from their files, and the way to one more. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun DevicesCard(view: View, acts: Acts, modifier: Modifier) {
+    val c = GraphiteTheme.colors; val devices = view.far.devices
+    Card(modifier.fillMaxWidth(), pad = PaddingValues(20.dp, 14.dp), gap = 12.dp) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Tile(Lucide.Laptop, c.tintBlue)
+            Column(Modifier.weight(1f)) { Head("Other devices", 19f); Say("Open the files of another computer or phone, yours or someone else’s.", 14.5f) }
+            Btn("Connect to a device", { acts.ask(FarAsk.Add) }, icon = Lucide.Plus)
+        }
+        if (devices.isNotEmpty()) FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp)) {
+            devices.take(ON_HOME).forEach { device -> DeviceTab(device, false) { acts.openDevice(device.id) } }
+            if (devices.size > ON_HOME) Box(Modifier.heightIn(min = 56.dp), Alignment.Center) { Btn("See all ${devices.size}", { acts.go(Page.FILES) }, kind = BtnKind.LINK) }
+        }
+    }
+}
+private const val ON_HOME = 3
+
+@Composable
+private fun DeviceTab(device: DeviceCard, on: Boolean, open: () -> Unit) {
+    val c = GraphiteTheme.colors
+    PlaceCard(device.kind.icon, device.name, when (device.online) { true -> "On"; false -> "Not online"; null -> "Looking…" }, when (device.online) { true -> c.success; false -> c.errorFill; null -> c.text3 }, on, c.tintBlue, c.text, open)
 }
 
 @Composable

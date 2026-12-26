@@ -1,5 +1,6 @@
 import { readConsoleDownload } from './consoleFiles';
 import { decryptVaultFile } from '../../app/lib/crypto';
+import { showablePhoto } from './heic';
 
 /**
  * File preview in the console.
@@ -89,6 +90,24 @@ export async function loadPreviewBlob(
   const bytes = options.vaultKey ? await decryptVaultFile(options.vaultKey, received) : received;
   options.signal?.throwIfAborted();
   return new Blob([bytes], { type: type.mime });
+}
+
+/**
+ * A picture as this browser can show it. When it can't be made here, the device that holds the file is asked for its own
+ * small one, which phones make of nearly everything; never for the vault, whose files it can't read.
+ */
+export async function previewPicture(file: PreviewFile, blob: Blob, request: ConsoleRequest, inVault: boolean, signal?: AbortSignal): Promise<Blob> {
+  try {
+    return await showablePhoto(blob, signal);
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (inVault) throw new Error("This photo can't be shown here. Download it to open it.");
+    const response = await request(`/api/file-content?path=${encodeURIComponent(file.path)}&thumb=640`, { signal });
+    if (response.ok && response.headers.get('Content-Type')?.split(';')[0] === 'image/jpeg') return new Blob([await response.arrayBuffer()], { type: 'image/jpeg' });
+    await response.body?.cancel().catch(() => {});
+    console.error('A photo could not be shown:', error);
+    throw new Error("This photo can't be shown here. Download it to open it.");
+  }
 }
 
 /** Text for the preview, or null when the bytes do not look like text. */

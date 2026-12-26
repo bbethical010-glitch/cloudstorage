@@ -60,7 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.ListOrder
-import com.pratham.cloudstorage.desktop.drives.Pictures
+import com.pratham.cloudstorage.desktop.drives.SmallPictures
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.FileTypeClass
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
@@ -202,8 +202,8 @@ internal fun ColumnScope.FileList(all: List<CloudFile>, view: View, acts: Acts, 
 /** The photo itself, small; null while it isn't there, and for everything that has none. */
 @Composable
 private fun small(file: CloudFile, device: DeviceCard?, acts: Acts): ImageBitmap? {
-    // A phone also makes them of its videos and PDFs.
-    val may = !file.isFolder && !file.gone && if (device == null) Pictures.canShow(file.name) else fileTypeClassOf(false, null, file.name) in setOf(FileTypeClass.IMAGE, FileTypeClass.VIDEO, FileTypeClass.PDF)
+    // A phone also makes them of its PDFs.
+    val may = !file.isFolder && !file.gone && if (device == null) SmallPictures.can(file.name) else fileTypeClassOf(false, null, file.name) in setOf(FileTypeClass.IMAGE, FileTypeClass.VIDEO, FileTypeClass.PDF)
     if (!may) return null
     val got by produceState<ImageBitmap?>(null, file.path, file.size, file.changedAt, device?.id) { value = acts.small(file, device) }
     return got

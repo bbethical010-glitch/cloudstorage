@@ -77,7 +77,7 @@ class OtherDevicesHost(private val activity: ComponentActivity) : OtherDevicesAc
         } catch (error: Exception) { model.cantOpen(error) }
     }
 
-    override fun found(nodeId: String, kind: OtherDevice.Kind) = model.found(nodeId, kind)
+    override fun found(nodeId: String, kind: OtherDevice.Kind, invited: Invitation.Read?) = model.found(nodeId, kind, invited)
     override fun signIn(username: String, password: String, name: String) = model.signIn(username, password, name)
     override fun leaveSignIn() = model.leaveSignIn()
     override fun choose(nodeId: String?) = model.choose(nodeId)

@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.DebugEventLogger
 import com.pratham.cloudstorage.desktop.drives.FileTypes
+import com.pratham.cloudstorage.desktop.drives.Media
 import com.pratham.cloudstorage.desktop.drives.Pictures
 import com.pratham.cloudstorage.ui_v2.theme.FileTypeClass
 import com.pratham.cloudstorage.ui_v2.theme.fileTypeClassOf
@@ -31,14 +32,19 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.Charset
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.Base64
 import javax.imageio.ImageIO
 
 /** What the window shows of a file. It lives in memory only and is gone when the person goes on. */
 sealed interface Shown {
     data class Photo(val picture: ImageBitmap) : Shown
     class Pages(val pdf: PdfPages) : Shown
-    /** [cut]: only the beginning of a longer text. */
-    data class Text(val lines: List<String>, val cut: Boolean) : Shown
+    /** [cut]: only the beginning of a longer text. [words]: taken out of a document, whose layout isn't shown. */
+    data class Text(val lines: List<String>, val cut: Boolean, val words: Boolean = false) : Shown
+    /** A film or a song. */
+    class Film(val player: Player) : Shown
     data class Not(val why: String, val problem: AppProblem) : Shown
 
     companion object {
@@ -50,20 +56,34 @@ sealed interface Shown {
         private val TEXTS = setOf("txt", "md", "csv", "log", "json", "xml", "yml", "yaml", "ini", "conf", "srt")
 
         private fun isText(name: String) = fileTypeClassOf(false, null, name) == FileTypeClass.CODE || name.substringAfterLast('.', "").lowercase() in TEXTS
+        private fun plays(name: String) = Media.isFilm(name) || Media.isSong(name)
         private fun isPdf(name: String) = FileTypes.of(name) == "application/pdf"
 
-        /** Videos, songs and office files open in the program this computer has for them. [away]: it is on another device. */
+        /** Everything else opens in the program this computer has for it. [away]: it is on another device. */
         fun can(file: CloudFile, away: Boolean): Boolean = !file.isFolder && !file.gone && when {
             isText(file.name) -> true
+            plays(file.name) -> file.size in 1..(if (away) MOST_AWAY else Long.MAX_VALUE)
+            OfficeText.can(file.name) -> file.size in 1..MOST_AWAY
             isPdf(file.name) -> file.size in 1..(if (away) MOST_AWAY else MOST_PDF)
             else -> Pictures.canShow(file.name) && file.size in 1..(if (away) MOST_AWAY else Pictures.MOST_BYTES)
         }
 
-        /** [bytes] gives as many of the file's first bytes as asked for, or all of them. */
-        suspend fun read(file: CloudFile, bytes: suspend (Int?) -> ByteArray): Shown = when {
+        /** [bytes] gives as many of the file's first bytes as asked for, or all of them. [onDrive]: where it lies, when that is on this computer. */
+        suspend fun read(file: CloudFile, onDrive: Path?, bytes: suspend (Int?) -> ByteArray): Shown = when {
             isText(file.name) -> { val start = bytes(TEXT_BYTES); Text(lines(start), file.size > start.size) }
+            plays(file.name) -> if (onDrive != null) Film(Player(onDrive)) else Kept(bytes(null)).let { kept -> var plays = false; try { Film(Player(kept.path, kept)).also { plays = true } } finally { if (!plays) kept.close() } }
+            OfficeText.can(file.name) -> OfficeText.read(file.name, bytes(null))
             isPdf(file.name) -> Pages(PdfPages(bytes(null)))
-            else -> Photo(Pictures.read(file.name, bytes(null).inputStream(), PIXELS).toComposeImageBitmap())
+            else -> {
+                val whole = bytes(null); var kept: Kept? = null
+                try { Photo(Pictures.read(file.name, whole.inputStream(), PIXELS) { onDrive ?: Kept(whole).also { kept = it }.path }.toComposeImageBitmap()) } finally { kept?.close() }
+            }
+        }
+
+        /** Another device's film or photo, in a file only this person can read, for the program that shows it. Gone when it is closed. */
+        private class Kept(bytes: ByteArray) : Closeable {
+            val path: Path = Files.createTempFile("enablit", "").also { it.toFile().deleteOnExit(); try { Files.write(it, bytes) } catch (failure: IOException) { Files.deleteIfExists(it); throw failure } }
+            override fun close() { try { Files.deleteIfExists(path) } catch (failure: IOException) { DebugEventLogger.failure("KEPT_FILE", failure) } }
         }
 
         fun why(failure: Exception, driveHere: Boolean, away: Boolean): String = when {
@@ -132,6 +152,23 @@ internal object LookCheck {
         }
         val drawn = PdfPages(pdf).use { it.page(0, 300)!! }.toAwtImage()
         check((0 until drawn.width).any { x -> (0 until drawn.height).any { y -> drawn.getRGB(x, y) and 0xff < 0x80 } }) { "The page has no writing on it" }
-        return "photo=${small.size}B pdf=${drawn.width}x${drawn.height}"
+        return "photo=${small.size}B pdf=${drawn.width}x${drawn.height} ${media()}"
+    }
+
+    /** That the programs for iPhone photos, films and songs came along, may be started, and find all they need. */
+    private fun media(): String {
+        check(Media.isPhoto("a.heic") && Media.isFilm("a.mp4") && Media.isSong("a.mp3")) { "Nothing here to read films with" }
+        val folder = Files.createTempDirectory("enablit")
+        try {
+            // Red above blue, lying on its side with the note to turn it, as phones do.
+            val photo = Files.write(folder.resolve("a.heic"), Base64.getMimeDecoder().decode(LookCheck::class.java.getResource("/check.heic.txt")!!.readText()))
+            val seen = Media.photo(photo, 600); fun red(y: Int) = seen.getRGB(32, y).let { (it shr 16 and 0xff) > (it and 0xff) }
+            check(seen.width == 64 && seen.height == 96 && red(20) && !red(76)) { "The iPhone photo came out as ${seen.width}x${seen.height}" }
+            val film = Files.write(folder.resolve("a.mp4"), Base64.getMimeDecoder().decode(LookCheck::class.java.getResource("/check.mp4.txt")!!.readText()))
+            val facts = Media.facts(film); check(facts.picture && facts.sound) { "$facts" }
+            val first = Media.pictures(film, 0.0, 64, 48, 10).use { it.out.readNBytes(64 * 48 * 4).size }; val heard = Media.sound(film, 0.0).use { it.out.readNBytes(9_600).size }
+            check(first == 64 * 48 * 4 && heard == 9_600) { "Only $first and $heard" }
+            return "heic=${seen.width}x${seen.height} film=${facts.width}x${facts.height} still=${Media.still(film, 100).size}B"
+        } finally { folder.toFile().deleteRecursively() }
     }
 }

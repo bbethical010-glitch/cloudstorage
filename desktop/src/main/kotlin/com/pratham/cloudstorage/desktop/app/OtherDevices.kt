@@ -11,6 +11,7 @@ import com.pratham.cloudstorage.DirectCaller
 import com.pratham.cloudstorage.DirectDevice
 import com.pratham.cloudstorage.DirectWay
 import com.pratham.cloudstorage.FileToSend
+import com.pratham.cloudstorage.Invitation
 import com.pratham.cloudstorage.JoinLinkContract
 import com.pratham.cloudstorage.OtherCloud
 import com.pratham.cloudstorage.OtherCloudProblem
@@ -66,7 +67,8 @@ class FarView {
 /** Questions about another device. Each knows its device and file, as another one may be open by the time it is answered. */
 sealed interface FarAsk : Ask {
     object Add : FarAsk
-    data class SignIn(val id: String, val kind: OtherDevice.Kind, val name: String, val user: String, val known: Boolean, val online: Boolean) : FarAsk
+    data class SignIn(val id: String, val kind: OtherDevice.Kind, val name: String, val user: String, val known: Boolean, val online: Boolean,
+                      /** Whose device it is, when their invitation said so. */ val from: String? = null) : FarAsk
     data class DeviceMenu(val device: DeviceCard) : FarAsk
     data class NameDevice(val device: DeviceCard) : FarAsk
     data class Remove(val device: DeviceCard) : FarAsk
@@ -147,7 +149,7 @@ internal class OtherDevices(
         if (far.open != null && far.device == null) far.open = null
     }
 
-    suspend fun begin() { withContext(Dispatchers.IO) { store }; show() }
+    suspend fun begin() { withContext(Dispatchers.IO) { store }; show(); look() }
     /** Everything about other devices was deleted. */
     fun forgotten() {
         val clouds = synchronized(connections) { connections.values.map { it.cloud }.also { connections.clear(); ways.values.forEach { it.close() }; ways.clear() } }
@@ -178,17 +180,18 @@ internal class OtherDevices(
     }
 
     /** Null when the device is known and open now, else the sign-in to ask for. */
-    suspend fun find(link: String): FarAsk.SignIn? {
-        val (id, kind) = idIn(link.trim(), view.link)
+    suspend fun find(pasted: String): FarAsk.SignIn? {
+        val invited = Invitation.read(pasted)
+        val (id, kind) = idIn(invited?.link ?: pasted.trim(), view.link)
         val known = store.get(id)
-        if (known?.sealed != null) { if (view.ask == FarAsk.Add) choose(id); return null }
+        if (known?.sealed != null) { if (view.ask == FarAsk.Add) { view.ask = null; choose(id) }; return null }
         val there = try { isOnline(known?.relay ?: relay, id) } catch (problem: OtherCloudProblem) { throw FarProblem(problem, known?.name ?: "it") }
-        return FarAsk.SignIn(id, known?.kind ?: kind, known?.name ?: freeName(kind), known?.username.orEmpty(), known != null, there)
+        return FarAsk.SignIn(id, known?.kind ?: kind, known?.name ?: freeName(kind, invited?.from), invited?.name ?: known?.username.orEmpty(), known != null, there, invited?.from)
     }
     fun signInAgain() { store.get(far.open ?: return)?.let { view.ask = FarAsk.SignIn(it.nodeId, it.kind, it.name, it.username, true, true) } }
 
-    private fun freeName(kind: OtherDevice.Kind): String {
-        val plain = if (kind == OtherDevice.Kind.PHONE) "Phone" else "Other device"
+    private fun freeName(kind: OtherDevice.Kind, of: String?): String {
+        val plain = if (of != null) "${of.take(28)}’s device" else if (kind == OtherDevice.Kind.PHONE) "Phone" else "Other device"
         val taken = store.all().mapTo(HashSet()) { it.name.lowercase() }
         return generateSequence(1) { it + 1 }.map { if (it == 1) plain else "$plain $it" }.first { it.lowercase() !in taken }
     }
@@ -265,14 +268,14 @@ internal class OtherDevices(
         catch (problem: OtherCloudProblem) { DebugEventLogger.log("OTHER_DEVICE_ONLINE ${problem.kind} ${problem.code}") }
     } }
 
-    /** While Files is open: who is online, and a device that couldn't be reached opens by itself once it is back. */
+    /** While Home or Files is open: who is online, and a device that couldn't be reached opens by itself once it is back. */
     suspend fun watch(everyMs: Long) {
         var turn = 0
         while (true) {
             delay(everyMs); turn++
-            if (view.phase != Phase.ON || view.page != Page.FILES || far.devices.isEmpty()) continue
+            if (view.phase != Phase.ON || view.page != Page.FILES && view.page != Page.HOME || far.devices.isEmpty()) continue
             val trouble = far.files as? FarFiles.Trouble
-            if (far.open != null && trouble != null && trouble.way != FarFiles.Way.SIGN_IN && (trouble.way == FarFiles.Way.UNREACHABLE || turn % 3 == 0)) load(quietly = true)
+            if (view.page == Page.FILES && far.open != null && trouble != null && trouble.way != FarFiles.Way.SIGN_IN && (trouble.way == FarFiles.Way.UNREACHABLE || turn % 3 == 0)) load(quietly = true)
             if (turn % 3 == 0) look()
         }
     }

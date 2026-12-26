@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.pratham.cloudstorage.Invitation
 import com.pratham.cloudstorage.OtherDevice
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
@@ -33,11 +34,13 @@ internal fun AskedAboutDevice(ask: FarAsk, view: View, acts: Acts) {
     val no = { acts.ask(null) }; val busy = view.working
     when (ask) {
         FarAsk.Add -> { var link by remember { mutableStateOf("") }; val go = { if (!busy && link.isNotBlank()) acts.findDevice(link) }
-            Question("Add a device", "Open the files of another computer or phone here.", acts, problem = view.askProblem, end = { Btn("Cancel", no); Yes(if (busy) "Looking for it…" else "Continue", !busy && link.isNotBlank(), go) }) {
-                listOf("On the other device, open Enablit and turn its cloud on.", "Press Copy link there and send it to yourself.", "Paste it here.").forEachIndexed { n, step ->
+            // A pasted invitation or link needs no further click.
+            val typed: (String) -> Unit = { now -> val pasted = now.length > link.length + 20; link = now; if (pasted && Invitation.read(now) != null) go() }
+            Question("Connect to a device", "Open the files of another computer or phone here, yours or someone else’s.", acts, problem = view.askProblem, end = { Btn("Cancel", no); Yes(if (busy) "Looking for it…" else "Continue", !busy && link.isNotBlank(), go) }) {
+                listOf("Someone else’s device: they press “Invite someone” in Enablit and send you the message.", "Your own: press “Copy link” in Enablit on it, and send that to yourself.", "Paste it here. That’s all.").forEachIndexed { n, step ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { StepMark(false, false, "${n + 1}", 27.dp); Say(step, 16f, color = c.text) }
                 }
-                Field("Its link", link, { link = it }, first(), hint = "https://…", limit = 512, onEnter = go)
+                Field("Invitation or link", link, typed, first(), hint = "Paste it here", limit = Invitation.MOST, onEnter = go)
             } }
 
         is FarAsk.SignIn -> { var name by remember { mutableStateOf(ask.user) }; var password by remember { mutableStateOf("") }; var called by remember { mutableStateOf(ask.name) }
@@ -47,8 +50,11 @@ internal fun AskedAboutDevice(ask: FarAsk, view: View, acts: Acts) {
                 if (!ask.known || !ask.online) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Dot(if (ask.online) c.success else c.text3); Say(if (ask.online) "Found it. Its cloud is on." else "Its cloud is off. Open Enablit there and turn it on first.", 16f, color = c.text)
                 }
-                Say("Use the name and password of that $what, not the ones for this computer.")
-                Field("Name", name, { name = it }, first(), limit = 128); Field("Password", password, { password = it }, Modifier.fillMaxWidth(), hidden = true, limit = 1024, onEnter = go)
+                // Whoever was invited has the name already, and only types the password.
+                val invited = ask.from != null && ask.user.isNotEmpty()
+                Say(if (invited) "Type the password ${ask.from} told you." else "Use the name and password of that $what, not the ones for this computer.")
+                val cursor = first()
+                Field("Name", name, { name = it }, if (ask.user.isEmpty()) cursor else Modifier.fillMaxWidth(), limit = 128); Field("Password", password, { password = it }, if (ask.user.isEmpty()) Modifier.fillMaxWidth() else cursor, hidden = true, limit = 1024, onEnter = go)
                 Field("What should it be called here?", called, { called = it }, Modifier.fillMaxWidth(), limit = 40, onEnter = go)
             } }
 

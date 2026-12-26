@@ -254,6 +254,7 @@ interface Acts {
     fun forgetNotFinished(id: String) {}
 
     fun invite(name: String, right: Int) {}
+    fun copyInvitation(name: String) {}
     fun changeRight(person: Person, right: Int) {}
     fun removePerson(person: Person) {}
     fun changePassword(now: String, next: String) {}

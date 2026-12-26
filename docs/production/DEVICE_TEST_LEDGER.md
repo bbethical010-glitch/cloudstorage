@@ -1808,3 +1808,14 @@ How it works: [DESKTOP_FILES](DESKTOP_FILES.md). On a real Mac and a real Window
 - F8: a new password without the old one: the phone and the browsers ask for it, an invited person keeps theirs.
 - F9: Mac, installed app: "Set it" brings the Mac's own question with Enablit's name. Touch ID sets the password; Cancel leaves the old one and says why; three wrong tries, then the Mac's password.
 - F10: Windows, installed app: the question of Windows lies in front of Enablit. PIN, face or fingerprint, and the password of a local and of a Microsoft account each set it; a wrong one asks again; Cancel leaves the old one. An account without a password is told to set one.
+
+### 2026-12-27 — Connecting on Home, and previews (branch `feat/connect-and-previews`): DEFERRED_TESTS
+
+How it works: [OTHER_DEVICES](OTHER_DEVICES.md), [DESKTOP_FILES](DESKTOP_FILES.md).
+
+- V1: a phone invites someone, the message goes through WhatsApp or Mail, and is pasted on a computer: only the password is asked for. The same from a computer to a phone.
+- V2: phone, Home, "Connect to a device", scan the code of another phone and of a computer.
+- V3: HEIC photos of an iPhone, upright, in Chrome, Firefox and Safari, from a phone, a Mac and a PC.
+- V4: Windows, installed app: a HEIC photo, a phone's video with sound, a song, a Word file. Sound and picture stay together over some minutes.
+- V5: a long 4K video from a slow pen drive plays, jumps and pauses; files still move meanwhile.
+- V6: Safely remove works while a video from the drive is playing.

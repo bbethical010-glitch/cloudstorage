@@ -25,6 +25,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -32,6 +34,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -49,6 +53,8 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -60,9 +66,10 @@ import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Looks at photos, PDFs and texts without leaving Enablit. The arrows, also those on the keyboard, go on to the next one; Escape closes it. */
+/** Looks at photos, films, PDFs and texts without leaving Enablit. The arrows, also those on the keyboard, go on to the next one; Escape closes it. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun Viewer(ask: Ask.Show, view: View, acts: Acts) {
@@ -93,6 +100,7 @@ internal fun Viewer(ask: Ask.Show, view: View, acts: Acts) {
                         is Shown.Photo -> Photo(now.picture, file.name)
                         is Shown.Pages -> { DisposableEffect(now) { onDispose { now.pdf.close() } }; Pages(now.pdf, acts) }
                         is Shown.Text -> Lines(now)
+                        is Shown.Film -> Film(now.player, file, acts, { again++ })
                         is Shown.Not -> Column(Modifier.align(Alignment.Center).padding(40.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
                             Tile(Lucide.TriangleAlert, c.tintRed, 64.dp); Head("This can’t be shown here", 24f, weight = FontWeight.Bold, align = TextAlign.Center); Say(now.why, 16f, Modifier.widthIn(max = 460.dp), align = TextAlign.Center)
                             Btn("Try again", { again++ }); ReportLink(acts, now.problem)
@@ -149,8 +157,45 @@ private fun BoxScope.Pages(pdf: PdfPages, acts: Acts) {
 private fun BoxScope.Lines(text: Shown.Text) {
     val c = GraphiteTheme.colors; val state = rememberLazyListState()
     SelectionContainer { LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(72.dp, 20.dp)) {
+        if (text.words) item { Say("Only what is written in it. Your usual program shows how it really looks.", 14.5f, Modifier.padding(bottom = 16.dp)) }
         items(text.lines) { Say(it.ifEmpty { " " }, 15.5f, color = c.text) }
         if (text.cut) item { Say("This is only the beginning. Your usual program shows the rest.", 14.5f, Modifier.padding(top = 16.dp)) }
     } }
     VerticalScrollbar(rememberScrollbarAdapter(state), Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+}
+
+/** A film or a song. It starts at once, as in every player; the button or a click on the picture stops it. */
+@Composable
+private fun BoxScope.Film(player: Player, file: CloudFile, acts: Acts, again: () -> Unit) {
+    val c = GraphiteTheme.colors; val scope = rememberCoroutineScope(); val seconds = player.facts.seconds
+    var going by remember { mutableStateOf<Double?>(null) }
+    // Its programs and the loudspeakers take a moment to start, which the window must not wait for.
+    fun away(act: () -> Unit) { scope.launch(Dispatchers.IO) { act() } }
+    fun toggle() = away { if (player.playing) player.pause() else player.play() }
+    LaunchedEffect(player) { withContext(Dispatchers.IO) { player.play() } }
+    DisposableEffect(player) { onDispose { player.close() } }
+    if (player.broken) {
+        Column(Modifier.align(Alignment.Center).padding(40.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+            Tile(Lucide.TriangleAlert, c.tintRed, 64.dp); Head("This stopped playing", 24f, weight = FontWeight.Bold, align = TextAlign.Center)
+            Say("The file may be damaged, or its drive was unplugged.", 16f, Modifier.widthIn(max = 460.dp), align = TextAlign.Center)
+            Btn("Try again", again); ReportLink(acts, AppProblem("A film or song stopped playing", "PLAYER_BROKEN", screen = "files"))
+        }
+        return
+    }
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth().pointerInput(player) { detectTapGestures { toggle() } }, Alignment.Center) {
+            val picture = player.picture
+            if (!player.facts.picture) FileTile(file.name, false, 120.dp)
+            else if (picture == null) AMoment()
+            else Image(picture, file.name, Modifier.fillMaxSize().padding(16.dp), contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium)
+        }
+        Row(Modifier.fillMaxWidth().background(c.surface).padding(20.dp, 10.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+            IconBtn(if (player.playing) Lucide.Pause else Lucide.Play, if (player.playing) "Pause" else "Play", ::toggle)
+            Say(Words.clock(going ?: player.at), 15f)
+            if (seconds > 0) Slider((going ?: player.at).coerceIn(0.0, seconds).toFloat(), { going = it.toDouble() }, Modifier.weight(1f).semantics { contentDescription = "Where it is" },
+                valueRange = 0f..seconds.toFloat(), onValueChangeFinished = { going?.let { to -> scope.launch { withContext(Dispatchers.IO) { player.seek(to) }; going = null } } },
+                colors = SliderDefaults.colors(thumbColor = c.outline, activeTrackColor = c.outline, inactiveTrackColor = c.surface2))
+            if (seconds > 0) Say(Words.clock(seconds), 15f)
+        }
+    }
 }

@@ -67,7 +67,7 @@ fun SharedAccessControlScreenV2(
     onCopyCode: () -> Unit,
     /** S17: the console link the browser accepts (null until the node has a valid id and relay). */
     consoleUrl: String? = null,
-    onShareInvite: (VaultRole, Int) -> Unit,
+    onShareInvite: suspend (String, VaultRole) -> Invited,
     onManageUsers: () -> Unit,
     modifier: Modifier = Modifier,
     /** Off, the link opens nothing. */
@@ -137,13 +137,7 @@ fun SharedAccessControlScreenV2(
 
     if (showLink && consoleUrl != null) LinkSheet(consoleUrl, shareCode, if (cloudOn) reachability else HostReachability.OFFLINE, onCopyCode) { showLink = false }
     if (showInvite) {
-        InviteSheet(
-            onDismiss = { showInvite = false },
-            onCreate = { role, hours ->
-                showInvite = false
-                onShareInvite(role, hours)
-            }
-        )
+        InviteSheet({ showInvite = false }, onShareInvite)
     }
 }
 

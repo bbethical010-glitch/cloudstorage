@@ -72,7 +72,7 @@ class GraphiteG3fShots {
         }
         shot("sharing") {
             SharedAccessControlScreenV2(shareCode = "7KQ29F4M", onCopyCode = {}, consoleUrl = "https://enablit.onrender.com/#/c/7KQ29F4M",
-                onShareInvite = { _, _ -> }, onManageUsers = {}, people = emptyList())
+                onShareInvite = { _, _ -> error("nobody is invited here") }, onManageUsers = {}, people = emptyList())
         }
     }
 }

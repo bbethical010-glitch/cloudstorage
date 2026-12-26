@@ -85,7 +85,7 @@ class OtherDevicesScreensTest {
                 selectedUri = folder, shareCode = "C".repeat(64), relayBaseUrl = relay,
                 cpu = "", memory = "", speed = "", recentEvents = emptyList(), guestAccessEnabled = false, memoryMode = "Balanced",
                 filesState = own, transferSnapshot = TransferSnapshot(), hasOwnerAccount = true, hasSeenTutorial = true,
-                onToggleNode = {}, onSelectFolder = {}, onCopyCode = {}, onShareInvite = { _, _ -> }, onScanQr = { done += "scan" }, onUploadFile = {}, onNavigateFiles = {},
+                onToggleNode = {}, onSelectFolder = {}, onCopyCode = {}, onShareInvite = { _, _ -> error("nobody is invited here") }, onScanQr = { done += "scan" }, onUploadFile = {}, onNavigateFiles = {},
                 onRefreshFiles = {}, onCreateFolder = {}, onRenameFile = { _, _ -> }, onDeleteFile = {}, onOpenFile = {}, onCancelTransfer = {},
                 onClearTransferHistory = {}, onToggleGuestAccess = {},
                 onSetMemoryMode = {}, onUpdateRelayBaseUrl = {}, onResetPassword = {}, onOpenBatterySettings = {}, onOpenNotificationSettings = {},

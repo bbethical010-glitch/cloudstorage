@@ -79,15 +79,16 @@ class DriveHosting(
      * everything open is closed, and the system writes out the rest. If any of that fails the drive stays online.
      */
     suspend fun eject(): EjectResult = withContext(Dispatchers.IO) {
-        val here = drive.place()?.drive?.takeIf { it.external } ?: return@withContext EjectResult.NOT_EJECTABLE
+        val place = drive.place()?.takeIf { it.drive.external } ?: return@withContext EjectResult.NOT_EJECTABLE
         if (!drive.beginEject()) return@withContext EjectResult.NOT_EJECTABLE
         var result = EjectResult.STILL_WORKING
         var locked = false // Set inside: the time can run out just after the lock was taken.
         try {
             withTimeoutOrNull(FINISH_WITHIN_MS) { fileMutex.lock(); locked = true }
             if (locked) {
+                Media.letGo(place.root)
                 storage.closeFiles(CLOSE_WITHIN_MS)
-                result = ejector.eject(here)
+                result = ejector.eject(place.drive)
             }
         } finally {
             if (locked) fileMutex.unlock()

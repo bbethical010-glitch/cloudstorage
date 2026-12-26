@@ -60,7 +60,7 @@ class PicturesTest {
         val webp = Image.makeFromEncoded(bytes(twoColours(300, 200), "png")).encodeToData(EncodedImageFormat.WEBP)!!.bytes
         read("a.webp", webp).let { assertEquals(100 to 66, it.width to it.height); assertEquals("red" to "blue", it.at(.2, .5) to it.at(.8, .5)) }
         assertEquals("white", read("a.png", bytes(BufferedImage(50, 50, BufferedImage.TYPE_INT_ARGB), "png")).at(.5, .5))
-        for (name in listOf("a.heic", "a.svg", "a.pdf", "a", "film.mp4")) assertTrue(!Pictures.canShow(name), name)
+        for (name in listOf("a.svg", "a.pdf", "a", "film.mp4")) assertTrue(!Pictures.canShow(name), name)
     }
 
     @Test fun `a file that lies about itself costs nothing`() {

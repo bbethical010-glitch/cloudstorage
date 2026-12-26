@@ -2,6 +2,7 @@ package com.pratham.cloudstorage.desktop.app
 
 import com.pratham.cloudstorage.AuditLogger
 import com.pratham.cloudstorage.DebugEventLogger
+import com.pratham.cloudstorage.Invitation
 import com.pratham.cloudstorage.NodeSecurity
 import com.pratham.cloudstorage.TransferManager
 import com.pratham.cloudstorage.TransferSource
@@ -133,6 +134,19 @@ class OtherDevicesTest {
 
         app.on { nameDevice(view.far.device!!, "Old laptop") }; app.waitFor("the new name") { far.device?.name == "Old laptop" }
         app.on { removeDevice(view.far.device!!) }; app.waitFor("it to be gone") { far.devices.isEmpty() && far.open == null }
+    }
+
+    @Test fun `someone else's invitation, pasted on Home, needs only the password`() {
+        val app = app(); val password = "calm-river-lamp-581"
+        NodeSecurity.createProfile(laptopData.accounts, "Sara", "VIEWER", password)
+        app.on { go(Page.HOME); ask(FarAsk.Add); findDevice("Maya wrote:\n" + Invitation.write("Maya", laptop.link()!!, "Sara")) }; app.waitFor("the sign-in") { ask is FarAsk.SignIn }
+        val signIn = app.view.ask as FarAsk.SignIn
+        assertEquals(listOf("Sara", "Maya", "Maya’s device"), listOf(signIn.user, signIn.from, signIn.name)); assertTrue(signIn.online)
+        app.on { signInDevice(signIn, signIn.user, password, signIn.name) }; app.waitFor("the files") { here?.contains("note.txt") == true && ask == null }
+        assertEquals(Page.FILES, app.view.page); assertTrue(app.device.may("DOWNLOAD") && !app.device.may("DELETE") && !app.device.may("UPLOAD"))
+        // From Home it is one click away, and Home says whether it is on.
+        app.on { go(Page.HOME) }; app.waitFor("whether it is on") { far.devices.single().online == true }
+        app.on { openDevice(view.far.devices.single().id) }; app.waitFor("its files again") { page == Page.FILES && here?.contains("note.txt") == true }
     }
 
     @Test fun `files are saved here and sent there`() {

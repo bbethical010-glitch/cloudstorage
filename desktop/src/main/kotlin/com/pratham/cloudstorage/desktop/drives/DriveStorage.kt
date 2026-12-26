@@ -179,7 +179,7 @@ class DriveStorage(
         override fun children(): List<HostNode> = rows(names).map { Node(names + it.name, it) }
         override fun child(name: String): HostNode? = Node(names + name).takeIf { single(name) && it.exists() }
         override fun input(): InputStream? = read(names)
-        override fun thumbnail(maxPixels: Int): ByteArray? = if (!isFile) null else pictures.of(id, name, size, lastModified, maxPixels) { read(names) }
+        override fun thumbnail(maxPixels: Int): ByteArray? = if (!isFile) null else pictures.of(id, name, size, lastModified, maxPixels, { locate(names, accepting()) }) { read(names) }
         override fun output(): OutputStream? = locate(names, accepting())?.takeIf { Files.isRegularFile(it, NOFOLLOW_LINKS) }
             ?.let { Written(FileChannel.open(it, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING, NOFOLLOW_LINKS)) }
         override fun createFolder(name: String): HostNode? = if (single(name) && makeFolder(names + name)) Node(names + name) else null

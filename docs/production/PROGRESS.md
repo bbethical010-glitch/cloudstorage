@@ -4,6 +4,10 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-27 — Connecting on Home, and previews, branch `feat/connect-and-previews`.** Owner report after trying 1.0.7. Connecting to another person's device starts on Home and takes one pasted message: [OTHER_DEVICES](OTHER_DEVICES.md). The web console shows HEIC photos. The computer app shows HEIC, videos, songs and the words of Office files: [DESKTOP_FILES](DESKTOP_FILES.md).
+  - **Now:** built and tested on a Mac. Computer app 1.0.8 and phone app 1.0.6, neither published. Merging puts only the web console online. Session [`session/20261227_002443/`](../../session/20261227_002443/).
+  - **Next:** the owner decides about publishing 1.0.8 and offering it on the website; then the checks V1 to V6 in the [ledger](DEVICE_TEST_LEDGER.md).
+  - **Evidence:** see the session notes. Not run: the phone app on a phone, Windows with a person, two people with two devices.
 - **2026-12-26 — A crash on switching off, and links that stayed away, branch `fix/direct-close-crash`.** Found when GitHub's Mac check failed twice on another change. Causes and how it works now: [DIRECT_FIRST](DIRECT_FIRST.md), step 4 and step 5.
   - **Now:** built and tested on a Mac. Computer app 1.0.7, online for Mac and Windows since 2026-12-26 with the owner's yes, and offered on the website since the same evening ([session](../../session/20261226_234535/notes.md)). 1.0.2 to 1.0.6 have both faults and must not be published. The phone app has the shared part of the change and gets it with its next version.
   - **Next:** a person tries 1.0.7 on a Mac and a Windows PC, then the owner decides about the dashboard's "Newest" fields, which tell people who already have the app. The checks of the entry below still stand.

@@ -71,7 +71,7 @@ class GraphiteG3Shots {
                     isNodeRunning = running, isNodeStarting = false, tunnelStatus = when { !running -> "Stopped"; weather == WeatherState.Waiting -> "Connecting"; else -> "Connected" },
                     shareCode = "7KQ29F4M", consoleUrl = if (running) "https://enablit.onrender.com/#/c/7KQ29F4M" else null,
                     folderUri = android.net.Uri.parse("content://x/tree/primary%3ADocs%2FEnablit"),
-                    onToggleNode = {}, onSelectFolder = {}, onCopyCode = {}, onShareInvite = { _, _ -> },
+                    onToggleNode = {}, onSelectFolder = {}, onCopyCode = {}, onShareInvite = { _, _ -> error("nobody is invited here") },
                     onOpenFiles = {}, library = PhoneSamples.library,
                     modifier = Modifier.height(if (fontScale > 1f) 1500.dp else 818.dp), weather = weather,
                 )

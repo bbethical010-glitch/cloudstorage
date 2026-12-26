@@ -92,6 +92,7 @@ class ScreensTest {
         "waking" to off(Stage.Waking(1)), "waking-slow" to off(Stage.Waking(1, true)), "awake" to off(Stage.Awake),
         "off-settings" to off(Stage.Resting) { restSettings = true }, "off-settings-gone" to off(Stage.DriveAway) { restSettings = true; driveHere = false },
         "home" to view(), "home-first" to view { showMissions = true; happened = emptyList() }, "home-quiet" to view { happened = emptyList() }, "home-moving" to view { face = Face.MOVING; moving = this@ScreensTest.moving },
+        "home-devices" to view { far.devices = listOf(laptop, dad) }, "home-devices-many" to view { far.devices = listOf(laptop, dad) + (1..5).map { laptop.copy(id = "$it", name = "A computer with a long name $it", online = null) } },
         "home-empty" to view { homeFolders = Loaded.Here(emptyList()); happened = emptyList() }, "home-note" to view { note = "Enablit online restarts tonight at 02:00 UTC, for about five minutes." }, "home-error" to view { homeFolders = Loaded.Failed(problem) },
         *Face.entries.filter { it != Face.ON && it != Face.MOVING }.map { "home-${it.name.lowercase()}" to face(it) }.toTypedArray(),
         "files" to view { page = Page.FILES }, "files-inside" to view { page = Page.FILES; folder = "Movies"; files = Loaded.Here(Listing(this@ScreensTest.files, 700)) }, "files-empty" to view { page = Page.FILES; files = Loaded.Here(Listing(emptyList(), 0)) },
@@ -103,6 +104,7 @@ class ScreensTest {
         "far-drive" to inTheWay("The drive isn’t plugged in", "Plug it back into Laptop, then try again.", FarFiles.Way.OTHER),
         "far-activity" to view { page = Page.ACTIVITY; notFinished = listOf(NotFinished("9", "Trip photos.zip", true, "Laptop")); moving = listOf(Moving("1", "Drone over the bay.mp4", 38, false, "2 minutes left", true, "0.9 GB of 2.4 GB", 21_000_000, other = "Laptop"), Moving("2", "Trip photos.zip", 61, true, "1 minute left", true, "671 MB of 1.1 GB", 21_000_000, other = "Laptop"), Moving("waiting:false:Laptop", "38 more files", null, true, "Waiting", true, files = 38, other = "Laptop")) },
         "far-ask-add" to asked(FarAsk.Add, Page.FILES).apply { askProblem = "That’s the link of this computer. Copy the one on the other device." }, "far-ask-sign" to asked(FarAsk.SignIn("A", OtherDevice.Kind.UNKNOWN, "Other device", "", false, true), Page.FILES), "far-ask-sign-off" to asked(FarAsk.SignIn("A", OtherDevice.Kind.COMPUTER, "Laptop", "maya", true, false), Page.FILES),
+        "far-ask-connect" to asked(FarAsk.Add), "far-ask-invited" to asked(FarAsk.SignIn("A", OtherDevice.Kind.UNKNOWN, "Maya’s device", "Sara", false, true, "Maya")),
         "far-ask-device" to far(ask = FarAsk.DeviceMenu(laptop)), "far-ask-name" to far(ask = FarAsk.NameDevice(laptop)), "far-ask-remove" to far(ask = FarAsk.Remove(laptop)), "far-ask-file" to far(ask = FarAsk.FileMenu(laptop, farFiles[4], false)), "far-ask-file-saved" to far(ask = FarAsk.FileMenu(laptop, farFiles[6], true)),
         "far-ask-folder" to far(ask = FarAsk.NewFolder(laptop, "")), "far-ask-rename" to far(ask = FarAsk.Rename(laptop, farFiles[4])), "far-ask-delete" to far(ask = FarAsk.Delete(laptop, listOf(farFiles[4]))), "far-ask-again" to far(ask = FarAsk.SavedBefore(laptop, farFiles[6])),
         "far-ask-move" to far(ask = FarAsk.Move(laptop, listOf(farFiles[4]))) { targets = Loaded.Here(listOf("Projects", "Scans", "Wedding")); target = "" }, "far-ask-move-not" to far(ask = FarAsk.Move(laptop, listOf(farFiles[4]))) { target = "Projects"; targets = Loaded.Failed(problem) },
@@ -118,6 +120,7 @@ class ScreensTest {
         "ask-move" to asked(Ask.Move(files.take(3)), Page.FILES).apply { targets = Loaded.Here(listOf("Movies", "Photos", "Work", "Music", "Backups", "School", "Trips")) }, "ask-move-here" to asked(Ask.Move(files.take(1)), Page.FILES).apply { target = "Photos/2025"; targets = Loaded.Here(emptyList()); askProblem = "That folder already has something with this name." },
         "ask-bin-several" to asked(Ask.ToBin(files.take(3)), Page.FILES),
         "show-photo" to asked(Ask.Show(photos, 1, null), Page.FILES), "show-pdf" to asked(Ask.Show(listOf(files[1]), 0, null), Page.FILES), "show-text" to asked(Ask.Show(listOf(CloudFile("Packing list.txt", "a", false, 900_000, now)), 0, null), Page.FILES),
+        "show-film" to asked(Ask.Show(listOf(files[2]), 0, null), Page.FILES), "show-song" to asked(Ask.Show(listOf(CloudFile("Old song.mp3", "a", false, 4_100_000, now)), 0, null), Page.FILES), "show-words" to asked(Ask.Show(listOf(CloudFile("Letter.docx", "a", false, 41_000, now)), 0, null), Page.FILES),
         "show-not" to asked(Ask.Show(listOf(CloudFile("Broken.jpg", "a", false, 900, now)), 0, null), Page.FILES), "show-far" to far(ask = Ask.Show(listOf(CloudFile("Family portrait.jpg", "x", false, 11_000_000, now)), 0, laptop)),
         "opening" to view(Phase.OPENING), "broken" to view(Phase.BROKEN) { broken = problem; brokenText = "Enablit can’t read its settings" to "Your files on the drive are fine. Restart your computer and try again." },
         "update" to view { update = new }, "update-note" to view { update = new; note = "Enablit online restarts tonight at 02:00 UTC, for about five minutes." }, "update-first" to view { update = new; showMissions = true; happened = emptyList() },
@@ -145,10 +148,16 @@ class ScreensTest {
         override suspend fun look(file: CloudFile, device: DeviceCard?): Shown = when {
             file.name == "Broken.jpg" -> Shown.Not("It may be damaged, or of a kind this window can’t show. Try your usual program.", test.problem)
             file.name.endsWith("pdf") -> Shown.Pages(PdfPages(aPdf(3)))
+            file.name.endsWith("mp4") -> Shown.Film(Player(test.sample("mp4")).also { test.film = it })
+            file.name.endsWith("mp3") -> Shown.Film(Player(test.sample("m4a")))
+            file.name.endsWith("docx") -> Shown.Text(listOf("Dear Asha,", "", "Thank you for the photos of the lake."), false, words = true)
             file.name.endsWith("txt") -> Shown.Text(listOf("Packing list", "", "Passport", "Sun cream", "A warm jumper for the evenings, because the coast gets cold as soon as the sun is down and the last bus back leaves early", "Charger"), true)
             else -> Shown.Photo(test.painted(file.name, 1500, 1000))
         }
     }
+    @Volatile private var film: Player? = null
+    /** A film of a second and a half, or its sound alone. */
+    private fun sample(kind: String) = File.createTempFile("sample", ".$kind").apply { deleteOnExit(); writeBytes(java.util.Base64.getMimeDecoder().decode(ScreensTest::class.java.getResource("/check.$kind.txt")!!.readText())) }.toPath()
     private val acts: Acts = Pictured.also { it.test = this }
     private val new = NewVersion(Version(1, 0, 1), false); private val needed = NewVersion(Version(1, 0, 1), true)
 
@@ -158,11 +167,14 @@ class ScreensTest {
             // Some of it settles over a few frames: places are measured first, then drawn from.
             var image = scene.render(0)
             if (name.startsWith("show-pdf")) { Thread.sleep(1_500); scene.render(50_000_000L); Thread.sleep(1_500) } // Its pages are drawn away from the window.
+            // A film begins once its programs run, which takes longer on a busy computer.
+            if (name.startsWith("show-film")) { val until = System.nanoTime() + 20_000_000_000; var frame = 0L
+                while (film?.picture == null) { check(System.nanoTime() < until) { "The film shows no picture" }; Thread.sleep(50); scene.render(++frame * 1_000_000L) } }
             for (frame in 1..12) image = scene.render(frame * 100_000_000L)
             val bytes = image.encodeToData(EncodedImageFormat.PNG)!!.bytes
             File(folder, "$name.png").writeBytes(bytes)
             assertTrue(bytes.size > 6_000, "$name came out empty")
-        } finally { scene.close() }
+        } finally { scene.close(); film?.close(); film = null }
     }
 
     /** As in the app. Drawn from another thread, Compose's own work on the window's thread can lock both up. */
