@@ -157,7 +157,7 @@ class ComputerNode(
         }
     }
 
-    /** Like [changePassword], for an owner who forgot the one they have: the window asks first, and nothing on the network leads here. */
+    /** Like [changePassword], for an owner who forgot the one they have: the window has the system ask first whether it is really them, and nothing on the network leads here. */
     suspend fun newPassword(next: String) = turns.withLock {
         withContext(Dispatchers.IO) {
             val name = NodeSecurity.getStoredUsername(data.accounts) ?: throw SetupUnfinished()

@@ -10,7 +10,7 @@ The owner's list for computers, items 7 to 15 without 13. The screens follow the
 - **Choosing several** with the button or a click with Ctrl or Command held: move, move to the Bin; from another device also save, without what is in Downloads already.
 - **Looking in the window:** photos (wheel or double click to come closer), PDFs, and the beginning of texts. The arrows go on to the next file. Everything else opens in the usual program.
 - **Messages of the system** while the window isn't in front: files that took over ten seconds have finished, something didn't finish, the cloud can't be reached (a lost connection only after a minute) or is back. One switch in More.
-- **"I forgot the one I have now"** under Change my password: a new password without the old one.
+- **"I forgot the one I have now"** under Change my password: a new password without the old one, once the computer has confirmed that it's the owner.
 
 ## How it works
 
@@ -18,11 +18,11 @@ The owner's list for computers, items 7 to 15 without 13. The screens follow the
 - **Small pictures** (`drives/Pictures.kt`): made on the computer when asked for and kept in memory only, never written to the drive. Two at a time, at most 80 MB and 250 megapixels. So browsers and phones show them for a computer's files as well.
 - **Looking** (`app/Shown.kt`, `Viewer.kt`): the file is read through the drive's own storage, or fetched from the other device into memory, up to 40 MB; over 4 MB it takes the direct way between the devices. PDFs are drawn by Apache PDFBox, one page at a time. Its list of fonts is kept with Enablit's own data.
 - **Messages** (`app/Tells.kt`): decided from the same steady state the window shows, sent through the small cloud in the menu bar. The log says only that there was one, never its words.
-- **A forgotten password** (`ComputerNode.newPassword`): only the window leads there, nothing on the network does. Everyone is signed out; people, link and files stay. `NodeSecurity` is unchanged.
+- **A forgotten password** (`ComputerNode.newPassword`): only the window leads there, nothing on the network does. First the system asks who it is, in its own window (`secrets/OwnerCheck.kt`): Touch ID, Apple Watch or the Mac's password; Windows Hello or the Windows password, and it has to be of the account Enablit runs as. Only a clear yes counts. The cloud stays on meanwhile, and closing the question makes a late yes worthless. Everyone is signed out; people, link and files stay. `NodeSecurity` is unchanged.
 
 ## Decisions
 
-- **Whoever uses the unlocked computer can set a new password.** They have the drive in their hands, see every file in the window and can already invite someone there, so asking for the old password would protect nothing. **The owner has yet to confirm this.**
+- **An unlocked computer is not enough to set a new password** (owner's decision, 2026-12-26). The computer's own check is used because Enablit has no email address or phone number of the owner to ask. A computer account without a password proves nothing, so the app refuses and says to set one first. Inviting someone and seeing the files in the window ask for nothing more, as before.
 - **No switch for the Public folder (item 13).** `GET /api/guest/files` lists names, but neither the web console nor the relay has a page for it, and nothing lets a visitor open a file. The phone's switch promises more than there is. A real one needs a page, and downloads for people who aren't signed in: a question of access that is the owner's to decide.
 - **No updates that install themselves (item 17).** Without signing, macOS and Windows stop an app that replaces itself. "Get it" stays.
 
@@ -35,4 +35,4 @@ The owner's list for computers, items 7 to 15 without 13. The screens follow the
 
 ## Tests
 
-`AppModelTest` (finding, sorting, moving, choosing, looking, messages, the password, with the real relay program), `OtherDevicesTest` (several at once, looking), `PicturesTest`, `NodeServerOnAComputerTest`, `ScreensTest` (every new screen, light and dark, and with a screen reader), and `Enablit --probe`, which makes a small picture and draws a PDF with the installed app's own Java.
+`AppModelTest` (finding, sorting, moving, choosing, looking, messages, the password, with the real relay program), `OtherDevicesTest` (several at once, looking), `PicturesTest`, `NodeServerOnAComputerTest`, `ScreensTest` (every new screen, light and dark, and with a screen reader), and `Enablit --probe`, which makes a small picture and draws a PDF with the installed app's own Java. For the password: `OwnerCheckTest` and `--probe` make the system's real calls without a person, which has to end in a no; the yes of a person is F9 and F10 in the [ledger](DEVICE_TEST_LEDGER.md).

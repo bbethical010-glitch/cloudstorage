@@ -7,6 +7,7 @@ import com.pratham.cloudstorage.desktop.drives.Drives
 import com.pratham.cloudstorage.desktop.host.DirectCheck
 import com.pratham.cloudstorage.desktop.host.NodeCheck
 import com.pratham.cloudstorage.desktop.secrets.KeyCheck
+import com.pratham.cloudstorage.desktop.secrets.OwnerCheckCheck
 import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
@@ -53,9 +54,11 @@ private fun probe(println: (String) -> Unit): Int {
     println("direct " + direct.fold({ "ok=true $it" }, { "ok=false ${generateSequence(it) { e -> e.cause }.take(6).joinToString(" < ") { e -> "${e.javaClass.name}: ${e.message}" }}" }))
     val look = runCatching { LookCheck.run() }
     println("look " + look.fold({ "ok=true $it" }, { "ok=false ${generateSequence(it) { e -> e.cause }.take(6).joinToString(" < ") { e -> "${e.javaClass.name}: ${e.message}" }}" }))
+    val owner = runCatching { OwnerCheckCheck.run() }
+    println("owner " + owner.fold({ "ok=true $it" }, { "ok=false ${generateSequence(it) { e -> e.cause }.take(6).joinToString(" < ") { e -> "${e.javaClass.name}: ${e.message}" }}" }))
     val secure = secureConnection()
     println("secureConnection $secure")
-    return if (drives.isSuccess && key.ok && node.isSuccess && direct.isSuccess && look.isSuccess && !secure.startsWith("ok=false")) 0 else 1
+    return if (drives.isSuccess && key.ok && node.isSuccess && direct.isSuccess && look.isSuccess && owner.isSuccess && !secure.startsWith("ok=false")) 0 else 1
 }
 
 /**
