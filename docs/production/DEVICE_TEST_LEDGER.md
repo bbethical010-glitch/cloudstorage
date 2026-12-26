@@ -1741,3 +1741,5 @@ How it works: [DESKTOP_FILES](DESKTOP_FILES.md). On a real Mac and a real Window
 - F6: Recent, Favorites and small pictures of a computer in the phone app and in a browser.
 - F7: several files saved from and moved on another device.
 - F8: a new password without the old one: the phone and the browsers ask for it, an invited person keeps theirs.
+- F9: Mac, installed app: "Set it" brings the Mac's own question with Enablit's name. Touch ID sets the password; Cancel leaves the old one and says why; three wrong tries, then the Mac's password.
+- F10: Windows, installed app: the question of Windows lies in front of Enablit. PIN, face or fingerprint, and the password of a local and of a Microsoft account each set it; a wrong one asks again; Cancel leaves the old one. An account without a password is told to set one.

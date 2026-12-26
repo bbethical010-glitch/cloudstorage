@@ -257,7 +257,7 @@ interface Acts {
     fun changeRight(person: Person, right: Int) {}
     fun removePerson(person: Person) {}
     fun changePassword(now: String, next: String) {}
-    /** For an owner who forgot the one they have. Whoever sits at this computer has the drive in their hands anyway. */
+    /** For an owner who forgot the one they have. The system asks first whether it is really them. */
     fun newPassword(next: String, again: String) {}
     fun chooseLook(mode: ThemeMode) {}
     fun setAtLogin(on: Boolean) {}

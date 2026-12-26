@@ -32,6 +32,7 @@ import com.pratham.cloudstorage.desktop.host.Updates
 import com.pratham.cloudstorage.desktop.secrets.AlreadyRunning
 import com.pratham.cloudstorage.desktop.secrets.ComputerData
 import com.pratham.cloudstorage.desktop.secrets.KeyUnavailable
+import com.pratham.cloudstorage.desktop.secrets.OwnerAnswer
 import com.pratham.cloudstorage.desktop.secrets.StoreDamaged
 import com.pratham.cloudstorage.ui_v2.copy.deviceRows
 import com.pratham.cloudstorage.ui_v2.copy.historyRows
@@ -75,6 +76,8 @@ interface WindowSide {
     fun copy(text: String)
     /** The person is looking at the window right now. */
     val inFront: Boolean
+    /** What a window of the system belongs in front of. */
+    val asParent: java.awt.Window? get() = null
     /** A message of the system, for when they aren't. */
     fun tell(title: String, line: String)
     fun hide()
@@ -903,6 +906,13 @@ class AppModel(
     override fun newPassword(next: String, again: String) = carryOut("PASSWORD_NEW", "Your password didn’t change", "Your new password is set") {
         if (next.length < 8) throw Typed("The new password needs at least 8 characters.")
         if (next != again) throw Typed("The two aren’t the same. Type them again.")
+        when (withContext(Dispatchers.IO) { mode.owner(window.asParent) }) {
+            OwnerAnswer.YES -> Unit
+            OwnerAnswer.NO -> { DebugEventLogger.log("PASSWORD_NEW not confirmed"); throw Typed("Your password didn’t change, because your computer couldn’t confirm that it’s you. Try again.") }
+            OwnerAnswer.NO_PASSWORD -> { DebugEventLogger.log("PASSWORD_NEW no computer password"); throw Typed("Your computer has no password, so Enablit can’t tell that it’s you. Set one in your computer’s settings, then try again.") }
+        }
+        // They may have closed the question while the system was still asking.
+        if (view.ask !== Ask.NewPassword) throw CancellationException("The question was closed")
         node!!.newPassword(next)
         loadPeople()
     }

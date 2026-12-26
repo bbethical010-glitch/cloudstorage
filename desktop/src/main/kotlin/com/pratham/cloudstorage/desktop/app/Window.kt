@@ -68,6 +68,7 @@ private class TheWindow : WindowSide {
     override fun hide() { open = false }
     val tray = TrayState()
     override val inFront get() = open && frame?.isActive == true
+    override val asParent get() = frame
     override fun tell(title: String, line: String) { if (canHide) tray.sendNotification(Notification(title, line)) }
     /** Everything ends cleanly first: the window goes at once, the rest takes a moment. */
     override fun end() {

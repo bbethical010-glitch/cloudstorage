@@ -10,6 +10,7 @@ import com.pratham.cloudstorage.desktop.host.Version
 import com.pratham.cloudstorage.desktop.LocalRelay
 import com.pratham.cloudstorage.desktop.drives.EjectResult
 import com.pratham.cloudstorage.desktop.secrets.KeyUnavailable
+import com.pratham.cloudstorage.desktop.secrets.OwnerAnswer
 import com.pratham.cloudstorage.desktop.secrets.SecretSlot
 import com.pratham.cloudstorage.desktop.secrets.TestSecret
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -58,6 +59,8 @@ class AppModelTest {
     /** How much later it is for the check-ins. */
     @Volatile private var later = 0L
     @Volatile private var looking = false; private val told = java.util.concurrent.CopyOnWriteArrayList<String>()
+    /** What the system says when it is asked whether the owner sits here, and how often it was. */
+    @Volatile private var owner: () -> OwnerAnswer = { OwnerAnswer.YES }; @Volatile private var asked = 0
     private var copied: String? = null; private var hidden = 0; private var ended = 0
     private val window = object : WindowSide {
         override val canHide = true
@@ -88,7 +91,7 @@ class AppModelTest {
     private fun model(relay: String, secret: SecretSlot? = null, ejector: EjectResult = EjectResult.SAFE_TO_UNPLUG, giveUp: Long = 60_000, control: String? = null, version: String = "from source"): AppModel {
         stick.mkdirs().let { File(stick, "Photos").mkdirs(); File(stick, "Photos/beach.jpg").writeText("sun"); File(stick, "note.txt").writeText("hello") }
         val usual = AppMode.practice(File(temporary.root, "practice"), relay)
-        val mode = AppMode(true, usual.folder, secret?.let { { _: Path -> it } } ?: usual.key, relay, usual.drives, { ejector }, null, control, usual.devicesKey, usual.downloads)
+        val mode = AppMode(true, usual.folder, secret?.let { { _: Path -> it } } ?: usual.key, relay, usual.drives, { ejector }, null, control, usual.devicesKey, usual.downloads, { asked++; owner() })
         return AppModel(mode, window, ui.asCoroutineDispatcher(), { network }, readMs = 0, awakeMs = 50, giveUpMs = giveUp, times = TellTimes(longMs = 0, quietMs = 200, goneMs = 300), checkMs = 100, version = version, clock = { System.currentTimeMillis() + later }).also { closing += it::shutDown; it.on { open() } }
     }
     private fun <T> AppModel.on(work: AppModel.() -> T): T = ui.submit<T> { work() }.get()
@@ -255,10 +258,23 @@ class AppModelTest {
         val app = model(relay()); app.setUp(); app.goOn(); val link = app.view.link!!
         app.on { ask(Ask.Invite); invite("Priya", 0) }; app.waitFor("the invitation") { ask is Ask.Invited }; val priya = (app.view.ask as Ask.Invited).password
         app.on { ask(Ask.NewPassword); newPassword("short", "short") }; app.waitFor("at least 8") { askProblem?.contains("8 characters") == true }
-        app.on { newPassword("another long one", "another long two") }; app.waitFor("the same twice") { askProblem?.startsWith("The two aren’t") == true }; assertEquals(200, signIn(link, "maya", PASSWORD))
+        app.on { newPassword("another long one", "another long two") }; app.waitFor("the same twice") { askProblem?.startsWith("The two aren’t") == true }; assertEquals(0, asked); assertEquals(200, signIn(link, "maya", PASSWORD))
         app.on { newPassword("another long one", "another long one") }; app.waitFor("the new one") { toast?.text == "Your new password is set" && ask == null }; app.waitFor("the old one to be over") { signIn(link, "maya", PASSWORD) == 401 } // It is away for a moment first.
         assertEquals(link, app.view.link); assertEquals(200, signIn(link, "maya", "another long one")); assertEquals(200, signIn(link, "Priya", priya))
         assertEquals(setOf("Maya", "Priya"), app.view.people.map { it.name }.toSet()); app.on { go(Page.FILES) }; app.waitFor("the files") { files.orNull?.files?.isNotEmpty() == true }
+    }
+
+    /** An unlocked computer alone is no proof: whatever goes wrong with it, the password stays and the cloud was never off. */
+    @Test fun `without a proof from the computer a forgotten password stays`() {
+        val app = model(relay()); app.setUp(); app.goOn(); val link = app.view.link!!; val new = "another long one"
+        fun View.still() = phase == Phase.ON && toast?.text != "Your new password is set"
+        owner = { OwnerAnswer.NO }; app.on { ask(Ask.NewPassword); newPassword(new, new) }; app.waitFor("no") { askProblem?.contains("couldn’t confirm") == true && !working }; assertTrue(app.on { view.ask == Ask.NewPassword && view.still() })
+        owner = { OwnerAnswer.NO_PASSWORD }; app.on { newPassword(new, new) }; app.waitFor("nothing to prove it with") { askProblem?.startsWith("Your computer has no password") == true && !working }; assertTrue(app.on { view.still() })
+        owner = { throw java.io.IOException("The Mac couldn't ask who it is (-1004)") }; app.on { newPassword(new, new) }; app.waitFor("what can be reported") { toast?.problem?.code == "PASSWORD_NEW IOException" && !working }; assertTrue(app.on { view.still() })
+        // Closed while the system still asks: a yes comes too late.
+        val answer = java.util.concurrent.CountDownLatch(1); owner = { answer.await(); OwnerAnswer.YES }
+        app.on { ask(Ask.NewPassword); newPassword(new, new) }; app.waitFor("the system to ask") { asked == 4 }; app.on { ask(null) }; answer.countDown(); app.waitFor("the end") { !working }; assertTrue(app.on { view.still() })
+        assertEquals(200, signIn(link, "maya", PASSWORD)); assertEquals(401, signIn(link, "maya", new))
     }
 
     @Test fun `text is read however it was written`() {

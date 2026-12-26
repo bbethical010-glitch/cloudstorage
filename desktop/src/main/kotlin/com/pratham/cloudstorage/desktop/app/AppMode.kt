@@ -8,9 +8,12 @@ import com.pratham.cloudstorage.desktop.drives.Drives
 import com.pratham.cloudstorage.desktop.drives.EjectResult
 import com.pratham.cloudstorage.desktop.host.ComputerNode
 import com.pratham.cloudstorage.desktop.secrets.ComputerData
+import com.pratham.cloudstorage.desktop.secrets.OwnerAnswer
 import com.pratham.cloudstorage.desktop.secrets.PrivateFiles
 import com.pratham.cloudstorage.desktop.secrets.SecretSlot
+import com.pratham.cloudstorage.desktop.secrets.askOwner
 import com.pratham.cloudstorage.desktop.secrets.systemSecret
+import java.awt.Window
 import java.io.File
 import java.net.URI
 import java.nio.file.Files
@@ -37,13 +40,15 @@ class AppMode(
     val devicesKey: (Path) -> SecretSlot,
     /** Where files from other devices are saved. Only the installed app writes to the owner's own Downloads. */
     val downloads: () -> Path,
+    /** Whether it is really the owner who sits here. Tests bring an answer of their own; without one it is a no. */
+    val owner: (Window?) -> OwnerAnswer,
 ) {
     companion object {
         internal const val SERVICE = "https://easy-storage-control-api.pratham07work.workers.dev"
 
         fun current(): AppMode {
             val practice = System.getProperty("enablit.practice")
-            return if (practice == null && installed()) live() else practice(File(practice ?: "build/practice").absoluteFile)
+            return if (practice == null && installed()) live() else practice(File(practice ?: "build/practice").absoluteFile, owner = ::askOwner)
         }
 
         /** jpackage's own launcher sets this; nothing else does. */
@@ -51,14 +56,14 @@ class AppMode(
 
         private fun live() = AppMode(false, ComputerData.defaultFolder(), { systemSecret("node-key", it) },
             ComputerNode.LIVE_RELAY, Drives.forThisOs(), DriveEjector.forThisOs(), SERVICE, SERVICE,
-            devicesKey = { systemSecret("devices-key", it) }, downloads = ThisComputer::downloads)
+            devicesKey = { systemSecret("devices-key", it) }, downloads = ThisComputer::downloads, owner = ::askOwner)
 
-        fun practice(base: File, relay: String = System.getenv("ENABLIT_PRACTICE_RELAY") ?: "http://127.0.0.1:8787", control: String? = System.getenv("ENABLIT_PRACTICE_CONTROL")): AppMode {
+        fun practice(base: File, relay: String = System.getenv("ENABLIT_PRACTICE_RELAY") ?: "http://127.0.0.1:8787", control: String? = System.getenv("ENABLIT_PRACTICE_CONTROL"), owner: (Window?) -> OwnerAnswer = { OwnerAnswer.NO }): AppMode {
             for (address in listOfNotNull(relay, control)) require(URI(address).host in setOf("127.0.0.1", "localhost")) { "Practising uses services on this computer" }
             val drives = File(base, "drives").apply { mkdirs() }
             return AppMode(true, base.toPath().resolve("data"), { FileSecret(it.resolve("practice-key")) }, relay,
                 FolderDrives(drives), { EjectResult.SAFE_TO_UNPLUG }, reportsTo = null, control = control,
-                devicesKey = { FileSecret(it.resolve("practice-devices-key")) }, downloads = { File(base, "downloads").toPath() })
+                devicesKey = { FileSecret(it.resolve("practice-devices-key")) }, downloads = { File(base, "downloads").toPath() }, owner = owner)
         }
     }
 }
