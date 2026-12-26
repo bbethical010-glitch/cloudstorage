@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { sceneHtml } from './src/boot/scenes';
 
 /**
  * A multi-page static site: every route is a real HTML file, so GitHub Pages serves /privacy/ and the others
@@ -33,10 +34,20 @@ const shareTags = (): Plugin => ({
   },
 });
 
+/** Each page's own loading scene goes into its HTML (src/boot/scenes.ts), before the page itself. The home page has its own in index.html. */
+const loadingScenes = (): Plugin => ({
+  name: 'enablit-loading-scenes',
+  transformIndexHtml(html) {
+    const page = /data-page="([^"]+)"/.exec(html)?.[1] ?? ''; if (page === 'index') return html;
+    const parts = sceneHtml(page, (/<title>([^<]*)<\/title>/.exec(html)?.[1] ?? '').split(': Enablit')[0]); if (!parts) throw new Error(`${page} has no loading scene`);
+    return html.replace('</head>', () => `  ${parts[0]}\n  </head>`).replace('<div id="root">', () => `${parts[1]}\n    <div id="root">`);
+  },
+});
+
 export default defineConfig({
   // '/' for a domain's root; a GitHub Pages project site sets SITE_BASE=/repo-name/ (see README).
   base: process.env.SITE_BASE || '/',
-  plugins: [react(), tailwindcss(), shareTags()],
+  plugins: [react(), tailwindcss(), shareTags(), loadingScenes()],
   // shadcn-style imports: "@/components/ui/..." is src/components/ui/...
   resolve: { alias: { '@': resolve(__dirname, 'src') } },
   build: { rollupOptions: { input } },

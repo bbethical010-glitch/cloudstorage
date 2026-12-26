@@ -19,13 +19,17 @@ npm run preview   # serve dist/ at http://localhost:4181, the way GitHub Pages w
 - **Home** (`src/home/`): `Hero` is the owner's ribbon template (`src/components/ui/helix-ribbon-hero.tsx`), which ends in
   `AppShow`: the real app on a laptop and a phone, with buttons that work and a sky that follows its screen; `PlugIn` is the
   plug-a-drive-in toy; `WeatherBoard` explains the nine symbols and is also the help page's first answer.
-- **Rules the build checks** (`scripts/check-dist.mjs`): heights in `svh`, no removed focus ring, one full set of sharing tags per page. The tags come from
+- **Rules the build checks** (`scripts/check-dist.mjs`): heights in `svh`, no removed focus ring, one full set of sharing tags and one loading screen per page. The tags come from
   each page's title, description and `og:url` (`vite.config.ts`); the preview picture is `public/brand/preview.png` (`scripts/brand.mjs`).
 - **Layout:** everything that sits beside something else uses the three columns of `.en-cols`, so a page has few left edges. Shadows on colour come from
   `--en-shadow`, a shade of what they fall on (`shadowOn` in `src/sky/skies.ts`).
 - **Motion:** a sky that can't keep up draws less detail, and stands still before it would drop below 24 frames a second (`thrift` in `src/sky/SkyCanvas.tsx`).
-- **Loading screen** (`src/lib/boot.ts`, drawn in `index.html`): home page only, on arriving and on reload. It follows the fonts and
-  ribbon pictures as they load, lifts after 3.5 s or so whatever happens, and any tap, key or scroll skips it. No storage is used.
+- **Loading screens:** every page has its own, about its own subject, and each makes way for the page in its own way. The home page's is drawn
+  in `index.html` and moved by `src/lib/boot.ts`; the others are drawn in `src/boot/scenes.ts`, moved by `src/boot/moves.ts`, and put into each
+  page's HTML by `vite.config.ts`, so they show with the first paint. `src/boot/run.ts` is the clock they share. They play on arriving and on
+  reload; all but the home page's also play, shorter, when coming from another page of the site. Never on Back, on links to a part of a page
+  or under reduced motion. Any tap, key or scroll hurries them, the menu works meanwhile, and the page opens by itself if the script never
+  arrives. No storage is used. A new page needs a scene in both files; the build stops without one.
 - **Smoothness:** the ribbon follows the scroll on a spring, skies blend into each other, blocks ease in once (`src/lib/reveal.ts`) and pages
   fade into each other where the browser can (`@view-transition`). All of it is off under reduced motion.
 - **Pictures:** `scripts/art/screens/` holds real screens of the apps, with example files. `scripts/screens.mjs` makes the ones on the

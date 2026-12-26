@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { booted } from '../lib/boot';
 import { mix, shadowOn, type Sky, type Weather } from './skies';
 
 /** Extra scenes on top of the nine states: files that rain into a drive or just fall, and rain that an umbrella keeps off. */
@@ -39,7 +40,7 @@ export function SkyCanvas({ scene, sky, onCatch, rest = [.8, .86] }: { scene: Sc
     const canvas = ref.current; const host = canvas?.closest('[data-sky]') as HTMLElement | null; const g = canvas?.getContext('2d');
     if (!canvas || !host || !g) return;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let W = 0; let H = 0; let ps: P[] = []; let raf = 0; let last = 0; let t = 0; let seen = true;
+    let W = 0; let H = 0; let ps: P[] = []; let raf = 0; let last = 0; let t = 0; let seen = true; let open = false;
     const mouse = { x: -999, y: -999, vx: 0, vy: 0, on: false };
     let bolt: { img: HTMLCanvasElement; age: number } | null = null;
     const solidCloud = mix(sky.field, sky.soft, .75); const cloudPath = new Path2D('M144 120H56a32 32 0 0 1-2-64A40 40 0 0 1 136 64a28 28 0 0 1 8 56z');
@@ -212,9 +213,9 @@ export function SkyCanvas({ scene, sky, onCatch, rest = [.8, .86] }: { scene: Sc
       if (pace > 39 && thrift < 3) thrift++;
       // Another sky on the page may have been the one to notice.
       if (thrift !== level) { level = thrift; pace = 16.7; frames = 0; size(); if (level === 3) { draw(0); raf = 0; return; } }
-      draw(Math.min(50, gap)); raf = seen ? requestAnimationFrame(tick) : 0;
+      draw(Math.min(50, gap)); raf = seen && open ? requestAnimationFrame(tick) : 0;
     };
-    const wake = () => { if (!still && thrift < 3 && seen && !raf) { last = 0; raf = requestAnimationFrame(tick); } };
+    const wake = () => { if (!still && thrift < 3 && seen && open && !raf) { last = 0; raf = requestAnimationFrame(tick); } };
     const move = (e: PointerEvent) => { const b = canvas.getBoundingClientRect(); const x = e.clientX - b.left; const y = e.clientY - b.top; if (mouse.on) { mouse.vx = x - mouse.x; mouse.vy = y - mouse.y; } mouse.x = x; mouse.y = y; mouse.on = true; };
     const act = (x: number, y: number) => {
       if (scene === 'nofolder') strike(x, y); else if (scene === 'waiting') gust = 16; else if (scene === 'off') splashes.push({ x, y, vx: rand(13, 18), vy: rand(5, 8), s: 1, r: 0, vr: 0, k: 0 });
@@ -227,8 +228,10 @@ export function SkyCanvas({ scene, sky, onCatch, rest = [.8, .86] }: { scene: Sc
     const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; wake(); }); io.observe(canvas);
     const ro = new ResizeObserver(size); ro.observe(canvas);
     host.addEventListener('pointermove', move, { passive: true }); host.addEventListener('pointerdown', down, { passive: true }); host.addEventListener('pointerleave', leave); host.addEventListener('pointercancel', leave); host.addEventListener('sky-poke', poked);
-    size(); wake();
+    // Under a loading screen it waits as a still picture, so the scene has the device to itself.
+    size(); void booted.then(() => { open = true; wake(); });
     return () => {
+      open = false;
       // The old weather fades out over the new one.
       if (canvas.isConnected && canvas.width && !still) {
         const ghost = canvas.cloneNode() as HTMLCanvasElement; ghost.getContext('2d')?.drawImage(canvas, 0, 0); canvas.after(ghost);
