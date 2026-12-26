@@ -108,7 +108,7 @@ class LayoutShots {
     @Test fun firstDayLarge() = large("home_first_day_2x", AppTabV2.Host) { PhoneSamples.Home(false, WeatherState.Off, PhoneSamples.library.copy(recent = emptyList()), PhoneSamples.tour()) }
     @Test fun filesLarge() = large("files_2x", AppTabV2.Files) { PhoneSamples.Files(FilesTab.Favorites) }
     @Test fun binLarge() = large("files_bin_2x", AppTabV2.Files) { PhoneSamples.Files(FilesTab.Bin) }
-    @Test fun sharingLarge() = large("sharing_2x", AppTabV2.Shared) { SharedAccessControlScreenV2(PhoneSamples.CODE, {}, PhoneSamples.LINK, { _, _ -> }, {}, people = PhoneSamples.people) }
+    @Test fun sharingLarge() = large("sharing_2x", AppTabV2.Shared) { SharedAccessControlScreenV2(PhoneSamples.CODE, {}, PhoneSamples.LINK, { _, _ -> error("nobody is invited here") }, {}, people = PhoneSamples.people) }
     @Test fun activityLarge() = large("activity_2x", AppTabV2.Transfers) { TransfersScreenV2(moving, {}, {}, events = PhoneSamples.events, owner = "Sam") }
 
     private val now = System.currentTimeMillis()
@@ -118,7 +118,7 @@ class LayoutShots {
     @Test fun activity() = shot("activity", AppTabV2.Transfers) { TransfersScreenV2(moving, {}, {}, events = PhoneSamples.events, owner = "Sam") }
     @Test fun activityDark() = shot("activity_dark", AppTabV2.Transfers, ThemeMode.DARK) { TransfersScreenV2(moving, {}, {}, events = PhoneSamples.events, owner = "Sam") }
     @Test fun sharing() = shot("sharing", AppTabV2.Shared) {
-        SharedAccessControlScreenV2(PhoneSamples.CODE, {}, PhoneSamples.LINK, { _, _ -> }, {}, people = PhoneSamples.people)
+        SharedAccessControlScreenV2(PhoneSamples.CODE, {}, PhoneSamples.LINK, { _, _ -> error("nobody is invited here") }, {}, people = PhoneSamples.people)
     }
     @Test fun more() = shot("more", AppTabV2.Settings) { SettingsScreenV2({}, {}, devices = DeviceSamples.state().devices, owner = "Sam") }
     @Test fun moreDark() = shot("more_dark", AppTabV2.Settings, ThemeMode.DARK) { SettingsScreenV2({}, {}, devices = DeviceSamples.state().devices, owner = "Sam") }

@@ -9,7 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -87,7 +89,7 @@ class GraphiteOverlayShots(private val mode: ThemeMode) {
     @Test fun sheet() = shot("invite_sheet") { InviteSheet({}) { _, _ -> error("nobody is invited here") } }
 
     @Test fun invited() = shot("invited_sheet", act = {
-        compose.onNodeWithText("Their name").performTextInput("Sara"); compose.onNodeWithText("Next").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Sara"); compose.onNodeWithText("Next").performScrollTo().performClick()
         compose.waitUntil(20_000) { compose.onAllNodesWithText("calm-river-lamp-581").fetchSemanticsNodes().isNotEmpty() }
     }) { InviteSheet({}) { name, _ -> Invited.Yes(name, "calm-river-lamp-581", "the message") } }
 
@@ -95,7 +97,7 @@ class GraphiteOverlayShots(private val mode: ThemeMode) {
         val id = "AB".repeat(32); var found: Pair<JoinLinkContract.Target, Invitation.Read?>? = null
         shot("connect_sheet") { ConnectSheet({ JoinLinkContract.parseWebLink(it, "https://relay.example") }, { to, with -> found = to to with }, {}, {}) }
         // The whole message, pasted: no further tap.
-        compose.onNodeWithText("Invitation or link").performTextInput(Invitation.write("Maya", "https://relay.example/node/$id", "Sara"))
+        compose.onNode(hasSetTextAction()).performTextInput(Invitation.write("Maya", "https://relay.example/node/$id", "Sara"))
         compose.waitForIdle()
         org.junit.Assert.assertEquals(listOf(id, "Sara", "Maya"), found?.let { listOf(it.first.nodeId, it.second?.name, it.second?.from) })
     }

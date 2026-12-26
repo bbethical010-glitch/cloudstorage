@@ -18,6 +18,7 @@ class ErrorsCanBeReportedTest {
     private val toasts = setOf(
         "Saved to your folder", "Password set successfully", "One moment, your cloud is still turning on or off", "Relay Endpoint Updated",
         "Everyone is signed out. Set a new name and password to finish.", "That's this phone's own code. Scan the code shown on the other phone.",
+        "That's this phone's own link. Use the one from the other device.",
         "toastText", "if (enabled) \"Guest Access Enabled\" else \"Guest Access Disabled\"", "Memory Mode: \$mode",
     )
     private val toast = Regex("Toast\\.makeText\\(\\s*[^,]+,\\s*(.+?),\\s*(?:android\\.widget\\.)?Toast\\.LENGTH", RegexOption.DOT_MATCHES_ALL)

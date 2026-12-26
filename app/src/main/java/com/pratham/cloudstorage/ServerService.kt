@@ -112,11 +112,6 @@ class ServerService : Service() {
             redemptionCount = invite.redemptionCount
         )
 
-        fun createInvite(role: VaultRole, context: Context, expiryHours: Int = 24): InviteRecord {
-            val prefs = context.nodeAuthStore()
-            return inviteRecord(NodeSecurity.createInvite(prefs, role.roleName, expiryHours))
-        }
-
         fun listActiveInvites(context: Context): List<InviteRecord> {
             val prefs = context.nodeAuthStore()
             return NodeSecurity.listInvites(prefs).map(::inviteRecord).sortedByDescending { it.createdAt }
