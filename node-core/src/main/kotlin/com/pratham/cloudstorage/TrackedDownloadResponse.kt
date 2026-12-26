@@ -4,6 +4,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.request.path
 import io.ktor.server.response.respondBytesWriter
 import io.ktor.util.AttributeKey
 import io.ktor.utils.io.close
@@ -23,7 +24,10 @@ import java.util.UUID
 /** Tracks the local HTTP delivery stage. It does not assert that a remote browser saved the file. */
 suspend fun ApplicationCall.respondTrackedDownload(
     contentType: ContentType? = null, status: HttpStatusCode? = null,
-    contentLength: Long? = null, producer: suspend OutputStream.() -> Unit
+    contentLength: Long? = null,
+    /** From [FilePart.of], so that the browser can say that it was cancelled there. */
+    file: String? = null,
+    producer: suspend OutputStream.() -> Unit
 ) {
     val expected = contentLength ?: response.headers[HttpHeaders.ContentLength]?.toLongOrNull() ?: -1L
     val expectedHash = TransferIntegrity.expectedHash(
@@ -34,9 +38,15 @@ suspend fun ApplicationCall.respondTrackedDownload(
     )
     val filename = ContentDispositionHeader.fileName(response.headers[HttpHeaders.ContentDisposition])
         ?: request.queryParameters["file"] ?: "Download stream"
+    // The direct link lists what it sends itself. Listed here as well, a folder's zip was in Activity twice.
+    request.headers[LocalForwardingPolicy.DIRECT_REQUEST]?.takeIf { isUserFileTransfer(request.path()) }?.let { direct ->
+        file?.let { TransferManager.announce(direct, FilePart(it + direct, 0, expected)) }
+        return respondStreamOrFail(contentType, status, contentLength) { producer(this) }
+    }
     respondStreamOrFail(contentType, status, contentLength) {
         val id = "http:${UUID.randomUUID()}"
         val job = currentCoroutineContext()[Job]
+        file?.let { TransferManager.announce(id, FilePart(it + id, 0, expected)) }
         TransferManager.startTransfer(id, filename, expected, true, TransferSource.HOST_API,
             cancel = { job?.cancel(CancellationException("Local cancellation requested")) },
             expectedSha256 = expectedHash)

@@ -90,7 +90,13 @@ A download that began over the relay is listed from where the direct link takes 
 **Stop on the phone** is not a lost link, so the browser must not repair it. The phone says `download_error` with `DOWNLOAD_STOPPED`, and the page ends the download with
 "This download was stopped on the device it came from." A browser that asks for the rest all the same (an open tab from before this change, or a stop while the relay was sending) gets 403 with
 the same code, on either route, for two and a half minutes (`TransferTracker.wasStopped`). Asking from the beginning is a new download and lifts it. Until then a video of the same file, already playing for that person, may not be able to jump.
-The phone lists no folder it sends over the relay, so there is nothing to stop there.
+A folder sent over the relay is listed as well; stopping it there has not been tried on a phone.
+
+**Cancel in the browser** only ends the connection, which looks like a lost one. So the page also says it: `GET /api/file-content?path=…&cancelled=true` with `Range: bytes=1-1`, for a file and for a folder's zip, on
+either route. It is answered with `{"cancelled": true|false}` and never with the file; an app from before this change doesn't know the question and sends one byte. Whoever may download the file may say it, and only about downloads of
+their own session. Nothing is stopped for it: an entry that already waits becomes "Stopped", otherwise the next of that person's downloads of the file whose connection ends within 15 s does (`TransferTracker.cancelledThere`). So of the same
+file downloaded twice only the cancelled one is marked. The page says it only for a person's Cancel, not for a lost connection, a sign-out or a closed tab. A zip that breaks now also waits 15 s before it says "Interrupted", and over
+the direct link it is listed once, not twice.
 
 **The size of a file** decides whether the rest can be asked for. The live relay leaves `Content-Length` out for a whole file (seen 2026-12-26), so the page passes the size from the
 folder's list along (`size`). It is only a guess: every further answer must name the same size and version, otherwise the download ends with "The file changed".

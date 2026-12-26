@@ -106,7 +106,8 @@ fun Route.nodeDownloadRoutes(host: NodeHost) = with(host) {
 
             call.respondTrackedDownload(
                 contentType = ContentType.parse("application/zip"),
-                status = HttpStatusCode.OK
+                status = HttpStatusCode.OK,
+                file = FilePart.of(call.storagePrincipal().session.tokenHash, CanonicalStoragePath.parse(path).relative)
             ) {
                 // Finished only when everything is in it: closing it after a failure would give a short zip a valid ending.
                 val zip = ZipOutputStream(this)
