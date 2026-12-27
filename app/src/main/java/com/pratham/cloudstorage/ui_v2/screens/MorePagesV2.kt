@@ -25,8 +25,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
@@ -34,6 +37,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.AutoLaunchGuidance
+import com.pratham.cloudstorage.BackgroundUse
 import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
 import com.pratham.cloudstorage.ui_v2.components.ProblemText
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
@@ -41,6 +45,7 @@ import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonSize
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
 import com.pratham.cloudstorage.ui_v2.components.graphite.GCard
 import com.pratham.cloudstorage.ui_v2.components.graphite.GDivider
+import com.pratham.cloudstorage.ui_v2.components.graphite.GIconTile
 import com.pratham.cloudstorage.ui_v2.components.graphite.GListCard
 import com.pratham.cloudstorage.ui_v2.components.graphite.GListRow
 import com.pratham.cloudstorage.ui_v2.components.graphite.GPageTitle
@@ -57,7 +62,7 @@ internal val memoryModeOptions = listOf("Low" to "Save memory", "Balanced" to "B
 
 /** A page behind More, or behind whatever asked for it: back returns there. */
 @Composable
-private fun Page(page: MorePage, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun Page(page: MorePage, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = onBack)
     Column(
         Modifier.fillMaxSize().background(GraphiteTheme.colors.bg).statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -69,10 +74,14 @@ private fun Page(page: MorePage, onBack: () -> Unit, content: @Composable Column
 }
 
 @Composable
-private fun Words(text: String) = Text(text, style = EnablitTypographyV2.bodyMedium, color = GraphiteTheme.colors.text2)
+internal fun Words(text: String) = Text(text, style = EnablitTypographyV2.bodyMedium, color = GraphiteTheme.colors.text2)
+
+/** Green once it is set, yellow while it is still to do. The words beside it say the same. */
+@Composable
+private fun SetTile(icon: ImageVector, set: Boolean) = GIconTile(icon, GraphiteTheme.colors.run { if (set) tintGreen else tintMustard })
 
 @Composable
-fun KeepRunningPage(memoryMode: String, onSetMemoryMode: (String) -> Unit, onOpenBatterySettings: () -> Unit, onOpenNotificationSettings: () -> Unit, onBack: () -> Unit) = Page(MorePage.KeepRunning, onBack) {
+fun KeepRunningPage(memoryMode: String, onSetMemoryMode: (String) -> Unit, onOpenBatterySettings: () -> Unit, onOpenNotificationSettings: () -> Unit, onBack: () -> Unit, onBackgroundUse: () -> Unit = {}) = Page(MorePage.KeepRunning, onBack) {
     val context = LocalContext.current
     val mayBePaused = rememberMayBePaused()
     val family = remember { AutoLaunchGuidance.currentFamily() }
@@ -81,9 +90,16 @@ fun KeepRunningPage(memoryMode: String, onSetMemoryMode: (String) -> Unit, onOpe
     if (mayBePaused) BackgroundAccessCardV2()
     if (family != null && !allowed) AutoLaunchCardV2(family, { AutoLaunchGuidance.acknowledge(context); allowed = true })
     GListCard {
-        if (!mayBePaused) { GListRow("Battery", "Set. Your phone won't pause Enablit.", icon = Lucide.BatteryCharging, onClick = onOpenBatterySettings); GDivider() }
-        if (family != null && allowed) { GListRow("Allow auto launch", "You said it's on", icon = Lucide.Power, onClick = { AutoLaunchGuidance.openSettings(context) }); GDivider() }
-        GListRow("Notifications", if (rememberNotificationsOn()) "On" else "Off. You won't see when your cloud is on.", icon = Lucide.Bell, onClick = onOpenNotificationSettings)
+        if (BackgroundUse.onThisPhone()) {
+            val toDo = BackgroundUse.toDo(context)
+            GListRow("Background use", if (toDo) "Not set. Your phone may turn your cloud off." else "You said it's set", leading = { SetTile(Lucide.Moon, !toDo) }, lineMax = 4, onClick = onBackgroundUse.takeIf { !toDo },
+                trailing = if (toDo) ({ GButton("Set", onBackgroundUse, Modifier.padding(end = 12.dp).semantics { contentDescription = "Set background use" }, size = GButtonSize.Small) }) else null)
+            GDivider()
+        }
+        if (!mayBePaused) { GListRow("Battery", "Set. Your phone won't pause Enablit.", leading = { SetTile(Lucide.BatteryCharging, true) }, onClick = onOpenBatterySettings); GDivider() }
+        if (family != null && allowed) { GListRow("Allow auto launch", "You said it's on", leading = { SetTile(Lucide.Power, true) }, onClick = { AutoLaunchGuidance.openSettings(context) }); GDivider() }
+        val notifications = rememberNotificationsOn()
+        GListRow("Notifications", if (notifications) "On" else "Off. You won't see when your cloud is on.", leading = { SetTile(Lucide.Bell, notifications) }, onClick = onOpenNotificationSettings)
     }
     GSectionHeader("Speed")
     GSegmented(memoryModeOptions, memoryModeOptions.firstOrNull { it.first.equals(memoryMode, ignoreCase = true) }?.first ?: "Balanced", onSetMemoryMode)

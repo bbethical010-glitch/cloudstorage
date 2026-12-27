@@ -30,6 +30,8 @@ class FixCallbacks(
     val onRestartCloud: (() -> Unit)? = null,
     val onOpenAdvancedSettings: (() -> Unit)? = null,
     val onUpdateApp: (() -> Unit)? = null,
+    /** Opens the page about background use. */
+    val onKeepCloudOn: (() -> Unit)? = null,
 )
 
 /** The real action behind each fix, or null when this screen cannot perform it. */
@@ -41,6 +43,7 @@ fun FixAction.handler(context: Context, callbacks: FixCallbacks, copyDetails: ((
     FixAction.ALLOW_NOTIFICATIONS -> { { context.openSetting(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) } }
     FixAction.KEEP_AWAKE, FixAction.OPEN_BATTERY -> { { BackgroundAccess.openSettings(context) } }
     FixAction.SHOW_AUTOLAUNCH -> { { AutoLaunchGuidance.openSettings(context) } }
+    FixAction.KEEP_CLOUD_ON, FixAction.CHECK_BACKGROUND_USE -> callbacks.onKeepCloudOn
     FixAction.TRY_AGAIN -> callbacks.onRetry
     FixAction.CHOOSE_FOLDER -> callbacks.onChooseFolder
     FixAction.RESTART_CLOUD -> callbacks.onRestartCloud

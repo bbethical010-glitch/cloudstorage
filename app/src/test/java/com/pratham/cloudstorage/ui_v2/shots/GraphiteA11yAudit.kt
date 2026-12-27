@@ -72,6 +72,9 @@ import java.io.File
 class GraphiteA11yAudit {
     @get:Rule val compose = createComposeRule()
 
+    /** The phone with the most to set up. */
+    @org.junit.Before fun aVivo() = org.robolectric.shadows.ShadowBuild.setManufacturer("vivo")
+
     private val now = System.currentTimeMillis()
     private val root = CanonicalStoragePath.parse("")
     private fun doc(id: String, name: String, dir: Boolean = false, size: Long = 0, mime: String = "application/octet-stream") =
@@ -126,6 +129,8 @@ class GraphiteA11yAudit {
         "files_bin" to { PhoneSamples.Files(FilesTab.Bin) },
         "files_folder" to { PhoneSamples.Files(FilesTab.All, "Holiday/Day 1") },
         "keep_running" to { KeepRunningPage("Balanced", {}, {}, {}, {}) },
+        "background_use" to { com.pratham.cloudstorage.ui_v2.screens.BackgroundUsePage({}, {}) },
+        "stopped_by_phone" to { com.pratham.cloudstorage.ui_v2.screens.StoppedByPhoneCardV2(com.pratham.cloudstorage.StoppedByPhone.Stop(now, again = false), true, {}, {}) },
         "password" to { PasswordPage("Sam", {}, {}) },
         "appearance" to { AppearancePage(ThemeMode.SYSTEM, {}, {}) },
         "privacy" to { PrivacyPage({}) },

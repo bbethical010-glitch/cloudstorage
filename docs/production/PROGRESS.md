@@ -8,6 +8,10 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
   - **Now:** built and tested on a Mac. No version was raised or published. Session [`session/20261227_040416/`](../../session/20261227_040416/).
   - **Next:** the checks L1 to L6 in the [ledger](DEVICE_TEST_LEDGER.md).
   - **Evidence:** see the session notes. Not run: a phone, Windows with a person, two real devices.
+- **2026-12-27 — When the phone turns the cloud off, branch `feat/stopped-by-phone` (owner request).** vivo's battery control force-stopped the app on the V2025 with the cloud on. The app now says so, shows how to stop it, and asks for the setting during setup: [PHONE_LAYOUT](PHONE_LAYOUT.md#when-the-phone-turns-the-cloud-off).
+  - **Now:** built and tested on a Mac, not on a phone. Merging puts one new sentence of the web console online. Session [`session/20261227_030809/`](../../session/20261227_030809/).
+  - **Next:** install it on the V2025; checks P1 to P5 in the [ledger](DEVICE_TEST_LEDGER.md).
+  - **Evidence:** see the session notes. Not run: a real stop by vivo, and whether its setting prevents one.
 - **2026-12-27 — Reporting problems on computers, branch `feat/computer-reports` (owner request).** The Mac and Windows app reports problems like the phone: [PROBLEM_REPORTS](PROBLEM_REPORTS.md#on-a-computer-dt4-brought-up-to-the-phones-level-on-2026-12-27).
   - **Now:** built and tested on a Mac. Part of computer app 1.0.8, not published. Session [`session/20261227_011516/`](../../session/20261227_011516/).
   - **Next:** the owner decides about publishing 1.0.8; then W1 to W3 in the [ledger](DEVICE_TEST_LEDGER.md).

@@ -13,6 +13,8 @@
     "COPY_DETAILS": "Copy details for support",
     "OPEN_BATTERY": "Open battery settings",
     "SHOW_AUTOLAUNCH": "Show me how",
+    "KEEP_CLOUD_ON": "Stop this from happening",
+    "CHECK_BACKGROUND_USE": "Check the setting",
     "ALLOW_NOTIFICATIONS": "Allow notifications",
     "PICK_ANOTHER_NAME": "Pick another name",
     "UPDATE_APP": "Update Enablit"
@@ -180,6 +182,20 @@
       "why": "This phone stops apps from starting by themselves unless you allow it.",
       "fix": "SHOW_AUTOLAUNCH",
       "weather": "On"
+    },
+    "STOPPED_BY_PHONE": {
+      "level": "nudge",
+      "title": "Your phone turned your cloud off",
+      "why": "It did this to save battery. Nobody could reach your files until you opened Enablit.",
+      "fix": "KEEP_CLOUD_ON",
+      "weather": null
+    },
+    "STOPPED_BY_PHONE_AGAIN": {
+      "level": "nudge",
+      "title": "Your phone turned your cloud off again",
+      "why": "You said background use is set. Check that it still is, or report it so we can look into it.",
+      "fix": "CHECK_BACKGROUND_USE",
+      "weather": null
     },
     "NOTIFICATIONS": {
       "level": "nudge",

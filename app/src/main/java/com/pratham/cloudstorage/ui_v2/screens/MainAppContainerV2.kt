@@ -6,6 +6,7 @@ import com.pratham.cloudstorage.PhoneLibraryState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.fillMaxWidth
+import com.pratham.cloudstorage.ui_v2.components.weather.WeatherState
 import com.pratham.cloudstorage.ui_v2.tour.TourStatus
 import com.pratham.cloudstorage.ui_v2.tour.rememberMissionTour
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -138,8 +139,10 @@ fun MainAppContainerV2(
     // A page behind More can also be asked for from Home or Sharing; back returns to whoever asked.
     var morePage by rememberSaveable { mutableStateOf<MorePage?>(null) }
     var moreFrom by rememberSaveable { mutableStateOf(AppTabV2.Settings) }
-    val openPage: (MorePage) -> Unit = { moreFrom = currentTab; morePage = it; currentTab = AppTabV2.Settings }
-    val closePage = { morePage = null; currentTab = moreFrom }
+    // Only between two pages: the one that led to the page that is open.
+    var pageBefore by rememberSaveable { mutableStateOf<MorePage?>(null) }
+    val openPage: (MorePage) -> Unit = { moreFrom = currentTab; pageBefore = null; morePage = it; currentTab = AppTabV2.Settings }
+    val closePage = { val before = pageBefore; pageBefore = null; morePage = before; if (before == null) currentTab = moreFrom }
     var filesTab by rememberSaveable { mutableStateOf(FilesTab.All) }
     var choosingDevice by rememberSaveable { mutableStateOf(false) }
     var connecting by rememberSaveable { mutableStateOf(false) }
@@ -224,7 +227,7 @@ fun MainAppContainerV2(
                     selected = currentTab.navOwner,
                     onSelect = { tab ->
                         // More itself, not the page that was open in it; and Files starts with the folders.
-                        morePage = null
+                        morePage = null; pageBefore = null
                         if (tab == AppTabV2.Files && currentTab == AppTabV2.Files) filesTab = FilesTab.All
                         currentTab = tab
                     },
@@ -258,7 +261,8 @@ fun MainAppContainerV2(
                             MorePage.Report -> com.pratham.cloudstorage.DiagnosticsScreen(onBack = closePage)
                             MorePage.People -> UsersScreenV2(profileManager,
                                 consoleUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, shareCode), onBack = closePage)
-                            MorePage.KeepRunning -> KeepRunningPage(memoryMode, onSetMemoryMode, onOpenBatterySettings, onOpenNotificationSettings, closePage)
+                            MorePage.KeepRunning -> KeepRunningPage(memoryMode, onSetMemoryMode, onOpenBatterySettings, onOpenNotificationSettings, closePage, onBackgroundUse = { pageBefore = MorePage.KeepRunning; morePage = MorePage.BackgroundUse })
+                            MorePage.BackgroundUse -> BackgroundUsePage(onDone = closePage, onBack = closePage)
                             MorePage.Password -> PasswordPage(library.owner, onResetPassword, closePage)
                             MorePage.Appearance -> AppearancePage(themeMode, onSetThemeMode, closePage)
                             MorePage.Privacy -> PrivacyPage(closePage)
@@ -303,6 +307,7 @@ fun MainAppContainerV2(
                             onAllDevices = { currentTab = AppTabV2.Remote },
                             onOpenSettings = { openPage(MorePage.Advanced) },
                             onKeepRunning = { openPage(MorePage.KeepRunning) },
+                            onKeepCloudOn = { openPage(MorePage.BackgroundUse) },
                             tour = tour.takeIf { !setupActive && selectedUri != null && hasOwnerAccount },
                             onConnectPhone = { currentTab = AppTabV2.Remote },
                             onResetPassword = onResetPassword,
@@ -383,9 +388,10 @@ fun MainAppContainerV2(
         }
 
         // Setup covers everything: nothing may be found under it.
+        val sky = uiState.weatherState(hostStatusText(isNodeRunning, isNodeStarting, tunnelStatus).reachability, deviceOnline)
         if (!inSetup && (opening.up || opening.way == Opening.Way.ARRIVING)) OpeningScreenV2(
             opening = opening,
-            weather = uiState.weatherState(hostStatusText(isNodeRunning, isNodeStarting, tunnelStatus).reachability, deviceOnline),
+            weather = sky,
             drive = library.drive ?: selectedUri?.let { com.pratham.cloudstorage.DriveInfo(storageFolderLabel(it.lastPathSegment), false, null, 0, 0) },
             busy = isNodeStarting,
             said = uiState.operationError != null,
@@ -393,7 +399,7 @@ fun MainAppContainerV2(
             onLookAround = lookAround,
             onLookAgain = { onRefreshFiles(); phoneActions.readAgain() },
             onSelectFolder = onSelectFolder,
-            notice = { OneNotice(isNodeRunning, { openPage(MorePage.Advanced) }, { openPage(MorePage.KeepRunning) }, updateOffer) },
+            notice = { OneNotice(isNodeRunning, sky == WeatherState.On || sky == WeatherState.Busy, { openPage(MorePage.Advanced) }, { openPage(MorePage.KeepRunning) }, { openPage(MorePage.BackgroundUse) }, updateOffer) },
         )
 
         viewingPath?.let { path ->

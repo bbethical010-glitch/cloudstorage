@@ -28,6 +28,7 @@ import com.pratham.cloudstorage.ui_v2.components.graphite.GDivider
 import com.pratham.cloudstorage.ui_v2.components.graphite.GListCard
 import com.pratham.cloudstorage.ui_v2.components.graphite.GListRow
 import com.pratham.cloudstorage.ui_v2.components.graphite.GSectionHeader
+import com.pratham.cloudstorage.BackgroundUse
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
@@ -35,7 +36,9 @@ import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 /** The pages behind More. [label] names them in problem reports too. */
 enum class MorePage(val label: String) {
     People("People"), KeepRunning("Keep it running"), Password("You and your password"), Appearance("Appearance"),
-    Privacy("Privacy"), Help("Get help"), Report("Report a problem"), Advanced("Advanced")
+    Privacy("Privacy"), Help("Get help"), Report("Report a problem"), Advanced("Advanced"),
+    /** Not in the list of More: opened from Home and from [KeepRunning]. */
+    BackgroundUse("Keep your cloud on")
 }
 
 /** More: everything that is set once, one row each. What a row is about opens on its own page. */
@@ -55,7 +58,7 @@ fun SettingsScreenV2(
     val context = LocalContext.current
     var naming by rememberSaveable { mutableStateOf(false) }
     if (naming) NameThisPhone(phoneName, onNamePhone) { naming = false }
-    val toFix = rememberMayBePaused() || autoLaunchToDo(context)
+    val toFix = rememberMayBePaused() || autoLaunchToDo(context) || BackgroundUse.toDo(context)
     Column(
         modifier = modifier
             .fillMaxSize()

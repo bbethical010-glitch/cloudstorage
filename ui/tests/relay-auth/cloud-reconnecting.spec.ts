@@ -93,6 +93,7 @@ test('reloading the page while the cloud connects again keeps the sign-in', asyn
   await page.route('**/api/auth/me', route => route.fulfill(unknownCloud));
   await page.reload();
   await expect(page.getByRole('alert')).toContainText("Can't reach your cloud.");
+  await expect(page.getByRole('alert')).toContainText('Open Enablit on it to bring your cloud back.');
   await page.unroute('**/api/auth/me');
   await page.getByRole('button', { name: 'Check again' }).click();
   await expect(page.getByText(UI_REPAIR_FILE, { exact: true }).first()).toBeVisible();

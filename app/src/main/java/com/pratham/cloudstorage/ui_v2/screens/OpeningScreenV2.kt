@@ -201,7 +201,10 @@ fun OpeningScreenV2(
         val high = maxHeight
         // On its side there is only room for the words.
         val flat = high < 480.dp
+        // Where the words need the whole height and more, the drive would lie behind them.
+        val scroll = rememberScrollState()
         if (!flat) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().graphicsLayer {
+            alpha = if (scroll.maxValue in 1 until Int.MAX_VALUE) 0f else 1f
             translationY = size.height * when (opening.way) { Opening.Way.NONE -> 0f; Opening.Way.ARRIVING -> opening.piece(0, 500, DROP); Opening.Way.LEAVING -> 1 - opening.piece(200, 500, SOFT) }
         }) {
             DriveOnGround(!gone, when (shown) { WeatherState.On -> DriveLamp.ON; WeatherState.Starting -> DriveLamp.WAITING; else -> DriveLamp.OFF })
@@ -214,7 +217,7 @@ fun OpeningScreenV2(
                 Opening.Way.LEAVING -> opening.piece(400, 380, SOFT).let { alpha = it; translationY = 14.dp.toPx() * (1 - it) }
             }
         }
-        Column(Modifier.fillMaxSize().statusBarsPadding().then(if (picture) Modifier else Modifier.verticalScroll(rememberScrollState())).heightIn(min = high).padding(horizontal = 24.dp).padding(top = 12.dp, bottom = if (flat) 24.dp else 150.dp),
+        Column(Modifier.fillMaxSize().statusBarsPadding().then(if (picture) Modifier else Modifier.verticalScroll(scroll)).heightIn(min = high).padding(horizontal = 24.dp).padding(top = 12.dp, bottom = if (flat) 24.dp else 150.dp),
             Arrangement.spacedBy(10.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
             Box(words.fillMaxWidth()) { if (!picture && !opening.awake) notice() }
             Box(Modifier.size((high * if (gone) .2f else .3f).coerceIn(96.dp, 220.dp)).onGloballyPositioned { if (opening.way == Opening.Way.NONE || opening.sky == null) opening.sky = it.boundsInRoot() }.graphicsLayer {

@@ -63,6 +63,7 @@ import com.pratham.cloudstorage.AuditAction
 import com.pratham.cloudstorage.AuditEvent
 import com.pratham.cloudstorage.AutoLaunchGuidance
 import com.pratham.cloudstorage.BackgroundAccess
+import com.pratham.cloudstorage.BackgroundUse
 import com.pratham.cloudstorage.HostReachability
 import com.pratham.cloudstorage.NodeSecurity
 import com.pratham.cloudstorage.nodeAuthStore
@@ -139,6 +140,7 @@ fun SetupFlowV2(
     }
     var typedName by rememberSaveable { mutableStateOf("") }
     var accountSubmitted by rememberSaveable { mutableStateOf(false) }
+    var showBackgroundUse by rememberSaveable { mutableStateOf(false) }
 
     // The account step moves on only once the account really exists (a failure shows the error card instead).
     LaunchedEffect(hasPasswordSet, accountSubmitted) {
@@ -150,6 +152,12 @@ fun SetupFlowV2(
 
     BackHandler(enabled = step.previous(basicsOnly, folderUri) != null) {
         step.previous(basicsOnly, folderUri)?.let { step = it }
+    }
+
+    if (showBackgroundUse) {
+        val close = { showBackgroundUse = false }
+        Box(modifier.fillMaxSize().background(c.bg).navigationBarsPadding()) { BackgroundUsePage(onDone = close, onBack = close) }
+        return
     }
 
     Column(
@@ -180,7 +188,7 @@ fun SetupFlowV2(
                 },
                 onNext = { if (basicsOnly) onComplete() else step = SetupStep.Awake }
             )
-            SetupStep.Awake -> AwakeStep(onOpenNotificationSettings = onOpenNotificationSettings, onNext = { step = SetupStep.TurnOn })
+            SetupStep.Awake -> AwakeStep(onOpenNotificationSettings = onOpenNotificationSettings, onBackgroundUse = { showBackgroundUse = true }, onNext = { step = SetupStep.TurnOn })
             SetupStep.TurnOn -> TurnOnStep(
                 isNodeRunning = isNodeRunning,
                 isNodeStarting = isNodeStarting,
@@ -377,7 +385,7 @@ private fun rememberOnResume(read: (Context) -> Boolean): Boolean {
 }
 
 @Composable
-private fun ColumnScope.AwakeStep(onOpenNotificationSettings: () -> Unit, onNext: () -> Unit) {
+private fun ColumnScope.AwakeStep(onOpenNotificationSettings: () -> Unit, onBackgroundUse: () -> Unit, onNext: () -> Unit) {
     val context = LocalContext.current
     val notificationsOn = rememberOnResume { NotificationManagerCompat.from(it).areNotificationsEnabled() }
     val batteryOk = rememberOnResume { BackgroundAccess.isExempt(it) }
@@ -391,6 +399,10 @@ private fun ColumnScope.AwakeStep(onOpenNotificationSettings: () -> Unit, onNext
         AwakeRow(Lucide.RotateCcw, "Let it auto-launch", AutoLaunchGuidance.steps(family), false, "Show me") {
             AutoLaunchGuidance.openSettings(context)
         }
+    }
+    if (BackgroundUse.onThisPhone()) {
+        val made = !BackgroundUse.toDo(context)
+        AwakeRow(Lucide.Moon, "Don't turn it off", if (made) "Background use · you said it's set" else "Background use · not set yet", made, "Show me", onBackgroundUse)
     }
     Spacer(Modifier.height(8.dp))
     GButton("Next", onNext, style = GButtonStyle.Primary, icon = Lucide.ArrowRight, fullWidth = true)

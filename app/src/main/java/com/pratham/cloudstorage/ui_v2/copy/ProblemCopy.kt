@@ -22,6 +22,8 @@ enum class FixAction(val label: String) {
     COPY_DETAILS("Copy details for support"),
     OPEN_BATTERY("Open battery settings"),
     SHOW_AUTOLAUNCH("Show me how"),
+    KEEP_CLOUD_ON("Stop this from happening"),
+    CHECK_BACKGROUND_USE("Check the setting"),
     ALLOW_NOTIFICATIONS("Allow notifications"),
     PICK_ANOTHER_NAME("Pick another name"),
     UPDATE_APP("Update Enablit");
@@ -63,7 +65,7 @@ fun AndroidOperationV2.failureTitle(): String = when (this) {
 }
 
 /** Notices from the control plane and setup gaps. */
-enum class NoticeKind { BLOCKED, REMOTE_PAUSED, UPDATE_REQUIRED, UPDATE_AVAILABLE, MAINTENANCE, LOCAL_ONLY, BATTERY, AUTO_LAUNCH, NOTIFICATIONS }
+enum class NoticeKind { BLOCKED, REMOTE_PAUSED, UPDATE_REQUIRED, UPDATE_AVAILABLE, MAINTENANCE, LOCAL_ONLY, BATTERY, AUTO_LAUNCH, STOPPED_BY_PHONE, STOPPED_BY_PHONE_AGAIN, NOTIFICATIONS }
 
 fun NoticeKind.problem(): ProblemCopy = when (this) {
     NoticeKind.BLOCKED -> ProblemCopy(CopyLevel.Stop, "This phone can't use Enablit online", "Your files stay safe on your drive. If you think this is a mistake, copy the details and tell us.", FixAction.COPY_DETAILS, WeatherState.Needs)
@@ -74,5 +76,7 @@ fun NoticeKind.problem(): ProblemCopy = when (this) {
     NoticeKind.LOCAL_ONLY -> ProblemCopy(CopyLevel.Quiet, "Only on your Wi-Fi", "Your cloud is on but can't be reached from outside right now. It reconnects by itself.", null, WeatherState.Local)
     NoticeKind.BATTERY -> ProblemCopy(CopyLevel.Nudge, "Your phone may pause Enablit", "Some phones stop apps when the screen is off. Set battery use to Unrestricted to keep your link working.", FixAction.OPEN_BATTERY, WeatherState.On)
     NoticeKind.AUTO_LAUNCH -> ProblemCopy(CopyLevel.Nudge, "Let Enablit start on its own", "This phone stops apps from starting by themselves unless you allow it.", FixAction.SHOW_AUTOLAUNCH, WeatherState.On)
+    NoticeKind.STOPPED_BY_PHONE -> ProblemCopy(CopyLevel.Nudge, "Your phone turned your cloud off", "It did this to save battery. Nobody could reach your files until you opened Enablit.", FixAction.KEEP_CLOUD_ON, null)
+    NoticeKind.STOPPED_BY_PHONE_AGAIN -> ProblemCopy(CopyLevel.Nudge, "Your phone turned your cloud off again", "You said background use is set. Check that it still is, or report it so we can look into it.", FixAction.CHECK_BACKGROUND_USE, null)
     NoticeKind.NOTIFICATIONS -> ProblemCopy(CopyLevel.Nudge, "You won't see when it's on", "Android needs your OK to show the \"cloud is on\" notification.", FixAction.ALLOW_NOTIFICATIONS, WeatherState.On)
 }

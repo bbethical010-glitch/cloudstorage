@@ -29,3 +29,5 @@
 - Full run 00:19-00:35: screens 128, app 614, node-core 85, relay 105, browser 441, desktop 181 (2 skipped), no failures. Builds, lint, wording and secrets check pass; artifacts pass after both lint reports and `relay.jar` were made anew.
 - Lesson: Ktor's in-memory test client never hangs up. A test of a cancelled download needs `nodeEngine` on a real port. After an odd ClassCastException in an enum, compile node-core with `--rerun` first: the build cache was wrong.
 - To do on the V2025 with a new APK: see the ledger, "Found, and fixed on `fix/cancelled-download-and-stalled-notice`".
+- Merged as #84 and tried on the V2025 with 1.0.6 (ledger, 2026-12-27, 02:34-02:48): all pass. The same run showed that vivo's battery control force-stopped the app once, 33 minutes after it was last on screen, and two
+  small faults with folder downloads ("99% done" at once, "of unknown size"). The stop is answered in `session/20261227_030809/`; the two folder faults are not changed yet.

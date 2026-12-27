@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -135,7 +136,7 @@ fun GButton(
                         else -> Modifier
                     }
                 )
-                .padding(horizontal = size.horizontalPadding),
+                .padding(horizontal = size.horizontalPadding, vertical = if (fullWidth) 6.dp else 0.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -151,7 +152,9 @@ fun GButton(
                 text = text,
                 style = if (size == GButtonSize.Small) EnablitTypographyV2.labelMedium else EnablitTypographyV2.labelLarge,
                 color = colors.content,
-                maxLines = 1,
+                // With the phone's largest text a wide button goes on in a second line rather than being cut off.
+                maxLines = if (fullWidth) 2 else 1,
+                textAlign = TextAlign.Center,
                 overflow = TextOverflow.Ellipsis
             )
         }
