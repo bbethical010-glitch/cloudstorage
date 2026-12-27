@@ -5,7 +5,7 @@ import { link } from '../lib/paths';
 import { ThemeToggle } from './ThemeToggle';
 
 export const NAV = [
-  { label: 'How it works', href: link('/#how'), page: '' },
+  { label: 'How it works', href: link('/how-it-works/'), page: 'how-it-works' },
   { label: 'Download', href: link('/download/'), page: 'download' },
   { label: 'About', href: link('/about/'), page: 'about' },
   { label: 'Help', href: link('/support/'), page: 'support' },

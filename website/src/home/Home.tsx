@@ -24,6 +24,7 @@ export function Home() {
       <h2 className="en-poster en-poster-lg max-w-[11em]">Go on, plug one in</h2>
       <p className="en-lede mt-5 mb-10 max-w-[36em] text-gs-text-2">This is all there is to it. The drive goes into a phone or computer that stays at home. <mark>You take the link with you.</mark></p>
       <PlugIn />
+      <p className="mt-10"><a href={link('/how-it-works/')} className="en-btn">See it step by step</a></p>
     </div></section>
 
     <section className="en-frame en-section border-t-2 border-gs-outline bg-gs-surface-2"><div className="en-container">

@@ -20,6 +20,12 @@ export const SCENES: Record<string, Scene> = {
     times(3, (i) => paper(`file${i}`, TINTS[i], 'opacity:0'))
     + `<g data-b="drive" style="transform:translate(120px,112px)"><path d="M-32 4h72a10 10 0 0 1 10 10v44a10 10 0 0 1-10 10h-72a10 10 0 0 1-10-10V14a10 10 0 0 1 10-10z" fill="${shadowOn(BLUE)}"/><path d="M-24-22H24V2H-24z" fill="${PAPER}" ${line(3)}/><path d="M-14-14h9v8h-9zM5-14h9v8H5z" fill="${INK}"/><rect x="-46" width="92" height="64" rx="10" fill="${RED}" ${line(3)}/><circle data-b="light" cx="28" cy="18" r="6" fill="${SUN}" ${line(3)}/></g>` },
 
+  // The screws come out, the lid of a drive swings open on the last one, and the whole screen does the same.
+  'how-it-works': { field: '#116B3C', fg: '#FFFFFF', says: ['Taking the lid off', 'Have a look inside'], art:
+    `<rect x="42" y="28" width="156" height="144" rx="14" fill="#2B3033" ${line()}/><g data-b="disc" style="transform-origin:106px 100px"><circle cx="106" cy="100" r="50" fill="${SUN}" ${line()}/><path d="M106 62a38 38 0 0 1 33 19M106 138a38 38 0 0 1-33-19" fill="none" ${line(3.4)}/><circle cx="106" cy="100" r="13" fill="${PAPER}" ${line()}/></g><g data-b="arm" style="transform-origin:176px 148px"><path d="M176 148L130 116" ${line(15)}/><path d="M176 148L130 116" ${line(7, RED)}/><circle cx="176" cy="148" r="10" fill="${RED}" ${line()}/></g>`
+    + `<g data-b="lid" style="transform-origin:62px 48px"><rect x="42" y="28" width="156" height="144" rx="14" fill="${PAPER}" ${line()}/><rect x="78" y="72" width="84" height="56" rx="6" fill="${TINTS[1]}" ${line(3)}/><path d="M92 90h40M92 104h56" ${line(4)}/>`
+    + times(4, (i) => `<g data-b="screw${i}" style="transform:translate(${[62, 178, 178, 62][i]}px,${[48, 48, 152, 152][i]}px)"><circle r="8.5" fill="#B8BCB8" ${line(3)}/><path d="M-4.5-2.5L4.5 2.5" ${line(2.8)}/></g>`) + '</g>' },
+
   // The drive stays in the house; a file goes out to the phone, and the phone's screen becomes the page.
   about: { field: '#AA2D24', fg: '#FFFFFF', says: ['The drive stays home', 'You don’t have to'], art:
     `<path d="M-8 178H248" ${line(4)}/>`

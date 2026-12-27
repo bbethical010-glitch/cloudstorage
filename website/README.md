@@ -46,7 +46,7 @@ Everything the site states about stores, contact and legal details is in `src/co
 
 - `CONTACT.email`, `CONTACT.publisher`, `CONTACT.jurisdiction`: placeholders today. Fill them in and set
   `CONTACT.placeholder` to `false`, which removes the "Draft" notice from the legal pages.
-- `FOUNDER` (photo, story) and `SOCIALS`: `npm run dev` shows what is missing as dashed blanks, the built site leaves it out, and
+- `FOUNDER` (photo, story) and `SOCIALS`: the founder page says "Coming soon" until `storyApproved` is true; `npm run dev` shows what is missing as dashed blanks, the built site leaves it out, and
   `npm run build` lists it.
 - `REPORTS.problems`: problems and complaints from `/report/` open as an email until the control service answers browsers on
   `POST /v1/public/problem-reports` (one `corsPublic(c)` line in `backend/src/api/index.ts`, a test, and a deploy). Then set it to `true`.
@@ -62,7 +62,7 @@ Everything the site states about stores, contact and legal details is in `src/co
 
 Play Console and the app may already point at these, so they keep the same paths:
 `/privacy/`, `/terms/` (Terms of Service), `/deletion/`, `/support/`, `/join` (App Links fallback) and
-`/.well-known/assetlinks.json`. New: `/about/`, `/founder/`, `/report/`, `/conditions/` (Terms & Conditions), `404.html`, and `/download/`, which Enablit for Mac and Windows opens when there is a
+`/.well-known/assetlinks.json`. New: `/how-it-works/`, `/about/`, `/founder/`, `/report/`, `/conditions/` (Terms & Conditions), `404.html`, and `/download/`, which Enablit for Mac and Windows opens when there is a
 newer version: **never move it.**
 
 ## Publishing

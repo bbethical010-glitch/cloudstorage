@@ -28,7 +28,7 @@ export const FOUNDER = {
   name: 'Pratham Pandey', first: 'Pratham',
   /** TODO(owner): a picture in public/, such as '/founder.webp', at least 800 px wide. */
   photo: '',
-  /** Set to true once the owner has approved or rewritten the story below. */
+  /** Set to true once the owner has approved or rewritten the story below. Until then the page says "Coming soon" instead of it. */
   storyApproved: false,
   /** TODO(owner): these are suggestions, written from what Enablit is for. Put them in your own words. */
   story: [

@@ -43,11 +43,14 @@ export function FounderPage() {
   return (<>
     <Sunrise />
     <section className="en-frame en-section"><div className="en-container en-cols">
-      <div className="max-w-[340px]"><FounderPicture /></div>
+      <div className={`max-w-[340px] ${FOUNDER.storyApproved ? '' : 'max-[959px]:order-last'}`}><FounderPicture /></div>
       <div className="en-wide">
-        <h2 className="en-poster en-poster-lg">Why I’m building Enablit</h2>
-        <div className="mt-6 grid max-w-[36em] gap-5 text-[clamp(1.1rem,1rem+.5vw,1.35rem)] leading-relaxed">{FOUNDER.story.map((p) => <p key={p}>{p}</p>)}</div>
-        {import.meta.env.DEV && !FOUNDER.storyApproved && <p className="en-blank mt-5">Suggested text: approve it or use your own words (src/config.ts)</p>}
+        {/* Only words the founder has approved are shown as theirs. */}
+        {FOUNDER.storyApproved ? <><h2 className="en-poster en-poster-lg">Why I’m building Enablit</h2>
+          <div className="mt-6 grid max-w-[36em] gap-5 text-[clamp(1.1rem,1rem+.5vw,1.35rem)] leading-relaxed">{FOUNDER.story.map((p) => <p key={p}>{p}</p>)}</div>
+        </> : <><h2 className="en-poster en-poster-lg">Coming soon</h2>
+          <p className="en-lede mt-5 max-w-[32em]">Who I am and why I’m building Enablit: the whole story will be here. Until then, I’d like to hear from you.</p>
+        </>}
         <p className="mt-7 font-head text-[22px] font-bold">{FOUNDER.name}</p>
         {(hasSocials || import.meta.env.DEV) && <><h3 className="en-h3 mt-10">Say hello</h3><Socials className="mt-4" /></>}
         <p className="mt-10 flex flex-wrap gap-3"><a href={link('/report/')} className="en-btn en-btn-red">Tell me something</a><a href={link('/about/')} className="en-btn">About Enablit</a></p>

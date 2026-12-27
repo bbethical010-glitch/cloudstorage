@@ -75,6 +75,19 @@ export const MOVES: Record<string, Move> = {
     leave: (k) => hand(k, [120, 112], 1, (sky) => [sky.left + sky.width * .5, sky.top + sky.height - 58]),
   },
 
+  'how-it-works': {
+    step(p, ms, k) {
+      k.get('disc').style.transform = `rotate(${n(ms * .16)}deg)`; k.get('arm').style.transform = `rotate(${n(Math.sin(ms / 260) * 9)}deg)`;
+      for (let i = 1; i < 4; i++) { const from = .04 + (i - 1) * .16; const t = part(p, from, from + .24); const f = part(p, from + .22, from + .44); const e = k.get(`screw${i}`); move(e, [62, 178, 178, 62][i] + [0, 34, 26, -30][i] * f, [48, 48, 152, 152][i] - 40 * f + 190 * f * f, `rotate(${n(-540 * inOut(t) - 200 * f)}deg) scale(${n(1 + .35 * inOut(t))})`); e.style.opacity = n(1 - part(f, .55, 1)); }
+      k.get('lid').style.transform = `rotate(${n(34 * back(part(p, .72, .98)))}deg)`;
+    },
+    // The whole screen is a lid too: it swings on its last screw and drops.
+    async leave(k) {
+      const page = k.get('page'); page.style.borderRight = page.style.borderBottom = `5px solid ${INK}`; page.style.transformOrigin = '0 0'; k.fade(150, 'words'); k.show(); k.lift();
+      await k.tween(860, (t) => { const e = t * t * (3 - 2 * t) * (.4 + .6 * t); move(page, 0, k.H * 1.3 * Math.pow(part(t, .42, 1), 2), `rotate(${n(82 * e)}deg)`); });
+    },
+  },
+
   about: {
     step(p, _ms, k) {
       k.get('light').style.fill = p > .1 ? SUN : INK; k.get('lamp').style.fill = p > .2 ? SUN : INK;

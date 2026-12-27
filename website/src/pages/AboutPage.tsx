@@ -18,7 +18,7 @@ export function AboutPage() {
         <p>Photos, films and old projects often live on a pen drive, an SSD, a hard drive or an SD card. They only open where the drive is plugged in.</p>
         <p>With Enablit you plug the drive into a phone or computer you already have. You get your own link, and your files open in any browser, wherever you are.</p>
         <p>You choose who else can look and who can add files. When you want it offline, turn it off or unplug the drive.</p>
-        <p className="mt-3 flex flex-wrap gap-3"><a href={link('/download/')} className="en-btn en-btn-red">Get Enablit</a><a href={link('/#how')} className="en-btn">See how it works</a></p>
+        <p className="mt-3 flex flex-wrap gap-3"><a href={link('/download/')} className="en-btn en-btn-red">Get Enablit</a><a href={link('/how-it-works/')} className="en-btn">See how it works</a></p>
       </div>
     </div></section>
     <section className="en-frame border-t-2 border-gs-outline bg-gs-surface-2 py-20"><div className="en-container">

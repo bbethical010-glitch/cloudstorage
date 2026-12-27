@@ -37,7 +37,7 @@ export function Hero() {
         foot={
           <div className="en-cols !items-end !gap-y-5">
             <p className="en-lede en-wide max-w-[31em] font-medium text-pretty">Enablit puts your pen drive, SSD, hard drive or SD card on the internet. Plug it into a phone or computer you already have, and open your files from anywhere.</p>
-            <div className="flex flex-wrap gap-3"><a href={link('/download/')} className="en-btn">Get Enablit</a><a href="#how" className="en-btn en-btn-sun">See how it works</a></div>
+            <div className="flex flex-wrap gap-3"><a href={link('/download/')} className="en-btn">Get Enablit</a><a href={link('/how-it-works/')} className="en-btn en-btn-sun">See how it works</a></div>
           </div>
         }
       />
