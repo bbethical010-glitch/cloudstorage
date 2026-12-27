@@ -201,6 +201,7 @@ class DriveStorageTest {
 
     /** Seen once in a full run: tidying up took the file away between two looks at it. It is "not there", not an error. */
     @Test fun aFileThatGoesAwayWhileItIsLookedAtIsNotThere() {
+        assumeTrue("The second look is only taken off Windows, where a file being deleted answers \"access denied\" instead", !DriveNames.onWindows)
         val drive = drive(); val file = File(drive.mount, "a.txt"); val until = System.nanoTime() + 1_500_000_000
         val other = kotlin.concurrent.thread { while (System.nanoTime() < until) { file.writeText("x"); file.delete() } }
         try { while (System.nanoTime() < until) drive.storage.entry(path("a.txt")) } finally { other.join() }

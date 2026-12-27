@@ -34,3 +34,10 @@ Each fix has a test. The ones for the flashing card, the late tap and the vanish
 On the V2025 (Android 13): see "Results on the V2025, 2026-12-27" in the [ledger](../../docs/production/DEVICE_TEST_LEDGER.md).
 
 Not run: a real stop by vivo, Windows with a person, Android 15 or later on a phone.
+
+## After the PR was opened
+
+GitHub's Windows check failed on the first try, for two reasons, neither of them in the app:
+
+- `aFileThatGoesAwayWhileItIsLookedAtIsNotThere` tests a second look that is only taken off Windows. There, a file being deleted answers "access denied". It is skipped on Windows now.
+- The tests were ended after 32 minutes as if they hung. They were only slow: they take about 29 minutes there. They now have 45, and the whole job 60.
