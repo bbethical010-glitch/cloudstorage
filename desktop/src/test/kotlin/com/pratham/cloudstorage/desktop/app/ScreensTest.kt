@@ -273,14 +273,14 @@ class ScreensTest {
         assertEquals(emptyList(), without)
     }
 
-    /** The word is drawn once, and the screen stays as long as Enablit is still opening. A click ends it early, but not before that. */
+    /** The word is drawn once and stays whole for a moment (2.2 s), then goes before the page comes (0.85 s). The screen stays as long as Enablit is still opening. A click ends it early, but not before that. */
     @OptIn(ExperimentalTestApi::class)
     @Test fun `the loading screen shows until Enablit is open`() {
         fun opens(after: Long, click: Boolean = false, check: (Long, Boolean) -> Unit) = runDesktopComposeUiTest(1080, 666) {
             mainClock.autoAdvance = false
             val view = off(Stage.Resting) { phase = Phase.OPENING; welcomed = false }
             setContent { EnablitApp(view, NoActs) }
-            for (at in 0L..4_000L step 100) {
+            for (at in 0L..4_500L step 100) {
                 if (at == after) view.phase = Phase.OFF
                 val loading = onAllNodes(hasContentDescription("Enablit is starting")).fetchSemanticsNodes().isNotEmpty()
                 check(at, loading)
@@ -289,9 +289,9 @@ class ScreensTest {
             }
             onNodeWithContentDescription("Turn on my cloud").assertExists()
         }
-        opens(after = 100) { at, loading -> if (at <= 1_100) assertTrue(loading, "gone at $at") else if (at >= 1_800) assertTrue(!loading, "still there at $at") }
-        opens(after = 3_000) { at, loading -> if (at <= 3_000) assertTrue(loading, "gone at $at") else if (at >= 3_600) assertTrue(!loading, "still there at $at") }
-        opens(after = 100, click = true) { at, loading -> if (at >= 900) assertTrue(!loading, "still there at $at") }
+        opens(after = 100) { at, loading -> if (at <= 2_200) assertTrue(loading, "gone at $at") else if (at >= 3_200) assertTrue(!loading, "still there at $at") }
+        opens(after = 3_000) { at, loading -> if (at <= 3_000) assertTrue(loading, "gone at $at") else if (at >= 4_000) assertTrue(!loading, "still there at $at") }
+        opens(after = 100, click = true) { at, loading -> if (at >= 1_200) assertTrue(!loading, "still there at $at") }
         opens(after = 2_000, click = true) { at, loading -> if (at <= 2_000) assertTrue(loading, "gone at $at") }
     }
 

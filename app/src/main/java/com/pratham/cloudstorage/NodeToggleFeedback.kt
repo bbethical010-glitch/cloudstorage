@@ -11,6 +11,10 @@ object NodeToggleFeedback {
     /** What a tap shows at once: stopping when the cloud is on, starting otherwise. */
     fun pendingFor(isRunning: Boolean): NodeStatus = if (isRunning) NodeStatus.STOPPING else NodeStatus.STARTING
 
+    /** What to show when the app turned the cloud on by itself; null when the service already says how it is. */
+    fun whenItStartsItself(started: Boolean, actual: NodeStatus): NodeStatus? =
+        if (started && (actual == NodeStatus.STOPPED || actual == NodeStatus.ERROR)) NodeStatus.STARTING else null
+
     /** The UI flags for a status, exactly as the service's own reports set them. */
     data class Flags(val starting: Boolean, val running: Boolean)
 

@@ -61,4 +61,9 @@ class NodeAutoStartTest {
             .substringAfter("NodeStatus.STOPPED -> {").substringBefore("NodeStatus.ERROR -> {")
         assertFalse("a new process starts as STOPPED", stopped.contains("node_was_running"))
     }
+
+    @Test fun `opening the app shows the cloud as waking up before the service reports`() {
+        val resume = File("src/main/java/com/pratham/cloudstorage/MainActivity.kt").readText().substringAfter("override fun onResume()").substringBefore("override fun ")
+        assertTrue(resume.contains("whenItStartsItself(NodeAutoStart.startIfWanted(") && resume.contains("showPendingNodeStatus(it)"))
+    }
 }

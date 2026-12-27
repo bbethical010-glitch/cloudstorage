@@ -9,7 +9,11 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -70,6 +74,18 @@ private fun SystemBarAppearance(colors: GraphiteColors) {
             isAppearanceLightNavigationBars = !colors.isDark
         }
     }
+}
+
+/** While it is on screen, the strip behind the clock has this colour. From Android 15 the screen itself is drawn there. */
+@Composable
+internal fun StatusBarGround(color: Color) {
+    if (LocalInspectionMode.current || Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+    val window = LocalContext.current.findActivity()?.window ?: return
+    val usual by rememberUpdatedState(GraphiteTheme.colors.bg)
+    @Suppress("DEPRECATION")
+    SideEffect { window.statusBarColor = color.toArgb() }
+    @Suppress("DEPRECATION")
+    DisposableEffect(window) { onDispose { window.statusBarColor = usual.toArgb() } }
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

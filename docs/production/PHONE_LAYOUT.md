@@ -42,7 +42,7 @@ Mockup: [phone-turned-off.html](../design/redesign/v2/phone-turned-off.html), ap
 app runs after that, so it can't restart or warn; it tells the person the next time they open it. The code is `StoppedByPhone.kt` and `BackgroundUseV2.kt`.
 
 - **Who did it** comes from Android's record of the app's last stops (Android 11 and later). Only names that were seen doing it count, for now `com.vivo.abe`. "Force stop" by a person and an update give the same
-  reason, so an unknown name says nothing. It counts only if the cloud was on. The first look after installing only sets a mark, so old stops are not brought up.
+  reason, so an unknown name says nothing. It counts only if the cloud was on. The first look begins at the time of the last install or update, so older stops are not brought up, but one between the update and the first look at Home is.
 - **Home:** one card for each stop, kept until it is answered: "Stop this from happening", "Not now" or a report. "Your cloud is on again" is said only when it can be reached. If the person had said that the
   setting is made, the card says "again" and asks to check it.
 - **Keep your cloud on:** the way through the phone's settings in their own words, read on the V2025. The page itself opens only for the phone's own apps, so Enablit opens the Battery page before it.
@@ -57,5 +57,8 @@ Owner request: like the computer app, the phone app opens with one thing to do w
 - `ui_v2/screens/OpeningScreenV2.kt`: the weather, one sentence, "Turn on my cloud" and the drive on its cable (`components/DriveOnGround.kt`, one drawing for both apps). `rememberOpening` decides when it is up.
 - **Past it:** "Look around first" (or "Open the app anyway" when something is wrong). That lasts until the cloud was on again; then turning it off brings the screen back. Turning on from inside stays on the page.
 - **Not in the way:** another device's files, signing in there, a scanned code, a file being looked at, and any page but Home. A cloud that stops while one of those is open changes nothing on the screen. Setup lies over it.
+- **The start-up screen before it** (the word "enablit"): 1.5 s to be written, 0.7 s whole, then the word goes and the page comes after it. The computer app has the same. The way in waits for it.
+- **The button** is red from its first frame, also while the cloud is still stopping. A tap then counts, and the cloud turns on as soon as it can.
 - **The way in:** "Your cloud is on!" for 0.9 s, then the weather flies to its card, the page appears from the top down and the tabs follow one by one (1.5 s). With "Remove animations" the change is instant.
-- A missing drive and a failed start show there too, with what to do and "Report this problem". The one notice of Home (an update, a connection fault, a cloud that the phone turned off) shows there as well.
+- A missing drive and a failed start show there too, with what to do and "Report this problem". The one notice of Home (an update, a cloud that the phone turned off) shows there as well, but nothing new comes in while the cloud turns on: Home says it a moment later.
+- **A cloud that comes back by itself** when the app is opened shows "Waking up…" at once, before the service reports.

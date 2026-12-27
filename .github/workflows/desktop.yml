@@ -25,7 +25,7 @@ jobs:
           - os: windows-latest # x64
             installer: windows-x64.msi
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -44,7 +44,7 @@ jobs:
         run: |
           # Tests that hang say where: what every thread waits for, twice, and then they end instead of using up the job's time.
           (
-            sleep 1920
+            sleep 2700 # Windows needs about 29 minutes, on a slow machine more than 32.
             for p in $(jcmd | awk '/GradleWorkerMain/ {print $1}'); do
               jstack -l "$p"; sleep 5; jstack -l "$p"
               if [ "$RUNNER_OS" = "Windows" ]; then taskkill //F //PID "$p"; else kill -9 "$p"; fi

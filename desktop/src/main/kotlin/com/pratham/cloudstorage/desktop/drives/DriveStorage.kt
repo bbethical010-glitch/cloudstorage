@@ -83,7 +83,9 @@ class DriveStorage(
             }
         if (!HostedDrive.sameSpelling(real, path)) return null
         val kind = attributes(path) ?: return null
-        return if (kind.isSymbolicLink || kind.isOther || !sameVolume(path, place)) null else path
+        // It can go away between two looks at it, as when an unfinished upload is tidied up.
+        val here = try { sameVolume(path, place) } catch (_: NoSuchFileException) { place(); return null }
+        return if (kind.isSymbolicLink || kind.isOther || !here) null else path
     }
 
     /** Where [names] would be. Not checked against what is there: use [locate] for that. */
