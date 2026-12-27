@@ -6,6 +6,8 @@ import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +43,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -57,6 +60,7 @@ import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.DriveInfo
 import com.pratham.cloudstorage.ui_v2.components.DriveLamp
 import com.pratham.cloudstorage.ui_v2.components.DriveOnGround
+import com.pratham.cloudstorage.ui_v2.components.Boot
 import com.pratham.cloudstorage.ui_v2.components.ReportProblemLink
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
@@ -67,6 +71,7 @@ import com.pratham.cloudstorage.ui_v2.components.weather.rememberReduceMotion
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
+import com.pratham.cloudstorage.ui_v2.theme.StatusBarGround
 import kotlinx.coroutines.delay
 
 /*
@@ -96,7 +101,7 @@ class Opening(up: Boolean) {
     internal fun piece(from: Int, lasts: Int, easing: Easing): Float =
         ((ms - from) / lasts).coerceIn(0f, 1f).let { if (it <= 0f) 0f else if (it >= 1f) 1f else easing.transform(it) }
 
-    companion object { const val AWAKE_MS = 900L; const val ARRIVES_MS = 1_500; const val LEAVES_MS = 900; const val FLIES_MS = 800 }
+    companion object { const val AWAKE_MS = 900L; const val ARRIVES_MS = 1_500; const val LEAVES_MS = 900; const val FLIES_MS = 800; const val SEEN_MS = 1_000 }
 }
 
 val LocalOpening = staticCompositionLocalOf { Opening(false) }
@@ -104,9 +109,10 @@ val LocalOpening = staticCompositionLocalOf { Opening(false) }
 /**
  * Follows the cloud. [off]: it is off, or going off. [aside]: something else is open or asked for, such as another
  * device or a scanned code, and the opening screen would only be in the way. [setup] lies over all of it.
+ * [covered]: the start-up screen is still up, and the way in waits for it.
  */
 @Composable
-fun rememberOpening(running: Boolean, off: Boolean, aside: Boolean, setup: Boolean): Pair<Opening, () -> Unit> {
+fun rememberOpening(running: Boolean, off: Boolean, aside: Boolean, setup: Boolean, covered: Boolean = false): Pair<Opening, () -> Unit> {
     var past by rememberSaveable { mutableStateOf(false) }
     var saved by rememberSaveable { mutableStateOf(!running) }
     val opening = remember { Opening(saved && !aside && !running) }
@@ -114,7 +120,7 @@ fun rememberOpening(running: Boolean, off: Boolean, aside: Boolean, setup: Boole
     // Past it until the cloud was on again; then turning it off brings the opening screen back.
     LaunchedEffect(running, aside) { if (running) past = false else if (aside) past = true }
     val inside = running || past || aside
-    LaunchedEffect(inside, off, setup) {
+    LaunchedEffect(inside, off, setup, covered) {
         suspend fun go(way: Opening.Way, lasts: Int) {
             if (still) return
             opening.ms = 0f; opening.way = way
@@ -122,7 +128,7 @@ fun rememberOpening(running: Boolean, off: Boolean, aside: Boolean, setup: Boole
         }
         when {
             setup -> { opening.up = !running; saved = opening.up }
-            inside && opening.up -> {
+            inside && opening.up -> if (!covered) {
                 saved = false
                 if (running && !past && !aside) try { opening.awake = true; delay(Opening.AWAKE_MS) } finally { opening.awake = false }
                 opening.way = if (still || aside) Opening.Way.NONE else Opening.Way.ARRIVING; opening.up = false
@@ -166,6 +172,8 @@ fun Modifier.weatherPlace(): Modifier {
 @Composable
 fun OpeningScreenV2(
     opening: Opening,
+    /** The start-up screen still lies over it. */
+    covered: Boolean,
     weather: WeatherState,
     drive: DriveInfo?,
     /** The tap was heard and the cloud is still on its way off or on. */
@@ -183,7 +191,11 @@ fun OpeningScreenV2(
     val still = rememberReduceMotion()
     val gone = weather == WeatherState.NoFolder
     // Anything a running cloud can be is "on" here: the app arrives and Home says the rest.
-    val shown = when { opening.awake || opening.way == Opening.Way.ARRIVING && weather !in RESTS -> WeatherState.On; weather in RESTS || weather == WeatherState.Starting -> weather; else -> WeatherState.Starting }
+    // Tapped while the cloud is still on its way off: it turns on as soon as it can, and the screen says so at once.
+    // A second tap while it is on its way on is nothing: it would turn the cloud off again.
+    var wanted by remember { mutableStateOf(false) }
+    LaunchedEffect(wanted, busy) { if (wanted && !busy) { wanted = false; if (weather in RESTS) onTurnOn() } }
+    val shown = when { wanted && weather == WeatherState.Off -> WeatherState.Starting; opening.awake || opening.way == Opening.Way.ARRIVING && weather !in RESTS -> WeatherState.On; weather in RESTS || weather == WeatherState.Starting -> weather; else -> WeatherState.Starting }
     val sky by animateColorAsState(when (shown) { WeatherState.On -> c.tintBlue; WeatherState.Starting -> c.tintMustard; WeatherState.Needs, WeatherState.NoFolder -> c.tintRed; else -> c.tintViolet },
         tween(if (still) 0 else 700, easing = FastOutSlowInEasing), label = "sky")
     val name = drive?.name ?: "your drive"
@@ -195,9 +207,14 @@ fun OpeningScreenV2(
         else -> shown.line to "Turn it on to open $name from anywhere."
     }
     val clear = when (opening.way) { Opening.Way.NONE -> 1f; Opening.Way.ARRIVING -> 1 - opening.piece(0, 600, FastOutSlowInEasing); Opening.Way.LEAVING -> opening.piece(80, 460, FastOutSlowInEasing) }
-    // On its way out it is only a picture: the app under it can be used at once.
+    // The strip behind the clock comes with the page, as the start-up screen fades.
+    val bared by animateFloatAsState(if (covered) 0f else 1f, if (still) snap() else tween(Boot.FADES_MS, delayMillis = Boot.WORD_GOES_MS - 50), label = "bared")
+    StatusBarGround(sky.copy(alpha = clear * bared).compositeOver(c.bg))
+    // On its way out it is only a picture. The app under it can be used as soon as it can be seen: a tap that was
+    // meant for this screen must not open something there.
     val picture = opening.way == Opening.Way.ARRIVING
-    BoxWithConstraints(Modifier.fillMaxSize().background(sky.copy(alpha = clear)).then(if (picture) Modifier.clearAndSetSemantics { } else Modifier.pointerInput(Unit) { })) {
+    val seen = picture && opening.ms >= Opening.SEEN_MS
+    BoxWithConstraints(Modifier.fillMaxSize().background(sky.copy(alpha = clear)).then(if (picture) Modifier.clearAndSetSemantics { } else Modifier).then(if (seen) Modifier else Modifier.pointerInput(Unit) { })) {
         val high = maxHeight
         // On its side there is only room for the words.
         val flat = high < 480.dp
@@ -243,7 +260,7 @@ fun OpeningScreenV2(
                         ReportProblemLink(AppProblem(WeatherState.NoFolder.line, "STORAGE_GONE"))
                     }
                     else -> if (!said || shown != WeatherState.Needs) {
-                        GButton(if (shown == WeatherState.Needs) "Try again" else "Turn on my cloud", onTurnOn, Modifier.padding(end = 3.dp, bottom = 3.dp), style = GButtonStyle.Primary, icon = Lucide.Power, enabled = !busy, fullWidth = true)
+                        GButton(if (shown == WeatherState.Needs) "Try again" else "Turn on my cloud", { if (!busy) onTurnOn() else if (weather == WeatherState.Off) wanted = true }, Modifier.padding(end = 3.dp, bottom = 3.dp), style = GButtonStyle.Primary, icon = Lucide.Power, fullWidth = true)
                         if (shown == WeatherState.Needs) ReportProblemLink(AppProblem(WeatherState.Needs.line, "CLOUD_NOT_RUNNING"))
                     }
                 }

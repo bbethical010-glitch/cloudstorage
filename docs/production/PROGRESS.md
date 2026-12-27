@@ -4,6 +4,10 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-27 — What the V2025 showed, branch `fix/phone-test-1227` (owner request).** Faults around the opening screen, a longer start-up animation in both apps, and a file that goes away while the computer app looks at it: [PHONE_LAYOUT](PHONE_LAYOUT.md).
+  - **Now:** built and tested on a Mac, and tried on the V2025. No version was raised or published. Session [`session/20261227_175804/`](../../session/20261227_175804/).
+  - **Next:** the message after a real stop by vivo (P1), and what is left of P2 to P5 and L2 to L6 in the [ledger](DEVICE_TEST_LEDGER.md).
+  - **Evidence:** see the session notes. Not run: a real stop by vivo, Windows with a person.
 - **2026-12-27 — Opening screen, looking around, titles and names, branch `feat/look-around-and-names` (owner request, six points).** The phone opens with one thing to do while the cloud is off; both apps have a way past it; connections to other devices don't need the own cloud; devices have names; the computer's invitation says Viewer, Contributor and Manager with what each may do; its Settings link is an icon.
   - **Now:** built and tested on a Mac. No version was raised or published. Session [`session/20261227_040416/`](../../session/20261227_040416/).
   - **Next:** the checks L1 to L6 in the [ledger](DEVICE_TEST_LEDGER.md).

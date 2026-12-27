@@ -1882,3 +1882,41 @@ How it works: [PHONE_LAYOUT](PHONE_LAYOUT.md#the-opening-screen-2026-12-27-branc
 - L4: Mac and Windows: past the start screen and back, the settings icon, "Show in Finder" and "Show in File Explorer".
 - L5: two devices: a large file is saved from the other one while this one's cloud is turned off. Phone and computer.
 - L6: a device is given a name: a browser, a phone and a computer that are signed in there show it, one that renamed it itself keeps its own.
+
+### Results on the V2025, 2026-12-27, 15:11 to 15:33 (test build of `main` `99b9a79ad`, over Wi-Fi)
+
+Data kept, no crash, the cloud online by itself after the update. No setting and no name was changed.
+
+| Check | Result |
+|---|---|
+| L1, off and on, the way in | PASS, seen frame by frame. The way out was only seen at its end |
+| L1, app opened while the cloud was on | Two fresh starts went to Home in about 6 s. Once, after a real stop by vivo, the opening screen said "Your cloud is resting" for some seconds while the cloud was already starting: R1 |
+| L2, "Look around first", all tabs, turning on from Home | PASS. Not run: a scanned code, turning the phone, TalkBack |
+| P1, the message after a real stop | Not seen yet. vivo stopped the app at 03:35 (older build) and at 15:14:56, three minutes after the update with the phone locked. The second one was not told: R2 |
+| P3, "Open Battery" | Opens the phone's settings and leads back. Whether the right entry is on that page was not looked at |
+| P5 | `am force-stop` and the update show no card. "Force stop" pressed in the settings: not run |
+| Screen off, cloud on, 9 minutes | Not stopped. Proves little |
+
+Found, and fixed the same day on `fix/phone-test-1227`:
+
+- R1: while the cloud starts by itself, the opening screen offers "Turn on my cloud". It should say "Waking up…" from the first moment.
+- R2: a stop between the update and the first time Home is shown is lost, because the first look sets the mark to that moment. The time of the update would be the right mark.
+- R3: turning on from the opening screen shows the card "Enablit online is waking up" for about 0.2 s, and everything jumps.
+- R4: the strip behind the clock stays cream on the coloured opening screen (seen on Android 13).
+
+Checked again on the V2025 with the fixes, the same day, 15:51 to 15:57, starts and off and on recorded:
+
+- R1 PASS: three starts, none said "resting" while the cloud was coming back; opened with the cloud off, it says so at once.
+- R2: only by tests. This phone had its mark already, and a stop by vivo can't be forced.
+- R3 PASS: nothing comes in between while the cloud turns on. L1's way out was seen too: the weather flies back smoothly.
+- R4 PASS. The first version of the fix coloured the strip already during the start-up screen; corrected and seen.
+- The cloud needed up to 29 s to be reachable. The phone's log shows a request of 8.5 s and one that timed out, while the online service answered another device in 0.2 s: its connection, not the change.
+
+The owner's two remarks after using that build, changed and seen on the V2025 the same day, 16:07 to 16:08 (recorded):
+
+- "The opening animation is too fast": the word now takes 1.5 s to be written, stays whole for 0.7 s, goes, and then the
+  page comes. Counted in drawn frames, so a slow start takes nothing away. PASS, with the cloud off and on.
+- "The button stays colourless at first": it was switched off while the cloud was still stopping. Now it is red from its
+  first frame, and a tap in that moment counts and turns the cloud on as soon as it can. Colour PASS; the early tap by test.
+- Found while trying it: a late tap, meant for the opening screen, opened "Connect to a device" on Home, which was still
+  coming in. Home now takes taps only once it can be seen. PASS: three quick taps turned the cloud on and opened nothing.

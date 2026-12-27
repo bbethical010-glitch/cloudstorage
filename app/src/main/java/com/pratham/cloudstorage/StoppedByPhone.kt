@@ -39,12 +39,13 @@ internal object StoppedByPhone {
 
     /**
      * The stop the person has not answered yet, or null. Needs Android 11; older ones don't say who stopped an app.
-     * The first look only sets the mark, so that an old stop is not brought up after an update of Enablit.
+     * The first look begins at the time this version was installed: older stops are not brought up after an update of
+     * Enablit, but one that came before the person ever saw Home is (V2025, 2026-12-27: three minutes after the update).
      */
     @Synchronized
     fun find(context: Context, now: Long = System.currentTimeMillis()): Stop? {
         val prefs = prefs(context)
-        if (!prefs.contains(LOOKED_UNTIL)) { prefs.edit().putLong(LOOKED_UNTIL, now).apply(); return null }
+        if (!prefs.contains(LOOKED_UNTIL)) prefs.edit().putLong(LOOKED_UNTIL, installedAt(context)?.coerceAtMost(now) ?: now).apply()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val looked = prefs.getLong(LOOKED_UNTIL, now)
             val newest = runCatching {
@@ -64,6 +65,10 @@ internal object StoppedByPhone {
         }
         return if (prefs.contains(AT)) Stop(prefs.getLong(AT, 0), prefs.getBoolean(AGAIN, false)) else null
     }
+
+    @Suppress("DEPRECATION")
+    private fun installedAt(context: Context): Long? = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime }
+        .onFailure { DebugEventLogger.failure("PHONE_STOP_INSTALLED_AT", it) }.getOrNull()?.takeIf { it > 0 }
 
     fun answered(context: Context) = prefs(context).edit().remove(AT).remove(AGAIN).apply()
 

@@ -37,4 +37,11 @@ class NodeToggleFeedbackTest {
         // The service is genuinely still starting: leave it.
         assertNull(NodeToggleFeedback.resyncTo(NodeStatus.STARTING, NodeStatus.STARTING, NodeStatus.STARTING))
     }
+
+    @Test fun aCloudThatStartsItselfIsShownAsStartingAtOnce() {
+        assertEquals(NodeStatus.STARTING, NodeToggleFeedback.whenItStartsItself(true, NodeStatus.STOPPED))
+        assertEquals(NodeStatus.STARTING, NodeToggleFeedback.whenItStartsItself(true, NodeStatus.ERROR))
+        assertEquals("the service knows better", null, NodeToggleFeedback.whenItStartsItself(true, NodeStatus.ACTIVE))
+        assertEquals(null, NodeToggleFeedback.whenItStartsItself(false, NodeStatus.STOPPED))
+    }
 }

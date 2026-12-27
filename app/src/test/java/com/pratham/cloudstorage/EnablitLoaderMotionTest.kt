@@ -65,4 +65,11 @@ class EnablitLoaderMotionTest {
         val wrapped = EnablitLoaderMotion.visibleRanges(floatArrayOf(270f, 90f), 30f)
         assertEquals(listOf(330f..360f, 0f..240f), wrapped)
     }
+
+    @Test
+    fun drawnInOnceTheRingStartsEmptyAndEndsWhole() {
+        assertArrayEquals(floatArrayOf(0f, 360f), EnablitLoaderMotion.ringDrawnIn(0f), eps)
+        assertArrayEquals(floatArrayOf(360f, 0f), EnablitLoaderMotion.ringDrawnIn(1f), eps)
+        assertEquals(360f, EnablitLoaderMotion.visibleRanges(EnablitLoaderMotion.ringDrawnIn(1f), -270f).sumOf { (it.endInclusive - it.start).toDouble() }.toFloat(), 0.01f)
+    }
 }

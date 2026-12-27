@@ -196,11 +196,14 @@ fun MainAppContainerV2(
     // Named in reports, so it is known where a problem was met.
     val inSetup = setupActive || selectedUri == null || !hasOwnerAccount
     // While the cloud is off, the app opens with one thing to do; the tabs come with the cloud, or for whoever looks around first.
+    // Saved, so turning the phone or opening a join link in the running app does not play the start-up screen again.
+    var bootDone by rememberSaveable { mutableStateOf(false) }
     val (opening, lookAround) = rememberOpening(
         running = isNodeRunning,
         off = !isNodeRunning && uiState.hostLifecycle !in setOf(HostLifecycleUiState.STARTING, HostLifecycleUiState.INITIALIZING),
         aside = currentTab != AppTabV2.Host || devices.signIn != null || pendingJoinNodeId != null || viewingPath != null,
         setup = inSetup,
+        covered = !bootDone,
     )
     val screenName = when {
         inSetup -> "Setup"
@@ -391,6 +394,7 @@ fun MainAppContainerV2(
         val sky = uiState.weatherState(hostStatusText(isNodeRunning, isNodeStarting, tunnelStatus).reachability, deviceOnline)
         if (!inSetup && (opening.up || opening.way == Opening.Way.ARRIVING)) OpeningScreenV2(
             opening = opening,
+            covered = !bootDone,
             weather = sky,
             drive = library.drive ?: selectedUri?.let { com.pratham.cloudstorage.DriveInfo(storageFolderLabel(it.lastPathSegment), false, null, 0, 0) },
             busy = isNodeStarting,
@@ -399,7 +403,7 @@ fun MainAppContainerV2(
             onLookAround = lookAround,
             onLookAgain = { onRefreshFiles(); phoneActions.readAgain() },
             onSelectFolder = onSelectFolder,
-            notice = { OneNotice(isNodeRunning, sky == WeatherState.On || sky == WeatherState.Busy, { openPage(MorePage.Advanced) }, { openPage(MorePage.KeepRunning) }, { openPage(MorePage.BackgroundUse) }, updateOffer) },
+            notice = { OpeningNotice(resting = !isNodeRunning && !isNodeStarting, { openPage(MorePage.Advanced) }, { openPage(MorePage.KeepRunning) }, { openPage(MorePage.BackgroundUse) }, updateOffer) },
         )
 
         viewingPath?.let { path ->
@@ -494,9 +498,7 @@ fun MainAppContainerV2(
             )
         }
 
-        // Start-up screen, over the first screen while it builds. Saved, so turning the phone or opening a
-        // join link in the running app does not play it again.
-        var bootDone by rememberSaveable { mutableStateOf(false) }
+        // Start-up screen, over the first screen while it builds.
         com.pratham.cloudstorage.ui_v2.components.BootScreenV2(visible = !bootDone, onDone = { bootDone = true })
     } }
 }

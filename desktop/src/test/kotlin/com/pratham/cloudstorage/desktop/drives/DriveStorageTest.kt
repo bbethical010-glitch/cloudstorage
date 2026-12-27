@@ -199,6 +199,13 @@ class DriveStorageTest {
         assertTrue(restarted.discardStaged(identity, path("film.mp4"))); assertEquals(emptyList(), drive.mount.list()!!.toList())
     }
 
+    /** Seen once in a full run: tidying up took the file away between two looks at it. It is "not there", not an error. */
+    @Test fun aFileThatGoesAwayWhileItIsLookedAtIsNotThere() {
+        val drive = drive(); val file = File(drive.mount, "a.txt"); val until = System.nanoTime() + 1_500_000_000
+        val other = kotlin.concurrent.thread { while (System.nanoTime() < until) { file.writeText("x"); file.delete() } }
+        try { while (System.nanoTime() < until) drive.storage.entry(path("a.txt")) } finally { other.join() }
+    }
+
     @Test fun anotherDriveInTheSamePlaceIsNotServed() {
         val drive = drive(); File(drive.mount, "mine.txt").writeText("mine")
         val other = File(drive.mount.parentFile, "other").apply { mkdir() }; File(other, "theirs.txt").writeText("theirs")

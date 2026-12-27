@@ -512,7 +512,11 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { ControlPlane.checkVersion(this@MainActivity) }
         appUpdater.onAppInFront(ControlPlane.updateRequired(this), updateLauncher)
         // In front of the user, so Android allows starting the service. No-op while it runs or after a stop by hand.
-        NodeAutoStart.startIfWanted(this, "app_opened")
+        // The service reports a moment later; until then the screen would say that the cloud is off and offer to turn it on.
+        NodeToggleFeedback.whenItStartsItself(NodeAutoStart.startIfWanted(this, "app_opened"), UploadNotificationManager.nodeStatus.value)?.let {
+            pendingHostOperation = AndroidOperationV2.HOST_START
+            showPendingNodeStatus(it)
+        }
         val selected = selectedUriState.value
         storageGrantValidState.value = selected?.let(::isUriPermissionValid) == true
         // Quietly: what was on screen stays there. NativeFilesViewModel starts over by itself when the folder changes.

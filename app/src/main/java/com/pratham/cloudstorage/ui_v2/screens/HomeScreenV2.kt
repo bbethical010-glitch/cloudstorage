@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -245,6 +246,17 @@ internal fun OneNotice(isNodeRunning: Boolean, withinReach: Boolean, onOpenSetti
         isNodeRunning && autoLaunchToDo(context) -> NoticeRow("It won't start after a restart", onKeepRunning)
         updateOffer != null -> UpdateAvailableCardV2(updateOffer)
     }
+}
+
+/**
+ * The same on the opening screen, once the cloud was seen resting there. While the cloud turns on, nothing new may come
+ * in between: the first tries to connect would flash up as a fault, and Home says everything a moment later.
+ */
+@Composable
+internal fun OpeningNotice(resting: Boolean, onOpenSettings: () -> Unit, onKeepRunning: () -> Unit, onKeepCloudOn: () -> Unit, updateOffer: UpdateOfferV2?) {
+    var rested by remember { mutableStateOf(resting) }
+    if (resting && !rested) SideEffect { rested = true }
+    if (rested) OneNotice(isNodeRunning = false, withinReach = false, onOpenSettings, onKeepRunning, onKeepCloudOn, updateOffer)
 }
 
 @Composable

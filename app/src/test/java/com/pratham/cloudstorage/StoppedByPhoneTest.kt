@@ -53,6 +53,20 @@ class StoppedByPhoneTest {
         assertNull(StoppedByPhone.find(context, now = 6_000))
     }
 
+    @Test fun aStopAfterTheUpdateIsToldThoughNobodyHadLookedYet() {
+        shadowOf(context.packageManager).getInternalMutablePackageInfo(context.packageName).lastUpdateTime = 3_000
+        stopped(at = 2_000); stopped(at = 4_000)
+        assertEquals("the one before the update stays unsaid", StoppedByPhone.Stop(4_000, again = false), StoppedByPhone.find(context, now = 5_000))
+        StoppedByPhone.answered(context)
+        assertNull(StoppedByPhone.find(context, now = 6_000))
+    }
+
+    @Test fun anOldStopStaysUnsaidAfterAnUpdateWithItsTime() {
+        shadowOf(context.packageManager).getInternalMutablePackageInfo(context.packageName).lastUpdateTime = 3_000
+        stopped(at = 2_000)
+        assertNull(StoppedByPhone.find(context, now = 5_000))
+    }
+
     @Test fun aStopIsToldUntilItIsAnsweredAndOnlyOnce() {
         StoppedByPhone.find(context, now = 1_000)
         stopped(at = 2_000)

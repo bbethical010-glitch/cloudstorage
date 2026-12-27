@@ -12,10 +12,12 @@ package com.pratham.cloudstorage.ui_v2.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -44,6 +46,7 @@ import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
@@ -87,6 +90,9 @@ internal object EnablitLoaderMotion {
 
     /** `dashOffset`: 365 → 5, linear. */
     fun dashOffset(f: Float): Float = 365f - 360f * f
+
+    /** The ring while the word draws itself in once: it closes as it turns, and is whole at the end. */
+    fun ringDrawnIn(p: Float): FloatArray = floatArrayOf(PATTERN * p, PATTERN * (1 - p))
 
     /** `spin`: 270° turns, each eased over 1 s and then held for 1 s, across the 8 s cycle. */
     fun spinDegrees(s: Float): Float {
@@ -187,6 +193,8 @@ fun EnablitLoader(
     modifier: Modifier = Modifier,
     still: Boolean = rememberReduceMotion(),
     startMs: Int = 1_000,
+    /** 0 to 1: the word draws itself in once and then stays whole, instead of the endless loop. */
+    drawnIn: (() -> Float)? = null,
 ) {
     val colors = GraphiteTheme.colors
     val word = remember { buildWord() }
@@ -201,7 +209,7 @@ fun EnablitLoader(
         )
     }
     val dotColor = colors.primary
-    val clock = if (still) null else {
+    val clock = if (still || drawnIn != null) null else {
         val t by rememberInfiniteTransition(label = "enablit-loader").animateFloat(
             initialValue = 0f,
             targetValue = EnablitLoaderMotion.SPIN_MS.toFloat(),
@@ -221,7 +229,8 @@ fun EnablitLoader(
         val k = size.width / WORD_WIDTH
         withTransform({ scale(k, k, pivot = Offset.Zero) }) {
             val ms = clock?.let { (it + startMs) % EnablitLoaderMotion.SPIN_MS }
-            word.forEach { piece -> drawPiece(piece, brushes.getValue(piece.tone), ms) }
+            val p = if (still) null else drawnIn?.invoke()?.takeIf { it < 1f }
+            word.forEach { piece -> if (p != null) drawPieceIn(piece, brushes.getValue(piece.tone), p) else drawPiece(piece, brushes.getValue(piece.tone), ms) }
             drawRect(dotColor, topLeft = I_DOT.first, size = I_DOT.second)
         }
     }
@@ -238,7 +247,17 @@ private fun DrawScope.drawPiece(piece: Piece, brush: Brush, ms: Float?) {
         // Turning a clockwise ring by θ° moves its dashes θ units along it (pathLength 360 = one turn).
         EnablitLoaderMotion.dashOffset(f) - EnablitLoaderMotion.spinDegrees(ms / EnablitLoaderMotion.SPIN_MS)
     } else EnablitLoaderMotion.dashOffset(f)
-    val pattern = if (piece.spin) EnablitLoaderMotion.ringDash(f) else EnablitLoaderMotion.letterDash(f)
+    drawDashes(piece, brush, stroke, if (piece.spin) EnablitLoaderMotion.ringDash(f) else EnablitLoaderMotion.letterDash(f), shift)
+}
+
+/** The second half of the letters' cycle, from nothing to the whole word. */
+private fun DrawScope.drawPieceIn(piece: Piece, brush: Brush, p: Float) {
+    val stroke = Stroke(width = piece.width, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    if (piece.spin) drawDashes(piece, brush, stroke, EnablitLoaderMotion.ringDrawnIn(p), -270f * p)
+    else (0.5f + p / 2).let { drawDashes(piece, brush, stroke, EnablitLoaderMotion.letterDash(it), EnablitLoaderMotion.dashOffset(it)) }
+}
+
+private fun DrawScope.drawDashes(piece: Piece, brush: Brush, stroke: Stroke, pattern: FloatArray, shift: Float) {
     val path = Path()
     EnablitLoaderMotion.visibleRanges(pattern, shift).forEach { r ->
         if (r.endInclusive - r.start < 0.05f) {
@@ -248,19 +267,25 @@ private fun DrawScope.drawPiece(piece: Piece, brush: Brush, ms: Float?) {
     drawPath(path, brush, style = stroke)
 }
 
+/** How long the start-up screen takes. The owner found 1.2 s and a quick fade too short to notice (2026-12-27). */
+internal object Boot { const val DRAWS_MS = 1_500; const val HOLDS_MS = 700L; const val STILL_MS = 1_500L; const val WORD_GOES_MS = 300; const val FADES_MS = 600 }
+
 /**
  * The start-up screen: the Enablit loader on the app background, over the first screen while it builds. It draws
- * the word in once, then fades. A tap skips it.
+ * the word in once and shows it whole for a moment. Then the word goes, and after it the page comes. A tap skips it.
  */
 @Composable
 fun BootScreenV2(visible: Boolean, onDone: () -> Unit) {
     val still = rememberReduceMotion()
+    val drawn = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        // One draw-in (1 s from the empty point of the cycle) plus a short look at the finished word.
-        delay(if (still) 700L else 1_150L)
+        // Counted in frames that were drawn, so a slow start of the app takes nothing away from it.
+        if (still) delay(Boot.STILL_MS) else { drawn.animateTo(1f, tween(Boot.DRAWS_MS, easing = LinearEasing)); delay(Boot.HOLDS_MS) }
         onDone()
     }
-    AnimatedVisibility(visible = visible, enter = EnterTransition.None, exit = fadeOut(tween(350))) {
+    // Never two texts on top of each other.
+    val word by animateFloatAsState(if (visible) 1f else 0f, tween(if (still) 0 else Boot.WORD_GOES_MS), label = "word")
+    AnimatedVisibility(visible = visible, enter = EnterTransition.None, exit = fadeOut(tween(Boot.FADES_MS, delayMillis = Boot.WORD_GOES_MS - 50))) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -269,7 +294,7 @@ fun BootScreenV2(visible: Boolean, onDone: () -> Unit) {
                 .semantics { contentDescription = "Enablit is starting" },
             contentAlignment = Alignment.Center,
         ) {
-            EnablitLoader(still = still)
+            EnablitLoader(Modifier.graphicsLayer { alpha = word }, still = still, drawnIn = { drawn.value })
         }
     }
 }
