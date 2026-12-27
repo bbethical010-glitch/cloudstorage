@@ -229,7 +229,7 @@ fun HomeScreenV2(
 
 /** What needs the person most, and only that. What keeps the link from working comes before advice. */
 @Composable
-private fun OneNotice(isNodeRunning: Boolean, withinReach: Boolean, onOpenSettings: (() -> Unit)?, onKeepRunning: () -> Unit, onKeepCloudOn: () -> Unit, updateOffer: UpdateOfferV2?) {
+internal fun OneNotice(isNodeRunning: Boolean, withinReach: Boolean, onOpenSettings: (() -> Unit)?, onKeepRunning: () -> Unit, onKeepCloudOn: () -> Unit, updateOffer: UpdateOfferV2?) {
     val context = LocalContext.current
     val control = rememberControlNotice()
     val issue = rememberConnectionIssue(isNodeRunning)

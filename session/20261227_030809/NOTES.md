@@ -15,3 +15,9 @@ Branch `feat/stopped-by-phone` from `main` `23d48999`. The owner asked for a moc
 - Debug and release builds, lint, and all 16 artifact checks pass. Secrets check: 0 problems.
 - New pictures compared with the mockup in light, dark and at double text size.
 - Not run: anything on a phone (P1 to P5 in the ledger).
+
+## Brought together with `main` after PR #91 (2026-12-27)
+
+- Conflicts in Home, More, two docs and the built web page; both features kept, the web page built again from the merged source.
+- The app now opens on the opening screen while the cloud is off, so the card shows there too, with "Stop this from happening", "Not now" and the report.
+- Found on the way: on a small phone with large text the words ran over the drawing of the drive. It is left out where the words need more than the screen.

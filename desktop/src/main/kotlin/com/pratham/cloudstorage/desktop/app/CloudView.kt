@@ -31,10 +31,15 @@ sealed interface Stage {
 /** The weather card on Home while the cloud is on. */
 enum class Face { ON, MOVING, RECONNECTING, NO_INTERNET, DRIVE_AWAY, FOLDER_GONE, REMOVED, ALMOST_REMOVED, NOT_ALLOWED,
     /** Decided by the operator of the service: a break for everyone, or this computer in particular. */
-    PAUSED, BLOCKED;
+    PAUSED, BLOCKED,
+    /** The cloud is off, and the person looks around the app. How the drive is then says [Stage]. */
+    OFF;
     val driveHere: Boolean get() = this in setOf(ON, MOVING, RECONNECTING, NO_INTERNET, PAUSED, BLOCKED)
     val linkWorks: Boolean get() = this == ON || this == MOVING
 }
+
+/** Whether the start screen stands aside: the files of other devices can be open or on their way while this computer's own cloud goes off. */
+fun staysInside(otherDeviceOpen: Boolean, moving: List<Moving>): Boolean = otherDeviceOpen || moving.any { it.other != null }
 
 /** Why the last try to turn it on ended. */
 enum class Trouble { KEY, KEY_GONE, FAILED }

@@ -1871,3 +1871,14 @@ How it works: [OTHER_DEVICES](OTHER_DEVICES.md), [DESKTOP_FILES](DESKTOP_FILES.m
 - W1: the installed 1.0.8 on a Mac and on Windows: "Report a problem", a few words, Send. The dashboard shows it with the right system.
 - W2: the same without internet; it arrives by itself once internet is back.
 - W3: on Windows, end the program with a real crash in native code. The next start asks once. (`hs_err_pid….log` is looked for in the folder the app runs in and in the temporary folder.)
+
+## Opening screen, looking around and names (2026-12-27, branch `feat/look-around-and-names`, DEFERRED_TESTS)
+
+How it works: [PHONE_LAYOUT](PHONE_LAYOUT.md#the-opening-screen-2026-12-27-branch-featlook-around-and-names), [OTHER_DEVICES](OTHER_DEVICES.md), [DESKTOP_DT4_APP](DESKTOP_DT4_APP.md).
+
+- L1: phone: open the app with the cloud off, turn it on, turn it off. The weather flies smoothly to its card and back; no flash of the opening screen when the app is opened while the cloud runs.
+- L2: phone: "Look around first", every tab, turn on from Home; a code scanned from the camera with the cloud off; turning the phone; TalkBack finds nothing under the opening screen.
+- L3: phone: the pen drive is pulled out with the app closed: the opening screen says so, "Look again" finds it once it is back.
+- L4: Mac and Windows: past the start screen and back, the settings icon, "Show in Finder" and "Show in File Explorer".
+- L5: two devices: a large file is saved from the other one while this one's cloud is turned off. Phone and computer.
+- L6: a device is given a name: a browser, a phone and a computer that are signed in there show it, one that renamed it itself keeps its own.

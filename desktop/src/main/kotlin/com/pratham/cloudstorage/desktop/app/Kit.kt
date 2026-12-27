@@ -140,13 +140,23 @@ fun Btn(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, kind: 
 }
 
 /** A button that is only a picture; [says] is for people who can't see it. */
+/** What a button without words is for, said when the pointer rests on it. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun Hint(says: String, modifier: Modifier, button: @Composable () -> Unit) {
+    val c = GraphiteTheme.colors
+    androidx.compose.foundation.TooltipArea({ Say(says, 14f, Modifier.clip(RoundedCornerShape(5.dp)).background(c.text).padding(10.dp, 5.dp), c.bg) }, modifier, content = button)
+}
+
 @Composable
 fun IconBtn(icon: ImageVector, says: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = GraphiteTheme.colors
     val source = remember { MutableInteractionSource() }; val hover by source.collectIsHoveredAsState()
     val shape = RoundedCornerShape(6.dp)
-    Box(modifier.focusLine(source, 6.dp).clip(shape).background(if (hover) c.surface2 else c.surface).border(outlined(), shape).press(source, onClick = onClick)
-        .semantics { contentDescription = says }.padding(11.dp, 11.dp)) { Ic(icon, 18.dp) }
+    Hint(says, modifier) {
+        Box(Modifier.focusLine(source, 6.dp).clip(shape).background(if (hover) c.surface2 else c.surface).border(outlined(), shape).press(source, onClick = onClick)
+            .semantics { contentDescription = says }.padding(11.dp, 11.dp)) { Ic(icon, 18.dp) }
+    }
 }
 
 @Composable

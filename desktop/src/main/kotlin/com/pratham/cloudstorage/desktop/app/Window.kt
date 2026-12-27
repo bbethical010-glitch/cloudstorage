@@ -207,7 +207,7 @@ private fun listenToSystem(window: TheWindow, model: AppModel) {
     val desktop = Desktop.getDesktop()
     // Quit from the app's menu, Cmd+Q, and logging out.
     if (desktop.isSupported(Desktop.Action.APP_QUIT_HANDLER)) desktop.setQuitHandler { _, answer ->
-        if (model.view.phase == Phase.ON && model.view.moving.isNotEmpty()) { answer.cancelQuit(); window.show(); model.quit() }
+        if (model.view.moving.isNotEmpty()) { answer.cancelQuit(); window.show(); model.quit() }
         else thread(name = "quit") { model.shutDown(); answer.performQuit() }
     }
     if (desktop.isSupported(Desktop.Action.APP_EVENT_REOPENED)) desktop.addAppEventListener(AppReopenedListener { window.show() })

@@ -192,8 +192,7 @@ internal class OtherDevices(
 
     private fun freeName(kind: OtherDevice.Kind, of: String?): String {
         val plain = if (of != null) "${of.take(28)}’s device" else if (kind == OtherDevice.Kind.PHONE) "Phone" else "Other device"
-        val taken = store.all().mapTo(HashSet()) { it.name.lowercase() }
-        return generateSequence(1) { it + 1 }.map { if (it == 1) plain else "$plain $it" }.first { it.lowercase() !in taken }
+        return store.free(plain)
     }
 
     suspend fun signIn(to: FarAsk.SignIn, user: String, password: String, called: String) {
@@ -205,7 +204,7 @@ internal class OtherDevices(
                 if (problem.kind == OtherCloudProblem.Kind.TOO_MANY_TRIES) throw Typed("Too many tries. Wait a few minutes, then try again.")
                 throw FarProblem(problem, name)
             }
-            store.signedIn(to.id, name, to.kind, address, given)
+            store.signedIn(to.id, name, to.kind, address, given, chosen = name != to.name)
         }
         DebugEventLogger.log("OTHER_DEVICE_SIGNED_IN kind=${to.kind}")
         online[to.id] = true; show()
@@ -254,17 +253,22 @@ internal class OtherDevices(
         return FarFiles.Trouble(words.title, words.why, way, AppProblem("Another device's files can't be shown", "OTHER_DEVICE_LIST ${far?.code ?: failure::class.simpleName}", happenedAt = System.currentTimeMillis(), screen = "other device"))
     }
 
-    /** Learns what drive the device has. Its files don't wait for it. */
+    private val heardAt = HashMap<String, Long>()
+    /** Learns what drive the device has and what it is called. Its files don't wait for it. */
     private fun describe(id: String) { scope.launch {
         try {
-            asking(id) { to -> to.cloud.drive()?.let { drive -> store.change(id) { it.copy(storage = drive.name.ifBlank { null }, pictures = drive.makesPictures) } } }
-            show()
+            asking(id) { to -> to.cloud.drive()?.let { drive -> store.heard(id, drive) } }
+            heardAt[id] = System.nanoTime(); show()
         } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { DebugEventLogger.failure("OTHER_DEVICE_DRIVE", failure) }
     } }
 
     /** Asks every device whether it is online. */
     fun look() = store.all().forEach { device -> scope.launch {
-        try { online[device.nodeId] = isOnline(device.relay, device.nodeId); show() }
+        try {
+            val on = isOnline(device.relay, device.nodeId); online[device.nodeId] = on; show()
+            // Its owner may have renamed it, or put another drive in it.
+            if (on && device.sealed != null && heardAt[device.nodeId].let { it == null || System.nanoTime() - it > HEARD_NS }) describe(device.nodeId)
+        }
         catch (problem: OtherCloudProblem) { DebugEventLogger.log("OTHER_DEVICE_ONLINE ${problem.kind} ${problem.code}") }
     } }
 
@@ -273,7 +277,7 @@ internal class OtherDevices(
         var turn = 0
         while (true) {
             delay(everyMs); turn++
-            if (!seen() || view.phase != Phase.ON || view.page != Page.FILES && view.page != Page.HOME || far.devices.isEmpty()) continue
+            if (!seen() || !view.inside || view.page != Page.FILES && view.page != Page.HOME || far.devices.isEmpty()) continue
             val trouble = far.files as? FarFiles.Trouble
             if (view.page == Page.FILES && far.open != null && trouble != null && trouble.way != FarFiles.Way.SIGN_IN && (trouble.way == FarFiles.Way.UNREACHABLE || turn % 3 == 0)) load(quietly = true)
             if (turn % 3 == 0) look()
@@ -284,7 +288,7 @@ internal class OtherDevices(
 
     suspend fun name(device: DeviceCard, called: String) {
         val name = called.trim().take(40).ifEmpty { throw Typed("Type a name first.") }
-        withContext(Dispatchers.IO) { store.change(device.id) { it.copy(name = name) } }; show()
+        withContext(Dispatchers.IO) { store.name(device.id, name) }; show()
     }
     suspend fun remove(device: DeviceCard) {
         val cloud = synchronized(connections) { connections.remove(device.id) }?.cloud
@@ -458,6 +462,8 @@ internal class OtherDevices(
         inside.filter { Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) }.map { it to there.getValue(it.parent) }
     }
 }
+
+private const val HEARD_NS = 5 * 60 * 1_000_000_000L
 
 /** Not an error: something typed that can't be taken, said where it was typed. */
 internal class Typed(message: String) : Exception(message)

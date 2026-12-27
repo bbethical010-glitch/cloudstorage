@@ -19,6 +19,7 @@ interface TransfersActivityPageV2Props {
   onRetryDownloads?: () => void;
   onClearHistory?: () => void;
   driveName?: string;
+  deviceName?: string;
   activeSpeed?: string;
   /** How long everything under way still takes, and each file by the id of its transfer. */
   timeLeft?: string;
@@ -41,6 +42,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
   onRetryDownloads,
   onClearHistory,
   driveName,
+  deviceName,
   activeSpeed,
   timeLeft,
   timeLeftOf = {},
@@ -128,7 +130,7 @@ export const TransfersActivityPageV2: React.FC<TransfersActivityPageV2Props> = (
           <dt className="font-headline text-[15px] font-medium">Your drive</dt>
           {/* A name, not a number: smaller, and on two lines when it needs them. */}
           <dd title={driveName} className="line-clamp-2 break-words font-headline text-[22px] leading-[28px] font-bold tracking-[-0.01em] sm:min-h-[42px] sm:pt-1.5">{driveName || '—'}</dd>
-          <dd className="text-sm">{freeSpace || 'Free space not measured yet'}</dd>
+          <dd className="break-words text-sm">{freeSpace || 'Free space not measured yet'}{deviceName ? ` · ${deviceName}` : ''}</dd>
         </div>
       </dl>
 

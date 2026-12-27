@@ -55,7 +55,6 @@ import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
 
-private val RIGHTS = listOf("Look and download", "Add files too", "Change and delete too")
 
 /** Over everything, in the window: it takes the keyboard until it is answered, and Escape is "no". */
 @Composable
@@ -83,6 +82,13 @@ internal fun Question(title: String, line: String? = null, acts: Acts, close: ()
 @Composable
 private fun Pick(names: List<String>, chosen: Int, onPick: (Int) -> Unit) = Rows(names.mapIndexed { n, name -> { ListRow(selected = n == chosen, role = Role.RadioButton, onClick = { onPick(n) }) { Radio(n == chosen); TwoLines(name) } } })
 
+/** Viewer, Contributor or Manager, each with what it means. */
+@Composable
+private fun Rights(chosen: Int, onPick: (Int) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Rows(RIGHTS.mapIndexed { n, right -> { ListRow(selected = n == chosen, role = Role.RadioButton, onClick = { onPick(n) }) { Radio(n == chosen); TwoLines(right.name, right.can) } } })
+    Say("Only you can invite people, change your settings and turn your cloud on or off.", 14.5f)
+}
+
 /** Where typing starts when the question opens. */
 @Composable
 internal fun first(): Modifier { val focus = remember { FocusRequester() }; LaunchedEffect(Unit) { focus.requestFocus() }; return Modifier.fillMaxWidth().focusRequester(focus) }
@@ -99,9 +105,9 @@ fun Asked(view: View, acts: Acts) {
             { ListRow { Tile(Lucide.Link, c.tintBlue); TwoLines("You get a private link", "Only people with a name and password can open it.") } },
             { ListRow { Tile(Lucide.ExternalLink, c.tintGreen); TwoLines("Open it anywhere", "While this computer is on, online and has the drive plugged in.") } })) }
 
-        Ask.TurnOffMoving -> Question(if (view.movingFiles == 1) "A file is still moving" else "Files are still moving", "If you turn your cloud off now, ${stops(view)}.", acts, end = { Btn("Turn off anyway", { acts.turnOff(true) }); Yes("Keep going", onClick = no) })
-        Ask.QuitMoving -> Question(if (view.movingFiles == 1) "A file is still moving" else "Files are still moving", "If you quit now, ${stops(view)} and your drive goes offline.", acts, end = { Btn("Quit anyway", { acts.quit(true) }); Yes("Keep going", onClick = no) })
-        Ask.FirstClose -> Question("Your cloud stays on", if (view.mac) "Enablit keeps running in the menu bar at the top of your screen." else "Enablit keeps running. You find it next to the clock.", acts,
+        Ask.TurnOffMoving -> Question(if (view.ownMoving.sumOf { it.files } == 1) "A file is still moving" else "Files are still moving", "If you turn your cloud off now, ${stops(view.ownMoving)}." + if (view.ownMoving.size < view.moving.size) " The ones from or to other devices go on." else "", acts, end = { Btn("Turn off anyway", { acts.turnOff(true) }); Yes("Keep going", onClick = no) })
+        Ask.QuitMoving -> Question(if (view.movingFiles == 1) "A file is still moving" else "Files are still moving", "If you quit now, ${stops(view.moving)}" + if (view.phase == Phase.ON) " and your drive goes offline." else ".", acts, end = { Btn("Quit anyway", { acts.quit(true) }); Yes("Keep going", onClick = no) })
+        Ask.FirstClose -> Question(if (view.phase == Phase.ON || view.stage is Stage.Waking) "Your cloud stays on" else "Enablit keeps going", if (view.mac) "Enablit keeps running in the menu bar at the top of your screen." else "Enablit keeps running. You find it next to the clock.", acts,
             end = { Btn("Quit instead", { acts.quit() }); Yes("OK") { acts.closeWindow() } })
 
         Ask.Code, Ask.FirstCode -> Question(if (ask == Ask.Code) "Open it on your phone" else "This is your link",
@@ -142,7 +148,7 @@ fun Asked(view: View, acts: Acts) {
 
         Ask.Invite -> { var name by remember { mutableStateOf("") }; var right by remember { mutableStateOf(0) }; val next = { if (!busy) acts.invite(name, right) }
             Question("Invite someone", acts = acts, problem = view.askProblem, end = { Btn("Cancel", no); Yes("Next", !busy && name.isNotBlank(), next) }) {
-                Field("Their name", name, { name = it }, first(), limit = 64, onEnter = next); Head("What can they do?", 16f); Pick(RIGHTS, right) { right = it } } }
+                Field("Their name", name, { name = it }, first(), limit = 64, onEnter = next); Head("What can they do?", 16f); Rights(right) { right = it } } }
         is Ask.Invited -> Question("Send ${ask.name} the invitation", "It has your link and says what to do. ${ask.name} pastes it into Enablit, or opens the link in a browser.", acts,
             end = { Btn("Show code", { acts.ask(Ask.InviteCode(ask.name, ask.password)) }, kind = BtnKind.LINK); Gap(); Btn("Done", { acts.go(Page.SHARING) })
                 Btn("Copy invitation", { acts.copyInvitation(ask.name) }, kind = BtnKind.PRIMARY, icon = Lucide.Copy) }) {
@@ -151,7 +157,7 @@ fun Asked(view: View, acts: Acts) {
         }
         is Ask.InviteCode -> Question("Let ${ask.name} scan this", "Then sign in as ${ask.name} with the password ${ask.password}.", acts, end = { Btn("Back", { acts.ask(Ask.Invited(ask.name, ask.password)) }); Yes("Done") { acts.go(Page.SHARING) } }) { Code(view.link) }
         is Ask.ChangePerson -> { var right by remember { mutableStateOf(ask.person.right) }
-            Question("What can ${ask.person.name} do?", acts = acts, end = { Btn("Remove ${ask.person.name.take(18)}", { acts.ask(Ask.RemovePerson(ask.person)) }, kind = BtnKind.LINK); Gap(); Btn("Cancel", no); Yes("Save", !busy) { acts.changeRight(ask.person, right) } }) { Pick(RIGHTS, right) { right = it } } }
+            Question("What can ${ask.person.name} do?", acts = acts, end = { Btn("Remove ${ask.person.name.take(18)}", { acts.ask(Ask.RemovePerson(ask.person)) }, kind = BtnKind.LINK); Gap(); Btn("Cancel", no); Yes("Save", !busy) { acts.changeRight(ask.person, right) } }) { Rights(right) { right = it } } }
         is Ask.RemovePerson -> Question("Remove ${ask.person.name}?", "${ask.person.name}’s password stops working right away. Files ${ask.person.name} added stay where they are.", acts,
             end = { Btn("Cancel", no); Yes("Remove", !busy) { acts.removePerson(ask.person) } })
 
@@ -168,6 +174,7 @@ fun Asked(view: View, acts: Acts) {
             Question("Change your password", "Your phone and other browsers will ask for the new one.", acts, problem = view.askProblem, end = { Btn("Cancel", no); Yes(if (busy) "Changing…" else "Change it", !busy && now.isNotEmpty() && next.isNotEmpty(), go) }) {
                 Field("Password now", now, { now = it }, first(), hidden = true, limit = 1024); Field("New password", next, { next = it }, Modifier.fillMaxWidth(), hidden = true, limit = 1024, onEnter = go); Say("At least 8 characters.", 14.5f)
                 Btn("I forgot the one I have now", { acts.ask(Ask.NewPassword) }, kind = BtnKind.LINK, size = 15f, pad = PaddingValues(0.dp)) } }
+        Ask.NameThis -> Typing("Name this computer", "People who open your files see this name", view.deviceName.orEmpty(), "Save", view, acts, acts::nameThis)
         Ask.NewPassword -> { var next by remember { mutableStateOf("") }; var again by remember { mutableStateOf("") }; val ready = !busy && next.isNotEmpty() && again.isNotEmpty(); val go = { if (ready) acts.newPassword(next, again) }
             Question("Set a new password", "You sign in as “${view.owner}”. Your files, your link and the people you invited stay as they are.", acts, problem = view.askProblem, end = { Btn("Cancel", no); Yes(if (busy) "Waiting…" else "Set it", ready, go) }) {
                 Field("New password", next, { next = it }, first(), hidden = true, limit = 1024); Field("The same again", again, { again = it }, Modifier.fillMaxWidth(), hidden = true, limit = 1024, onEnter = go)
@@ -219,7 +226,7 @@ fun Asked(view: View, acts: Acts) {
     } }
 }
 
-private fun stops(view: View): String = when (view.movingFiles) { 1 -> view.moving[0].let { "${it.name} stops" + (it.percent?.let { p -> " at $p%" } ?: "") }; else -> "${view.movingFiles} files stop" }
+private fun stops(moving: List<Moving>): String = when (val files = moving.sumOf { it.files }) { 1 -> moving[0].let { "${it.name} stops" + (it.percent?.let { p -> " at $p%" } ?: "") }; else -> "$files files stop" }
 
 @Composable
 internal fun Typing(title: String, label: String, start: String, yes: String, view: View, acts: Acts, done: (String) -> Unit) {

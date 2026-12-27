@@ -98,7 +98,7 @@ class StoppedByPhoneScreensTest {
                 onSetOwnerPassword = { _, _ -> },
             )
         }
-        rule.waitUntil(10_000) { rule.onAllNodes(hasText("Files")).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText(if (running) "Files" else "Turn on my cloud")).fetchSemanticsNodes().isNotEmpty() }
         rule.mainClock.advanceTimeBy(4_000) // past the start-up screen
         rule.waitForIdle()
     }
@@ -144,6 +144,29 @@ class StoppedByPhoneScreensTest {
         stopped(); theApp(running = false)
         appears("Nobody could reach your files until you opened Enablit.")
         isGone("Your cloud is on again")
+        // With the cloud off the app opens on its opening screen: the card is there, and so is the way to turn it on.
+        rule.onNodeWithText("Files").assertDoesNotExist()
+        rule.onNodeWithText("Report this problem").assertExists(); rule.onNodeWithText("Turn on my cloud").assertExists()
+        picture("6_opening")
+        press("Stop this from happening")
+        rule.onNodeWithText("Keep your cloud on").assertIsDisplayed()
+        press("I've done this")
+        isGone("Your phone turned your cloud off")
+        assertFalse(BackgroundUse.toDo(app))
+    }
+
+    @Test fun notNowOnTheOpeningScreenCountsOnHomeToo() {
+        stopped(); theApp(running = false)
+        appears("Your phone turned your cloud off")
+        press("Not now"); isGone("Your phone turned your cloud off")
+        press("Look around first"); rule.mainClock.advanceTimeBy(4_000); rule.waitForIdle()
+        rule.onNodeWithText("Files").assertExists(); isGone("Your phone turned your cloud off")
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi") fun aSmallPhoneShowsItAll() {
+        stopped(); theApp(ThemeMode.DARK, fontScale = 1.3f, running = false)
+        appears("Your phone turned your cloud off"); picture("6_opening_small")
+        rule.onNodeWithText("Look around first").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun norWithoutInternet() {

@@ -327,6 +327,13 @@ class NodeServerOnAComputerTest {
         assertTrue(client.get("/api/storage") { header("X-Session-Token", token) }.json()["thumbnails"].asBoolean)
     }
 
+    @Test fun onlySomeoneSignedInLearnsWhatTheOwnerCallsTheDevice() = computer { token ->
+        suspend fun name() = client.get("/api/storage") { header("X-Session-Token", token) }.json()["deviceName"]?.asString
+        assertEquals(null, name())
+        DeviceName.set(auth, "Maya's Mac"); assertEquals("Maya's Mac", name())
+        for (path in listOf("/api/storage", "/api/status", "/api/auth/status")) assertFalse("Maya's Mac" in client.get(path).bodyAsText(), path)
+    }
+
     /** Deleting 3 000 files took 86 s; a request over the internet is given up after 20 s, and everything else waited. */
     @Test fun aLongDeleteIsAnsweredWhileItRunsAndNothingElseWaits() = computer { token ->
         val hold = java.util.concurrent.CountDownLatch(1); storage.slow = hold

@@ -305,7 +305,7 @@ data class GNavItem<T>(val key: T, val label: String, val icon: ImageVector, val
  * 56 dp tall with its label always visible.
  */
 @Composable
-fun <T> GNavBar(items: List<GNavItem<T>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+fun <T> GNavBar(items: List<GNavItem<T>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, /** For the tab with this number. */ each: (Int) -> Modifier = { Modifier }) {
     val c = GraphiteTheme.colors
     val tabShape = RoundedCornerShape(GraphiteRadius.Button)
     Column(modifier.fillMaxWidth().background(c.surface)) {
@@ -314,12 +314,13 @@ fun <T> GNavBar(items: List<GNavItem<T>>, selected: T, onSelect: (T) -> Unit, mo
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            items.forEach { item ->
+            items.forEachIndexed { n, item ->
                 val isSelected = item.key == selected
                 val ink = if (isSelected) c.onSecondary else c.text
                 Column(
                     modifier = Modifier
                         .weight(1f)
+                        .then(each(n))
                         .heightIn(min = 56.dp)
                         .clip(tabShape)
                         .then(if (isSelected) Modifier.background(c.secondary).border(GraphiteStroke.Emphasis, c.outline, tabShape) else Modifier)

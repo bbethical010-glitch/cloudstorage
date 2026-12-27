@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.ui_v2.components.graphite.GLift
 import com.pratham.cloudstorage.ui_v2.components.graphite.hardShadow
+import com.pratham.cloudstorage.ui_v2.screens.weatherPlace
 import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteStroke
@@ -105,7 +106,7 @@ fun WeatherNodeControl(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        WeatherElement(weather, size = 108.dp)
+        WeatherElement(weather, Modifier.weatherPlace(), size = 108.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(weather.line, style = EnablitTypographyV2.titleLarge, color = c.text, modifier = Modifier.semantics { heading() })
             Text(shownHint, style = EnablitTypographyV2.bodyMedium, color = c.text)

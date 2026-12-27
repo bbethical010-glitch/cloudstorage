@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 /** Keeps [OtherDevicesModel] while the phone is turned, and what the person was about to do while Android asks them for files. */
 class OtherDevicesViewModel(app: Application) : AndroidViewModel(app) {
     val model = OtherDevicesModel(viewModelScope, OtherDeviceStore.of(app), app.cacheDir, DeviceTransfers.shared,
-        saved = SavedFiles(app.keyValueStore("saved_from_devices")), stillThere = { place, size -> DeviceTransfers.stillThere(app, place, size) }, relay = {
+        saved = SavedFiles(app.keyValueStore("saved_from_devices")), stillThere = { place, size -> DeviceTransfers.stillThere(app, place, size) }, own = app.nodeAuthStore(), relay = {
         remoteRelayAddress(app.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE).getString(MainActivity.PREF_RELAY_BASE_URL, null).orEmpty())
     })
     var adding: OtherDevicesModel.Target? = null
@@ -83,6 +83,7 @@ class OtherDevicesHost(private val activity: ComponentActivity) : OtherDevicesAc
     override fun choose(nodeId: String?) = model.choose(nodeId)
     override fun signInAgain() = model.signInAgain()
     override fun rename(nodeId: String, name: String) = model.rename(nodeId, name)
+    override fun nameThis(name: String) = model.nameThis(name)
     override fun remove(nodeId: String) = model.remove(nodeId)
     override fun look() = model.look()
     override fun navigate(path: CanonicalStoragePath) = model.navigate(path)
