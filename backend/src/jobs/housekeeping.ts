@@ -20,6 +20,8 @@ export async function runHousekeeping(db: D1Database, now = Date.now()): Promise
     db.prepare('DELETE FROM service_errors WHERE last_at < ?1').bind(now - 30 * DAY),
     // 90 days, and never more than the newest 2,000: each can hold 64 KB of log.
     db.prepare('DELETE FROM problem_reports WHERE received_at < MAX(?1, COALESCE((SELECT received_at FROM problem_reports ORDER BY received_at DESC LIMIT 1 OFFSET 1999), 0))').bind(now - 90 * DAY),
+    // As the privacy policy says: 90 days after the link went out, or a year after asking if it never did.
+    db.prepare("DELETE FROM signups WHERE (status = 'sent' AND sent_at < ?1) OR created_at < ?2").bind(now - 90 * DAY, now - 365 * DAY),
     db.prepare('DELETE FROM push_tokens WHERE node_id NOT IN (SELECT node_id FROM nodes)'),
   ]);
 }

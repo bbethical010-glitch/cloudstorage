@@ -78,16 +78,18 @@ Tried first in a copy outside the repository: the console's JavaScript was the s
 
 ## Checks
 
-On a Mac, 2026-12-28, on `fe337fc0f` with all of this and freshly installed packages (Node 22.23.2, installed Chrome):
+On a Mac, 2026-12-28, with all of this and `main` up to `2ac93b900` (pull requests 95, 96 and 97) taken in, freshly installed packages, Node 22.23.2, installed Chrome:
 
 | Check | Result |
 |---|---|
 | `check:install`, `check:ui` | passed; the console was built anew and both copies are in this change |
-| `check:browser` | 448 passed; no test is marked as a known fault any more. One case was added after that and ran with the three share specs |
-| `check:gradle` | passed: node-core 114, app 660, relay 109 |
+| `check:browser` | 453 passed; no test is marked as a known fault any more |
+| `check:gradle` | passed: node-core 114, app 671, relay 109 |
 | `check:artifacts` | passed |
 | `:desktop:test` | 217 passed, 3 skipped, with a 6 MiB photo through a share link over the real relay |
 
-Then `main` was taken in (pull request 95, website only; no file in common).
+One browser run before that had one failure: the page of `offline-queue.spec.ts:402` never loaded within 30 s. The cause isn't known; the test passed five times in a row afterwards and in the full run above.
+
+Pull request 96 changed the same page: a download that is running when the unlock ends still finishes. That stays. A file that is being added at that moment is stopped, because the phone checks the link before and after every piece it reads.
 
 Not run: a real phone (X10 in the ledger), the live relay.

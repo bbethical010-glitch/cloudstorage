@@ -1,13 +1,15 @@
 import { Hono, type Context } from 'hono';
 import { routePath } from 'hono/route';
-import { readPublicConfig } from '../shared/config';
+import { configValue, readPublicConfig } from '../shared/config';
 import { hashIp, randomToken } from '../shared/crypto';
 import { parsePlatform } from '../shared/platform';
 import type { ApiEnv } from '../shared/env';
+import type { SignupMode } from '../shared/signups';
 import { recordServiceError } from '../shared/serviceErrors';
 import { HEARTBEAT_STALE_MS, lastBeat } from '../jobs/operatorAlerts';
 import { clientIp, consumeNonce, rateLimit } from '../shared/store';
 import { problemReportStatement, REPORT_MAX_BODY, REPORTS_PER_DAY, REPORTS_PER_HOUR } from './problemReports';
+import { passedRobotCheck, readSignup, signupStatement, SIGNUPS_PER_DAY, SIGNUPS_PER_HOUR } from './signups';
 import { CLOCK_SKEW_MS, verifyNodeRequest, verifyRelayRequest } from './nodeAuth';
 
 type ApiApp = { Bindings: ApiEnv };
@@ -46,6 +48,7 @@ app.get('/v1/health', (c) =>
     ok: true,
     relayIngestConfigured: Boolean(c.env.RELAY_HMAC_SECRET && c.env.RELAY_HMAC_SECRET.length >= 32),
     ipSaltConfigured: Boolean(c.env.IP_HASH_SALT),
+    robotCheckConfigured: Boolean(c.env.TURNSTILE_SECRET),
     version: null,
   }),
 );
@@ -122,6 +125,39 @@ app.post('/v1/public/problem-reports', async (c) => {
   if (!(await rateLimit(db, 'problem-all', REPORTS_PER_DAY, 24 * 60 * 60 * 1000))) return err(c, 429, 'rate_limited');
   await insert.run();
   return c.json({ ok: true }, 201);
+});
+
+// ── Sign-ups from the website (/get/) ───────────────────────────────────────
+app.post('/v1/public/signups', async (c) => {
+  corsPublic(c);
+  const db = c.env.CONTROL_DB;
+  if (!c.env.TURNSTILE_SECRET) return err(c, 503, 'not_open');
+  const ip = clientIp(c.req.raw);
+  if (!(await rateLimit(db, `signup:${(await hashIp(ip, c.env.IP_HASH_SALT)) ?? 'unknown'}`, SIGNUPS_PER_HOUR, 60 * 60 * 1000))) return err(c, 429, 'rate_limited');
+  const text = await readBody(c, 4096);
+  if (text === null) return err(c, 413, 'too_large');
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return err(c, 400, 'invalid_json');
+  }
+  const fields = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+  const signup = readSignup(fields);
+  if (signup === null || signup === 'invalid_contact') return err(c, 400, signup ?? 'invalid_signup');
+  let person: boolean;
+  try {
+    person = await passedRobotCheck(c.env.TURNSTILE_SECRET, fields.check, ip);
+  } catch (error) {
+    await recordServiceError(db, 'api', 'POST /v1/public/signups robot check', error);
+    return err(c, 503, 'try_again');
+  }
+  if (!person) return err(c, 403, 'robot_check');
+  if (!(await rateLimit(db, 'signup-all', SIGNUPS_PER_DAY, 24 * 60 * 60 * 1000))) return err(c, 429, 'rate_limited');
+  const mode = await configValue<SignupMode>(db, 'signup_mode');
+  await signupStatement(db, randomToken(12), signup, mode, Date.now()).run();
+  // The same answer whether or not this address was already there: nobody can find out who signed up.
+  return c.json({ ok: true, mode }, 201);
 });
 
 // ── Phones and computers: signed check-in ────────────────────────────────────────────────

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const problems = [];
 const must = ['index.html', '404.html', '.nojekyll', 'favicon.svg', 'robots.txt', '.well-known/assetlinks.json',
-  'brand/icon-192.png', 'brand/preview.png', 'sitemap.xml', 'how-it-works/index.html', 'download/index.html', 'about/index.html', 'founder/index.html', 'report/index.html', 'privacy/index.html', 'terms/index.html', 'conditions/index.html', 'deletion/index.html', 'support/index.html', 'join/index.html'];
+  'brand/icon-192.png', 'brand/preview.png', 'sitemap.xml', 'how-it-works/index.html', 'download/index.html', 'about/index.html', 'founder/index.html', 'report/index.html', 'privacy/index.html', 'terms/index.html', 'conditions/index.html', 'deletion/index.html', 'support/index.html', 'join/index.html', 'get/index.html', 'teaser/something-is-coming.mp4', 'teaser/something-is-coming.webp'];
 for (const f of must) if (!existsSync(join(dist, f))) problems.push(`missing ${f}`);
 
 try {
@@ -43,9 +43,11 @@ for (const [, system, body] of releases.matchAll(/^  (macos|windows): \{(.*?)\}/
   else if (!readFileSync(join(dist, 'download/index.html'), 'utf8').toLowerCase().includes(sha256)) problems.push(`download/index.html: no checksum for ${system}`);
 }
 
+// A build for trying things out must never be published.
+if (!process.env.VITE_CONTROL_API && !process.env.VITE_TURNSTILE_KEY) for (const file of walk(join(dist, 'assets'))) if (/\.js$/.test(file) && /localhost:\d|[123]x0{20}[AF]{2}/.test(readFileSync(file, 'utf8'))) problems.push(`${file.slice(dist.length + 1)}: has a test address or test key in it`);
 if (problems.length) { console.error(`dist check failed:\n  ${problems.join('\n  ')}`); process.exit(1); }
 // Facts only the owner knows. They don't stop a local build, but the site shouldn't be published without them.
 const config = readFileSync(join(dist, '..', 'src/config.ts'), 'utf8');
-const blanks = [[/placeholder: true/, 'support email, publisher and law (CONTACT)'], [/photo: ''/, "founder's photo"], [/storyApproved: false/, "founder's story (only suggested so far)"], ...[...config.matchAll(/name: '([^']+)', href: ''/g)].map((m) => [/./, `${m[1]} address`])].filter(([re]) => re.test(config)).map(([, what]) => what);
+const blanks = [[/placeholder: true/, 'support email, publisher and law (CONTACT)'], [/photo: ''/, "founder's photo"], [/storyApproved: false/, "founder's story (only suggested so far)"], ...(process.env.VITE_TURNSTILE_KEY ? [] : [[/VITE_TURNSTILE_KEY as string \| undefined\) \?\? ''/, 'robot check of the sign-up page (SIGNUP)']]), ...[...config.matchAll(/name: '([^']+)', href: ''/g)].map((m) => [/./, `${m[1]} address`])].filter(([re]) => re.test(config)).map(([, what]) => what);
 if (blanks.length) console.warn(`still to fill in (src/config.ts): ${blanks.join(', ')}`);
 console.log(`dist check passed: ${must.length} required files, prerendered pages, no third-party hosts.`);

@@ -7,6 +7,7 @@ import android.provider.DocumentsContract
 import com.pratham.cloudstorage.CanonicalStoragePath
 import com.pratham.cloudstorage.NativeFileProblem
 import com.pratham.cloudstorage.NativeFilesErrorKind
+import com.pratham.cloudstorage.NodeBin
 import com.pratham.cloudstorage.SafBinStorage
 import com.pratham.cloudstorage.SafHostStorage
 import com.pratham.cloudstorage.SafListing
@@ -104,6 +105,15 @@ class SilentStorageTest {
         silent { shares.children(path("Photos")) }; silent { bin.childNames(path("Photos")) }; silent { bin.binFolders() }
         val problem = assertThrows(NativeFileProblem::class.java) { own.children(own.root()) }
         assertEquals(NativeFilesErrorKind.PROVIDER_UNAVAILABLE, problem.kind)
+    }
+
+    @Test fun aFileWhoseMoveToTheBinWasNeverConfirmedIsNotErased() {
+        file("Photos/one.jpg", "sun"); names("")
+        val bin = NodeBin.store(context, tree)
+        FakeDriveProvider.loseMoveReply = true
+        val entry = try { bin.moveToBin("Photos/one.jpg", "owner", "Pat") } finally { FakeDriveProvider.loseMoveReply = false }
+        assertEquals("sun", File(drive, ".trash/${entry.id}/one.jpg").readText())
+        assertEquals(listOf("Photos/one.jpg"), bin.entries().map { it.originalPath })
     }
 
     @Test fun searchIsUnavailableRatherThanEmpty() = runBlocking {

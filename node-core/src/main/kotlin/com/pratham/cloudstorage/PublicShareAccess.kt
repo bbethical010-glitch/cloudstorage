@@ -127,7 +127,8 @@ class PublicShareAccess(
         val createdAt: Long,
         val expiresAt: Long
     )
-    data class Access(val share: Share, val path: CanonicalStoragePath)
+    /** Only [authorize] makes these. */
+    class Access internal constructor(val share: Share, val path: CanonicalStoragePath, internal val operation: Operation)
     data class Grant(val accessToken: String, val expiresAt: Long)
     data class Usage(val shares: Int, val grants: Int)
 
@@ -412,7 +413,21 @@ class PublicShareAccess(
             !publicPathAllowed(share.creatorRole, share.creatorProfileId, path)) return Result.Denied(Error.SHARE_PATH_OUT_OF_SCOPE)
         if (operation == Operation.UPLOAD && (share.permission != Permission.READ_WRITE || !share.isDirectory || path == share.path))
             return Result.Denied(Error.PERMISSION_DENIED)
-        return Result.Allowed(Access(snapshot(share), path))
+        return Result.Allowed(Access(snapshot(share), path, operation))
+    }
+
+    /**
+     * Whether a download that [authorize] let begin may go on with [path]. It asks everything again except for the password:
+     * unlocking lasts 15 minutes, and a large file takes longer than that. A link that was stopped or has ended, a new owner
+     * or another drive still end the download at its next piece.
+     */
+    @Synchronized fun mayGoOn(started: Access, path: String): Boolean {
+        if (started.operation != Operation.DOWNLOAD) return false
+        val current = synchronizeGeneration(clock())
+        val share = shares[started.share.token]?.share ?: return false
+        if (current != started.share.ownerGeneration || share.ownerGeneration != started.share.ownerGeneration) return false
+        val asked = runCatching { CanonicalStoragePath.parse(path) }.getOrNull() ?: return false
+        return asked.isWithin(started.path) && asked.isWithin(share.path) && publicPathAllowed(share.creatorRole, share.creatorProfileId, asked)
     }
 
     /** Filter every listed child using this same authority (including root listings). */

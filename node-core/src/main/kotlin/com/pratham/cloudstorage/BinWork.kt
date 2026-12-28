@@ -85,7 +85,7 @@ class BinWork(
         const val MAX_RUNNING = 32
 
         fun code(error: Throwable): String = when (error) {
-            is BinUnavailableException -> "BIN_UNAVAILABLE"
+            is BinUnavailableException -> error.code
             is BinItemNotFoundException -> "NOT_FOUND"
             is StorageDeniedException -> "PATH_NOT_ALLOWED"
             is StorageNotAnsweringException -> StorageNotAnsweringException.CODE

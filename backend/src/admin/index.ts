@@ -7,6 +7,7 @@ import { probeIsDue, probeRelay } from '../jobs/relayProbe';
 import { runHousekeeping } from '../jobs/housekeeping';
 import { runOfflineAlerts, SEND_CRON } from '../jobs/pushAlerts';
 import { beat, runOperatorAlerts } from '../jobs/operatorAlerts';
+import { sendSignupMail } from '../jobs/signupMail';
 import { PLAY_CRON, runPlaySync } from '../jobs/playSync';
 import { recordServiceError } from '../shared/serviceErrors';
 import { parseServiceAccount, serviceAccountProblem } from '../shared/fcm';
@@ -18,6 +19,7 @@ import { problemRoutes } from './problems';
 import { dataRoutes } from './routes';
 import { notificationRoutes, runCampaigns } from './notifications';
 import { playRoutes } from './play';
+import { signupRoutes } from './signups';
 import { loadSession, readSessionToken } from './session';
 
 export const SECURITY_HEADERS: Record<string, string> = {
@@ -77,6 +79,7 @@ app.route('/api/auth', authRoutes);
 app.route('/api', notificationRoutes);
 app.route('/api', playRoutes);
 app.route('/api', problemRoutes);
+app.route('/api', signupRoutes);
 app.route('/api', dataRoutes);
 app.all('/api/*', (c) => apiError(c, 404, 'not_found'));
 
@@ -127,6 +130,7 @@ export default {
     await job(env, 'relay_probe', async () => {
       if ((await probeIsDue(env.CONTROL_DB, now)).due) await probeRelay(env.CONTROL_DB, env.RELAY_BASE_URL, 'cron', fetch, now);
     });
+    await job(env, 'signup_mail', () => sendSignupMail(env, fetch, now));
     await job(env, 'operator_alerts', () => runOperatorAlerts(env.CONTROL_DB, env.FCM_SERVICE_ACCOUNT, () => controlApiAnswers(env), fetch, now));
   },
 } satisfies ExportedHandler<AdminEnv>;

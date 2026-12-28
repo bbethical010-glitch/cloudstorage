@@ -8,6 +8,7 @@ import {
   IconFlag,
   IconKey,
   IconList,
+  IconMail,
   IconLogout,
   IconMoon,
   IconOverview,
@@ -30,6 +31,7 @@ import { Security } from './pages/Security';
 import { Audit } from './pages/Audit';
 import { Notifications } from './pages/Notifications';
 import { Problems } from './pages/Problems';
+import { Signups } from './pages/Signups';
 import { Skeleton } from './components/ui';
 
 interface Route {
@@ -45,6 +47,7 @@ const ROUTES: Route[] = [
   { path: '/relay', label: 'Relay', icon: IconRelay, page: Relay, group: 'Monitor' },
   { path: '/fleet', label: 'Devices', icon: IconPhone, page: Fleet, group: 'Monitor' },
   { path: '/project', label: 'Delivery', icon: IconBranch, page: Project, group: 'Monitor' },
+  { path: '/signups', label: 'Sign-ups', icon: IconMail, page: Signups, group: 'Operate' },
   { path: '/problems', label: 'Problem reports', icon: IconBug, page: Problems, group: 'Operate' },
   { path: '/notifications', label: 'Notifications', icon: IconBell, page: Notifications, group: 'Operate' },
   { path: '/config', label: 'Remote config', icon: IconSliders, page: Config, group: 'Operate' },
@@ -80,8 +83,8 @@ function Shell({ auth, refreshAuth }: { auth: AuthState; refreshAuth: () => void
   const [theme, setTheme] = useTheme();
   const now = useNow();
   const route = ROUTES.find((r) => r.path === path) ?? ROUTES[0];
-  const overview = useApi<{ security: { openAbuseReports: number; openProblems: number } }>('/overview', 120_000);
-  const waiting: Record<string, number> = { '/abuse': overview.data?.security.openAbuseReports ?? 0, '/problems': overview.data?.security.openProblems ?? 0 };
+  const overview = useApi<{ security: { openAbuseReports: number; openProblems: number; openSignups: number } }>('/overview', 120_000);
+  const waiting: Record<string, number> = { '/abuse': overview.data?.security.openAbuseReports ?? 0, '/problems': overview.data?.security.openProblems ?? 0, '/signups': overview.data?.security.openSignups ?? 0 };
   const Page = route.page;
 
   useEffect(() => {

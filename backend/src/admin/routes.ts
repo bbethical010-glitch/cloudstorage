@@ -3,6 +3,7 @@ import { checkTogether, CONFIG_DEFINITIONS, ConfigError, configValue, definition
 import { audit, rateLimit } from '../shared/store';
 import { probeIsDue, probeRelay } from '../jobs/relayProbe';
 import { actorOf, apiError, readJson, requireSession, requireStepUp, type AdminApp, type AdminContext } from './context';
+import { mailerReady } from '../jobs/signupMail';
 import { apiHealth, githubSummary, renderSummary } from './integrations';
 import { parseServiceAccount, serviceAccountProblem } from '../shared/fcm';
 import { sendToNode, TEST_MESSAGE } from '../jobs/pushAlerts';
@@ -115,7 +116,7 @@ async function relayTurnStatus(db: D1Database): Promise<RelayTurnStatus> {
 
 function credentialsReport(
   c: AdminContext,
-  apiHealthData: { relayIngestConfigured: boolean; ipSaltConfigured: boolean } | null,
+  apiHealthData: { relayIngestConfigured: boolean; ipSaltConfigured: boolean; robotCheckConfigured?: boolean } | null,
   setupConsumed: boolean,
   turn: RelayTurnStatus = { configured: null, sampledAt: null },
 ) {
@@ -223,6 +224,22 @@ function credentialsReport(
       rotateDays: 365,
     },
     {
+      name: 'SIGNUP_MAILER_URL and SIGNUP_MAILER_SECRET',
+      purpose: 'Send the sign-up emails through the Enablit Gmail',
+      location: 'Worker secrets (admin) + Google script',
+      status: mailerReady(env) ? 'configured' : env.SIGNUP_MAILER_URL || env.SIGNUP_MAILER_SECRET ? 'action' : 'optional_missing',
+      detail: mailerReady(env) ? 'Used every five minutes while links go out.' : 'Both are needed before sign-ups can get their link by email. See docs/production/SIGNUP_SETUP.md.',
+      rotateDays: 365,
+    },
+    {
+      name: 'TURNSTILE_SECRET',
+      purpose: 'Robot check on the website’s sign-up page',
+      location: 'Worker secret (API)',
+      status: apiHealthData ? (apiHealthData.robotCheckConfigured ? 'configured' : 'optional_missing') : 'external',
+      detail: apiHealthData?.robotCheckConfigured ? 'Set on the control API Worker.' : 'Sign-ups are refused until it is set.',
+      rotateDays: 365,
+    },
+    {
       name: 'Play upload key',
       purpose: 'Signs release builds',
       location: 'Your machine only',
@@ -273,7 +290,7 @@ dataRoutes.get('/overview', async (c) => {
   const samples24h = samples7d.filter((s) => s.at >= now - DAY);
   const minVersion = config.min_app_version_code.value as number;
 
-  const [fleet, belowMin, sessions, failedLogins, openReports, activeBlocks, setupConsumed, openProblems] = await Promise.all([
+  const [fleet, belowMin, sessions, failedLogins, openReports, activeBlocks, setupConsumed, openProblems, signupsForYou, signupsFailed] = await Promise.all([
     fleetCounts(db, now),
     minVersion > 0 ? count(db, 'SELECT COUNT(*) AS n FROM nodes WHERE app_version_code < ?1 AND last_seen_at >= ?2', minVersion, now - 7 * DAY) : Promise.resolve(0),
     count(db, 'SELECT COUNT(*) AS n FROM admin_sessions WHERE revoked_at IS NULL AND expires_at > ?1 AND last_seen_at > ?2', now, now - 30 * 60_000),
@@ -282,6 +299,8 @@ dataRoutes.get('/overview', async (c) => {
     count(db, 'SELECT COUNT(*) AS n FROM blocklist WHERE removed_at IS NULL'),
     count(db, "SELECT COUNT(*) AS n FROM admin_meta WHERE key = 'consumed_setup_token'"),
     count(db, "SELECT COUNT(*) AS n FROM (SELECT 1 FROM problem_reports WHERE status = 'open' GROUP BY kind, title, code)"),
+    config.signup_mode.value === 'collecting' ? 0 : count(db, "SELECT COUNT(*) AS n FROM signups WHERE status = 'waiting' AND channel = 'whatsapp'"),
+    count(db, "SELECT COUNT(*) AS n FROM signups WHERE status = 'failed'"),
   ]);
   const devicePasskeys = await count(db, "SELECT COUNT(*) AS n FROM admin_credentials WHERE attachment = 'platform'");
   const [pushTokens, pushSent24h, pushFailed24h] = await Promise.all([
@@ -315,6 +334,8 @@ dataRoutes.get('/overview', async (c) => {
     attention.push({ severity: 'info', title: 'Add this computer’s fingerprint', detail: 'Sign in with Touch ID or Windows Hello instead of scanning a QR code with your phone.', href: '/security' });
   if (failedLogins >= 5) attention.push({ severity: 'warning', title: `${failedLogins} failed sign-in attempts in 24 h`, detail: 'Review the audit log.', href: '/audit' });
   if (openReports > 0) attention.push({ severity: 'warning', title: `${openReports} open abuse report${openReports === 1 ? '' : 's'}`, detail: 'Hosting rules expect timely action.', href: '/abuse' });
+  if (signupsFailed > 0)
+    attention.push({ severity: 'warning', title: `${signupsFailed} sign-up${signupsFailed === 1 ? '' : 's'} could not get the link`, detail: 'The email was refused, or failed several times.', href: '/signups' });
   if (openProblems > 0)
     attention.push({ severity: 'warning', title: `${openProblems} problem${openProblems === 1 ? '' : 's'} reported from the app`, detail: 'Each has the recent log.', href: '/problems' });
   const newestError = await db
@@ -351,7 +372,7 @@ dataRoutes.get('/overview', async (c) => {
     },
     fleet: { ...fleet, belowMinVersion: belowMin, minVersion, wired: fleet.total > 0 },
     push: { configured: fcmConfigured, tokens: pushTokens, sent24h: pushSent24h, failed24h: pushFailed24h },
-    security: { activeSessions: sessions, failedLogins24h: failedLogins, openAbuseReports: openReports, openProblems, activeBlocks, accessEnforced },
+    security: { activeSessions: sessions, failedLogins24h: failedLogins, openAbuseReports: openReports, openProblems, openSignups: signupsForYou + signupsFailed, activeBlocks, accessEnforced },
     config: { remoteAccessEnabled: config.remote_access_enabled.value, maintenanceBanner: config.maintenance_banner.value },
     controlApi: { reachable: Boolean(health.data?.ok), error: health.error, configured: health.configured },
     turn,
@@ -511,6 +532,7 @@ dataRoutes.put('/config/:key', requireStepUp, async (c) => {
   } catch (error) {
     return apiError(c, 400, 'invalid_value', error instanceof ConfigError ? `${def.label} ${error.message}.` : 'Invalid value.');
   }
+  if (def.key === 'signup_mode' && value !== 'collecting' && !mailerReady(c.env)) return apiError(c, 409, 'mailer_not_ready', 'The Gmail script isn’t set up yet, so nobody would get their email. See docs/production/SIGNUP_SETUP.md.');
   const before = current[def.key].value;
   const now = Date.now();
   await c.env.CONTROL_DB.prepare(

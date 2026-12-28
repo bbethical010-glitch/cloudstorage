@@ -40,6 +40,13 @@ class AndroidUiStateV2Test {
     }
 
     @Test
+    fun anUnpluggedDriveIsNotShownAsReadyBecauseItsOldListIsStillThere() {
+        for ((gone, expected) in listOf(true to StorageAccessUiState.DISCONNECTED, false to StorageAccessUiState.READY))
+            assertEquals(expected, deriveStorageAccessUiState(hasSelectedUri = true, storageGrantValid = true,
+                filesState = NativeFilesState(folder = emptyFolder()), driveGone = gone))
+    }
+
+    @Test
     fun loadingAndConfirmedEmptyAreDistinctFromFailure() {
         assertEquals(
             StorageAccessUiState.CHECKING,

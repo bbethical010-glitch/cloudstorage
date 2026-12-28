@@ -57,6 +57,14 @@ export const REPORTS = {
   problems: false,
 };
 
+/** The sign-up page, /get/. */
+export const SIGNUP = {
+  /** TODO(owner): the public site key of the robot check (Cloudflare, Turnstile). Empty: the form writes an email instead. */
+  robotCheck: (import.meta.env.VITE_TURNSTILE_KEY as string | undefined) ?? '',
+  /** Opens a chat with @enablit_storage. */
+  instagram: 'https://ig.me/m/enablit_storage',
+};
+
 export const LEGAL = {
   updated: 'December 28, 2026',
   links: [

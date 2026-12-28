@@ -3,6 +3,9 @@ package com.pratham.cloudstorage
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 
@@ -29,7 +32,7 @@ interface BinStorage {
     data class Item(val name: String, val isDirectory: Boolean, val size: Long)
     /** The item at [path], or null when it does not exist. */
     fun item(path: CanonicalStoragePath): Item?
-    /** Moves the item at [path] into `.trash/<id>/`. False when the storage could not move it (nothing changed). */
+    /** Moves the item at [path] into `.trash/<id>/`. False only when it surely did not move; an unknown outcome is thrown. */
     fun moveIntoBin(path: CanonicalStoragePath, id: String): Boolean
     /** Names in the folder at [parent], or null when that folder does not exist. */
     fun childNames(parent: CanonicalStoragePath): Set<String>?
@@ -42,7 +45,8 @@ interface BinStorage {
 }
 
 class BinItemNotFoundException : NoSuchElementException("Not in the Bin")
-class BinUnavailableException : IllegalStateException("The storage could not move the item to the Bin")
+open class BinUnavailableException(message: String = "The storage could not move the item to the Bin", val code: String = "BIN_UNAVAILABLE") : IllegalStateException(message)
+class BinFullException : BinUnavailableException("The Bin is full", "BIN_FULL")
 
 /**
  * The Bin (owner decisions, 2026-12-15): every delete moves items here; they stay [RETENTION_MS] (30 days) and are
@@ -62,7 +66,7 @@ class BinStore(
      * Everything in the Bin for the current storage folder, newest first. Read without the lock: a large move holds it
      * for a long time, and the index file is replaced in one step. Of several deleted in the same moment, the last comes first.
      */
-    fun entries(): List<BinEntry> = read().filter { it.rootKey == rootKey() }.asReversed().sortedByDescending { it.deletedAt }
+    fun entries(): List<BinEntry> = read().filter { it.rootKey == rootKey() && it.id !in moving }.asReversed().sortedByDescending { it.deletedAt }
 
     /** What [principal] may see: everything for the owner, otherwise only their own deletions inside their scope. */
     fun visibleTo(principal: StoragePrincipal): List<BinEntry> = entries().filter { canManage(it, principal) }
@@ -74,16 +78,30 @@ class BinStore(
 
     fun expiresAt(entry: BinEntry): Long = entry.deletedAt + RETENTION_MS
 
-    /** Moves the item at [path] to the Bin. Throws [BinItemNotFoundException] or [BinUnavailableException]. */
+    /**
+     * Moves the item at [path] to the Bin. Throws [BinItemNotFoundException] or [BinUnavailableException].
+     *
+     * It is written down before it moves. The other way round, a full Bin, full storage or a phone that switched off in
+     * between left the item in no folder and on no list. Now the worst is an entry for an item that is still in its place.
+     */
     fun moveToBin(path: String, deletedBy: String?, deletedByName: String?): BinEntry = synchronized(lock) {
         val canonical = CanonicalStoragePath.parse(path)
         require(canonical.segments.isNotEmpty()) { "The main folder cannot be deleted" }
         require(!isBinPath(canonical)) { "Items already in the Bin are erased, not deleted again" }
         val item = storage.item(canonical) ?: throw BinItemNotFoundException()
         val id = newId()
-        if (!storage.moveIntoBin(canonical, id)) throw BinUnavailableException()
         val entry = BinEntry(id, item.name, canonical.relative, item.isDirectory, item.size, clock(), deletedBy, deletedByName, rootKey())
-        write(read() + entry)
+        val before = read()
+        if (before.size >= MAX_ENTRIES) throw BinFullException()
+        moving += id // Not listed until it is there.
+        try {
+            write(before + entry)
+            // If this throws, nobody knows whether it moved, so the entry stays.
+            if (!storage.moveIntoBin(canonical, id)) {
+                try { write(before) } catch (failure: Exception) { NodeLog.w("Bin", "An entry for an item that never moved stays (${failure::class.simpleName})") }
+                throw BinUnavailableException()
+            }
+        } finally { moving -= id }
         entry
     }
 
@@ -143,11 +161,11 @@ class BinStore(
     }
 
     private fun write(entries: List<BinEntry>) {
-        require(entries.size <= MAX_ENTRIES) { "The Bin is full" }
         indexFile.parentFile?.mkdirs()
         val temporary = File(indexFile.parentFile, indexFile.name + ".tmp")
-        temporary.writeText(gson.toJson(entries))
-        if (!temporary.renameTo(indexFile)) { indexFile.delete(); check(temporary.renameTo(indexFile)) { "The Bin index could not be saved" } }
+        // On the disk before it replaces the old list: a phone that switches off must not come back with an empty one.
+        FileOutputStream(temporary).use { it.write(gson.toJson(entries).toByteArray(Charsets.UTF_8)); it.fd.sync() }
+        Files.move(temporary.toPath(), indexFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
     }
 
     companion object {
@@ -157,6 +175,8 @@ class BinStore(
         val ID = Regex("^[a-f0-9]{32}$")
         private val locks = ConcurrentHashMap<String, Any>()
         private val random = SecureRandom()
+        /** Items on their way into the Bin right now. */
+        private val moving: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
         fun isBinPath(path: CanonicalStoragePath) = path.segments.firstOrNull()?.lowercase(java.util.Locale.ROOT) == BIN_FOLDER
 

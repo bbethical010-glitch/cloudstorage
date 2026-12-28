@@ -31,6 +31,9 @@ interface ShareFolderPayload {
 /** What the device takes for one file through a link (NodeShareRoutes); the relay holds to the same. */
 const MAX_ADDED_BYTES = 25 * 1024 * 1024;
 
+const ENDED = 'Your access ended. Unlock again to keep going.';
+const ENDED_WHILE_DOWNLOADING = 'Your access ended. The download that is running still finishes. Unlock again to open more.';
+
 function parseListing(data: any, requestedPath: string, root: string | null): ShareFolderPayload {
   const invalid = () => new Error("The sender's cloud sent back a list we couldn't read.");
   if (!data || typeof data.path !== 'string' || data.path !== canonicalSharePath(data.path) ||
@@ -88,6 +91,8 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
   const rootPath = useRef<string | null>(null);
   const listingRequest = useRef<AbortController | null>(null);
   const actions = useRef(new Set<AbortController>());
+  /** The download that is running. It was let in while the share was unlocked, and may finish after that. */
+  const running = useRef<AbortController | null>(null);
 
   const apiBase = `${baseUrl.replace(/\/$/, '')}/api/share/${encodeURIComponent(token)}`;
   const urlFor = (operation: string, path?: string) => {
@@ -113,7 +118,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
     if (grantExpiresAt === null) return;
     const timer = setTimeout(() => {
       listingRequest.current?.abort();
-      actions.current.forEach(action => action.abort());
+      actions.current.forEach(action => { if (action !== running.current) action.abort(); });
       setAccessToken(null);
       setGrantExpiresAt(null);
       setFolderData(null);
@@ -121,10 +126,9 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
       setPasswordRequired(true);
       setIsLoading(false);
       setIsVerifyingPassword(false);
-      setDownloading(false);
       setAdding(null);
       setAdded(null);
-      setErrorMsg('Your access ended. Unlock again to keep going.');
+      setErrorMsg(running.current ? ENDED_WHILE_DOWNLOADING : ENDED);
     }, Math.max(0, grantExpiresAt - Date.now()));
     return () => clearTimeout(timer);
   }, [grantExpiresAt]);
@@ -259,6 +263,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
     if (downloading || !folderData) return;
     const controller = new AbortController();
     actions.current.add(controller);
+    running.current = controller;
     setDownloading(true);
     setErrorMsg(null);
     const memoryLimit = 50 * 1024 * 1024;
@@ -315,7 +320,11 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
       controller.abort();
       await writable?.abort().catch(() => {});
       actions.current.delete(controller);
-      if (active) setDownloading(false);
+      if (running.current === controller) running.current = null;
+      if (active) {
+        setDownloading(false);
+        setErrorMsg(message => message === ENDED_WHILE_DOWNLOADING ? ENDED : message);
+      }
     }
   };
 
@@ -323,6 +332,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
     if (downloading) return;
     const controller = new AbortController();
     actions.current.add(controller);
+    running.current = controller;
     setDownloading(true);
     setErrorMsg(null);
     const memoryLimit = 50 * 1024 * 1024;
@@ -384,7 +394,11 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
       controller.abort();
       await writable?.abort().catch(() => {});
       actions.current.delete(controller);
-      if (active) setDownloading(false);
+      if (running.current === controller) running.current = null;
+      if (active) {
+        setDownloading(false);
+        setErrorMsg(message => message === ENDED_WHILE_DOWNLOADING ? ENDED : message);
+      }
     }
   };
 

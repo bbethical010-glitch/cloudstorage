@@ -712,6 +712,7 @@ input[type='text'],
 input[type='number'],
 input[type='password'],
 input[type='search'],
+input[type='url'],
 select,
 textarea {
   width: 100%;
@@ -1374,6 +1375,9 @@ dialog::backdrop {
   }
 }
 @media (max-width: 600px) {
+  .panel-head {
+    flex-wrap: wrap;
+  }
   .field-row,
   .filter-grid {
     grid-template-columns: minmax(0, 1fr);

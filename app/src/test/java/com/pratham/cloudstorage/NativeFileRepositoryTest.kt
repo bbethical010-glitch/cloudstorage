@@ -241,6 +241,8 @@ class NativeFileRepositoryTest {
         val repository = NativeFileRepository(documents, moveToBin = { /* the provider ignores the move */ }) {}
         val error = failure { repository.delete(repository.list(root).entries) }
         assertEquals("Moving to the Bin stopped: 0 item(s) moved. Refresh the folder before trying again.", error.message)
+        val full = NativeFileRepository(documents, moveToBin = { throw BinFullException() }) {}
+        assertEquals("The Bin is full: 0 item(s) moved. Empty the Bin, then try again.", failure { full.delete(full.list(root).entries) }.message)
     }
 
     /** A folder "big" of thousands holds the open folder: changing something in there must not read "big" again. */

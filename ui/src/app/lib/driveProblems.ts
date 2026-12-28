@@ -1,6 +1,6 @@
 /**
- * What a computer hosting an external drive says about the drive itself (DESKTOP_PLAN DT2; codes from `StorageRefusal`
- * and `DriveStorage` in the Kotlin code). A phone never sends these, so the words don't mention one.
+ * What the device hosting an external drive says about the drive itself (DESKTOP_PLAN DT2; codes from `StorageRefusal`,
+ * `DriveStorage` and `SafHostStorage` in the Kotlin code). A phone only sends DRIVE_UNPLUGGED, so the words fit both.
  */
 export interface DriveProblem { title: string; message: string; kind: 'storage-disconnected' | 'too-large' | 'conflict' }
 

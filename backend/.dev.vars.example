@@ -9,6 +9,10 @@ RELAY_HMAC_SECRET=replace-with-a-long-random-value
 # PLAY_SERVICE_ACCOUNT=
 # RENDER_API_KEY=
 # RENDER_SERVICE_ID=
+# Sign-ups from the website: docs/production/SIGNUP_SETUP.md. This is Cloudflare's public key for trying things out; it lets everybody through.
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA
+# SIGNUP_MAILER_URL=
+# SIGNUP_MAILER_SECRET=
 
 # Local overrides of the production vars in wrangler.admin.jsonc
 RP_ID=localhost

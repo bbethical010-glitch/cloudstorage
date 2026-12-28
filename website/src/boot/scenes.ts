@@ -79,6 +79,12 @@ export const SCENES: Record<string, Scene> = {
     + `<g data-b="card"><rect x="56" y="88" width="128" height="80" rx="6" fill="${SUN}" ${line()}/><path d="M104 128a16 16 0 0 1 32 0z" fill="${RED}" ${line(3)}/><path d="M94 128H146" ${line(4)}/></g>`
     + `<path d="M36 80L120 138L204 80V176H36z" fill="${PAPER}" ${line()}/><path d="M36 176L98 124M204 176L142 124" ${line()}/><path data-b="flap" d="M36 80L120 146L204 80z" fill="#FFFFFF" style="transform-origin:120px 80px" ${line()}/>` },
 
+  // The drawer of the teaser: it rattles, opens, and the drive comes up out of the light.
+  get: { field: '#352E49', fg: PAPER, says: ['What’s in the drawer?', 'Here it comes'], art:
+    `<path d="M52 150V196M188 150V196" ${line(10)}/><rect x="36" y="74" width="168" height="84" fill="#5B3A43" ${line()}/><path data-b="light" d="M50 86H190V122H50z" fill="${SUN}" style="opacity:0" ${line()}/>`
+    + `<clipPath id="b-up"><path d="M0-80H240V120H0z"/></clipPath><g clip-path="url(#b-up)"><g data-b="drive" style="transform:translate(120px,176px)"><rect x="-22" y="-48" width="44" height="86" rx="8" fill="${RED}" ${line()}/><circle cy="-32" r="6" fill="${SUN}" ${line(3)}/><path d="M-6-12V12M6-4V12" ${line(3.4, PAPER)}/></g></g>`
+    + `<rect x="28" y="62" width="184" height="14" rx="3" fill="#6E4850" ${line()}/><g data-b="front"><rect x="44" y="84" width="152" height="68" fill="#8F6A3E" ${line()}/><rect x="100" y="110" width="40" height="12" rx="6" fill="#B7B2C4" ${line()}/></g>` },
+
   // The moon is asleep, hears somebody and opens one eye. Then the night opens like an eye.
   404: { field: '#2B3033', fg: PAPER, says: ['Shh', 'Who’s there?'], art:
     times(3, (i) => `<path data-b="z${i}" d="M-7-7H7L-7 7H7" fill="none" style="opacity:0" ${line(4, PAPER)}/>`)

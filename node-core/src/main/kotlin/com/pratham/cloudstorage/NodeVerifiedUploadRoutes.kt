@@ -22,7 +22,9 @@ import java.io.IOException
  */
 fun Route.nodeVerifiedUploadRoutes(prefs: KeyValueStore, store: VerifiedUploadStore, nodeId: () -> String,
     storageId: () -> String, rootAvailable: () -> Boolean, fileMutex: Mutex,
-    onUploaded: (path: String, actor: String) -> Unit = { _, _ -> }) {
+    onUploaded: (path: String, actor: String) -> Unit = { _, _ -> },
+    /** Said instead of "not allowed" when the drive went away during a request. */
+    unavailableCode: () -> String = { "UPLOAD_STORAGE_UNAVAILABLE" }) {
     fun ApplicationCall.owner(): UploadOwner {
         val principal = storagePrincipal()
         if (!rootAvailable() || !principal.active(prefs)) throw StorageDeniedException()
@@ -45,7 +47,7 @@ fun Route.nodeVerifiedUploadRoutes(prefs: KeyValueStore, store: VerifiedUploadSt
         catch (_: UploadConflict) { respond(HttpStatusCode.Conflict, mapOf("error" to "UPLOAD_CONFLICT")) }
         catch (_: UploadStopped) { respond(HttpStatusCode.Conflict, mapOf("error" to "UPLOAD_STOPPED")) }
         catch (refused: UploadRefused) { respond(HttpStatusCode.fromValue(refused.reason.status), mapOf("error" to refused.reason.code)) }
-        catch (_: StorageDeniedException) { respond(HttpStatusCode.Forbidden, mapOf("error" to "UPLOAD_AUTHORITY_CHANGED")) }
+        catch (_: StorageDeniedException) { if (!rootAvailable()) respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to unavailableCode())) else respond(HttpStatusCode.Forbidden, mapOf("error" to "UPLOAD_AUTHORITY_CHANGED")) }
         catch (_: IllegalArgumentException) { respond(HttpStatusCode.BadRequest, mapOf("error" to "INVALID_UPLOAD_REQUEST")) }
         catch (_: IllegalStateException) { respond(HttpStatusCode.TooManyRequests, mapOf("error" to "UPLOAD_CAPACITY_REACHED")) }
         catch (_: IOException) { respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "UPLOAD_STORAGE_UNAVAILABLE")) }

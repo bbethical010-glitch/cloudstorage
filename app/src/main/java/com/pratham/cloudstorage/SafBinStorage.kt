@@ -35,8 +35,12 @@ class SafBinStorage(private val context: Context, private val rootUri: Uri) : Bi
         val parent = storage.resolve(CanonicalStoragePath.parse(path.segments.dropLast(1).joinToString("/"))) ?: return false
         val folder = binRoot(true)?.createDirectory(id) ?: return false
         val moved = runCatching { DocumentsContract.moveDocument(resolver, target.uri, parent.uri, folder.uri) }.getOrNull()
-        if (moved == null) { folder.delete(); return false }
-        return true
+        if (moved != null) return true
+        // The provider may have moved it and died before it could answer. Deleting this folder deletes what is in it, so it
+        // only goes when it is known to be empty; reading it throws if the storage doesn't answer.
+        if (SafListing.files(context, folder).isNotEmpty()) return true
+        folder.delete()
+        return false
     }
 
     /** One question for all names: putting something back into a folder of thousands must not ask about each of them. */
