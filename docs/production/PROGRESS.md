@@ -4,6 +4,10 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-28 — Share links that take files, share tests on the live pages, old console code removed, branch `claude/exciting-kapitsa-ab06d0` (owner request).** The tests of share links checked retired pages; they now check the shipped ones. They showed that a link that allows adding files could not take one, and that a link to one file offered a zip the phone refuses. Both are fixed, on the page, in the relay and in the code of the phone and computer. 36 unused files and 53 unused packages of the console are gone.
+  - **Now:** built and tested on a Mac. No version was raised, nothing deployed. Session [`session/20261228_201604/`](../../session/20261228_201604/NOTES.md).
+  - **Next:** new versions of the phone and computer apps: with an older one the page still can't add more than tiny files. X10 in the [ledger](DEVICE_TEST_LEDGER.md).
+  - **Evidence:** the table in the session notes, with a photo sent through the real relay and server on a Mac. Not run: a real phone.
 - **2026-12-28 — Same Wi-Fi, Sharing, tabs, password and reports, branch `feature/same-wifi-and-tabs` (owner request, eight points).** Devices on one Wi-Fi find each other and exchange files without internet: [SAME_WIFI](SAME_WIFI.md). The phone makes links to single files, has its tabs in a new order, light and dark on every tab, and a page to change or renew the password: [PHONE_LAYOUT](PHONE_LAYOUT.md#sharing-light-and-dark-password-2026-12-28-branch-featuresame-wifi-and-tabs). Reports are simpler and listed: [PROBLEM_REPORTS](PROBLEM_REPORTS.md). "Looking…" for other devices ends.
   - **Now:** built and tested on a Mac. Also fixes what was red on `main` after the under-18 merge, among it "Add someone" without a reachable Save on small phones. No version was raised or published. Session [`session/20261228_160000/`](../../session/20261228_160000/).
   - **Next:** X1 to X9 in the [ledger](DEVICE_TEST_LEDGER.md), with two devices on one Wi-Fi.

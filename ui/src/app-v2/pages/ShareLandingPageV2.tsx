@@ -28,6 +28,9 @@ interface ShareFolderPayload {
   items: ShareItem[];
 }
 
+/** What the device takes for one file through a link (NodeShareRoutes); the relay holds to the same. */
+const MAX_ADDED_BYTES = 25 * 1024 * 1024;
+
 function parseListing(data: any, requestedPath: string, root: string | null): ShareFolderPayload {
   const invalid = () => new Error("The sender's cloud sent back a list we couldn't read.");
   if (!data || typeof data.path !== 'string' || data.path !== canonicalSharePath(data.path) ||
@@ -79,6 +82,9 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
   const [isVerifyingPassword, setIsVerifyingPassword] = useState(false);
   const [grantExpiresAt, setGrantExpiresAt] = useState<number | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [adding, setAdding] = useState<string | null>(null);
+  const [added, setAdded] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const rootPath = useRef<string | null>(null);
   const listingRequest = useRef<AbortController | null>(null);
   const actions = useRef(new Set<AbortController>());
@@ -116,6 +122,8 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
       setIsLoading(false);
       setIsVerifyingPassword(false);
       setDownloading(false);
+      setAdding(null);
+      setAdded(null);
       setErrorMsg('Your access ended. Unlock again to keep going.');
     }, Math.max(0, grantExpiresAt - Date.now()));
     return () => clearTimeout(timer);
@@ -124,6 +132,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
   const fetchFiles = useCallback(async (pathQuery: string, tokenGrant: string | null) => {
     listingRequest.current?.abort();
     setFolderData(null);
+    setAdded(null);
     setListingState({ status: 'idle', path: pathQuery });
     if (!nodeId) {
       const message = "This share link isn't complete. Ask the person who sent it for a new one.";
@@ -379,6 +388,58 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
     }
   };
 
+  /** Adds one file to the folder that is open, for a link that allows it. Only the device's own yes counts as added. */
+  const handleAddFile = async (file: File) => {
+    if (adding || downloading || !folderData) return;
+    setAdded(null);
+    if (file.size > MAX_ADDED_BYTES) {
+      setErrorMsg('Files added through a link are limited to 25 MiB each.');
+      return;
+    }
+    const folder = folderData.path;
+    const controller = new AbortController();
+    actions.current.add(controller);
+    setAdding(file.name);
+    setErrorMsg(null);
+    try {
+      const url = new URL(urlFor('upload', folder));
+      url.searchParams.set('filename', file.name);
+      const response = await fetch(url.toString(), {
+        method: 'POST', body: file, headers: { ...headersFor(accessToken), 'Content-Type': 'application/octet-stream' },
+        signal: controller.signal, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', redirect: 'error',
+      });
+      if (controller.signal.aborted) return;
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 410) {
+          setAccessToken(null); setGrantExpiresAt(null); setFolderData(null);
+          setPasswordRequired(response.status === 401);
+        }
+        setErrorMsg(response.status === 409 ? `This folder already has a file called “${file.name}”. Rename yours and add it again.`
+          : response.status === 413 ? 'This file is too large to add through a link.'
+          : response.status === 401 ? 'Your access ended, so the file wasn’t added. Unlock again to keep going.'
+          : response.status === 403 ? 'This link doesn’t let you add files here.'
+          : await storageIsSilent(response) ? "The sender's drive isn't answering, so the file wasn't added. Try again in a moment."
+          : failureMessage(response.status, 'add this file'));
+        return;
+      }
+      const answer = await response.json().catch(() => null);
+      if (controller.signal.aborted) return;
+      if (answer?.success !== true) {
+        setErrorMsg("The sender's cloud didn't confirm this file. Refresh to see whether it was added.");
+        return;
+      }
+      await fetchFiles(folder, accessToken);
+      if (!controller.signal.aborted) setAdded(file.name);
+    } catch {
+      if (!controller.signal.aborted) setErrorMsg("Lost the sender's cloud while adding this file. Refresh to see whether it was added.");
+    } finally {
+      actions.current.delete(controller);
+      if (!controller.signal.aborted) setAdding(null);
+    }
+  };
+
+  const canAdd = folderData?.isDirectory === true && folderData.permission === 'READ_WRITE';
+
   return (
     <div className="min-h-screen bg-gs-bg font-body text-gs-text flex flex-col">
       {/* Header Bar */}
@@ -415,6 +476,13 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
             message={listingState.message || errorMsg || 'Shared files are unavailable.'}
             onRetry={() => void fetchFiles(currentPath, accessToken)}
           />
+        )}
+
+        {(adding || added) && (
+          <div role="status" className="flex items-center gap-2.5 rounded-gs-input border-2 border-gs-outline bg-gs-surface p-4 text-sm font-medium text-gs-text">
+            <AppIcon name={adding ? 'upload' : 'check'} size={20} />
+            <span className="min-w-0 break-words">{adding ? `Uploading ${adding}…` : `Upload complete: ${added}`}</span>
+          </div>
         )}
 
         {listingState.status === 'loading' && !passwordRequired && (
@@ -489,11 +557,19 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {rootPath.current !== null && currentPath !== rootPath.current && <Button size="sm" icon="arrow-left" onClick={() => void fetchFiles(rootPath.current!, accessToken)}>Back to shared root</Button>}
-                <Button size="sm" icon="refresh-cw" aria-label="Refresh shared files" onClick={() => void fetchFiles(currentPath, accessToken)}>Refresh</Button>
-                {folderData.items.length > 0 && <Button size="sm" variant="primary" icon="download" disabled={downloading} onClick={() => void handleDownloadArchive()}>{downloading ? 'Downloading...' : 'Download all (.zip)'}</Button>}
+                {rootPath.current !== null && currentPath !== rootPath.current && <Button size="sm" icon="arrow-left" disabled={adding !== null} onClick={() => void fetchFiles(rootPath.current!, accessToken)}>Back to shared root</Button>}
+                <Button size="sm" icon="refresh-cw" aria-label="Refresh shared files" disabled={adding !== null} onClick={() => void fetchFiles(currentPath, accessToken)}>Refresh</Button>
+                {canAdd && <>
+                  <Button size="sm" icon="upload" loading={adding !== null} disabled={downloading} onClick={() => fileInput.current?.click()}>Add a file</Button>
+                  <input ref={fileInput} type="file" className="hidden" aria-label="Upload file" onChange={event => {
+                    const file = event.target.files?.[0];
+                    event.target.value = ''; // The same file can be chosen again after a problem.
+                    if (file) void handleAddFile(file);
+                  }} />
+                </>}
+                {folderData.isDirectory && folderData.items.length > 0 && <Button size="sm" variant="primary" icon="download" disabled={downloading || adding !== null} onClick={() => void handleDownloadArchive()}>{downloading ? 'Downloading...' : 'Download all (.zip)'}</Button>}
                 <span className="ml-1 rounded-[4px] border-[1.5px] border-gs-outline bg-gs-surface-2 px-2 py-0.5 font-headline text-[13px] font-semibold">
-                  {folderData.permission === 'READ_WRITE' ? 'You can look and add files' : 'Look only'}
+                  {canAdd ? 'You can look and add files' : 'Look only'}
                 </span>
               </div>
             </div>
@@ -529,7 +605,7 @@ const PublicShareSession: React.FC<{ baseUrl: string; token: string; nodeId: str
                         size="sm"
                         icon={item.isDirectory ? 'folder-open' : 'download'}
                         aria-label={`${item.isDirectory ? 'Open' : 'Download'} ${item.name}`}
-                        disabled={downloading}
+                        disabled={downloading || adding !== null}
                         onClick={() => item.isDirectory ? void fetchFiles(item.path, accessToken) : void handleDownloadFile(item)}
                         className="shrink-0"
                       >

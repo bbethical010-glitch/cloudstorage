@@ -266,20 +266,25 @@ fun Route.nodeShareRoutes(
             val transferId = "share:${java.util.UUID.randomUUID()}"
             TransferManager.startTransfer(transferId, name, declared ?: -1, false, TransferSource.HOST_API)
             try {
-                call.receiveChannel().toInputStream().use { input -> staged.output.use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        if (shares.authorize(access.share.token, PublicShareAccess.Operation.UPLOAD, destination.relative, call.grant()) !is PublicShareAccess.Result.Allowed) throw StorageDeniedException()
-                        val read = input.read(buffer)
-                        if (shares.authorize(access.share.token, PublicShareAccess.Operation.UPLOAD, destination.relative, call.grant()) !is PublicShareAccess.Result.Allowed) throw StorageDeniedException()
-                        if (read < 0) break
-                        count += read
-                        if (count > max) { call.respond(HttpStatusCode.PayloadTooLarge); return@action }
-                        output.write(buffer, 0, read)
-                        TransferManager.updateProgress(transferId, count)
-                    }
-                    output.flush()
-                } }
+                // Off the server's own threads: they may not wait for the next bytes, and there any file larger than the first few KB fails.
+                val tooLarge = withContext(Dispatchers.IO) {
+                    call.receiveChannel().toInputStream().use { input -> staged.output.use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            if (shares.authorize(access.share.token, PublicShareAccess.Operation.UPLOAD, destination.relative, call.grant()) !is PublicShareAccess.Result.Allowed) throw StorageDeniedException()
+                            val read = input.read(buffer)
+                            if (shares.authorize(access.share.token, PublicShareAccess.Operation.UPLOAD, destination.relative, call.grant()) !is PublicShareAccess.Result.Allowed) throw StorageDeniedException()
+                            if (read < 0) break
+                            count += read
+                            if (count > max) return@withContext true
+                            output.write(buffer, 0, read)
+                            TransferManager.updateProgress(transferId, count)
+                        }
+                        output.flush()
+                    } }
+                    false
+                }
+                if (tooLarge) return@action call.respond(HttpStatusCode.PayloadTooLarge)
                 if (declared != null && declared != count) throw java.io.IOException("Incomplete upload")
                 if (shares.authorize(access.share.token, PublicShareAccess.Operation.UPLOAD, destination.relative, call.grant()) !is PublicShareAccess.Result.Allowed) throw StorageDeniedException()
                 TransferManager.phase(transferId, TransferStatus.VERIFYING)

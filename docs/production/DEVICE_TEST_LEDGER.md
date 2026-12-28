@@ -1947,3 +1947,4 @@ The owner's two remarks after using that build, changed and seen on the V2025 th
 | X7. Share a file from the phone, open its link in a browser elsewhere, stop it | Opens; after Stop it says that the link has ended |
 | X8. Forgot my password: fingerprint, PIN, and cancelling | Only a real unlock opens the new password; the cloud comes back by itself; a laptop has to sign in again |
 | X9. Report a problem in flight mode, then online | "Waiting for internet", then "Sent" in Your reports; the log is on the dashboard |
+| X10. Share a folder as Contributor, open the link in a browser elsewhere, add a photo of 5 to 20 MB, then the same one again | It arrives whole in the folder on the drive; the second time the page says that the name is taken |

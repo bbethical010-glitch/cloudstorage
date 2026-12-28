@@ -1,4 +1,23 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+import { installUiRepairHost, seedConsoleSession, UI_REPAIR_CONSOLE, UI_REPAIR_NODE_ID, UI_REPAIR_SESSION } from './ui-repair-contract';
+
+/** One working link as the phone lists it. */
+const record = (token: string, passwordProtected: boolean) => ({ token, path: 'Common/report.txt', isDirectory: false, permission: 'READ_ONLY',
+  passwordProtected, createdAt: Date.now() - 60_000, expiresAt: Date.now() + 3_600_000, shareUrl: `http://127.0.0.1:4175/#/share/${token}?nodeId=${UI_REPAIR_NODE_ID}&v=1` });
+
+/** The real console on its Shared links page, with a clipboard that keeps or refuses what it is given. */
+async function openSharedLinks(page: Page, clipboardWorks: boolean) {
+  await page.addInitScript(works => {
+    Object.defineProperty(navigator, 'clipboard', { value: { async writeText(text: string) {
+      if (!works) throw new Error('clipboard denied');
+      (window as any).copiedLink = text;
+    } } });
+  }, clipboardWorks);
+  await seedConsoleSession(page);
+  await page.goto(UI_REPAIR_CONSOLE);
+  await page.getByRole('navigation').getByRole('button', { name: 'Shared links', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Shared links', level: 1 })).toBeVisible();
+}
 
 test('actual app routes anonymous protected shares without requesting owner login', async ({ page }) => {
   const token = 's'.repeat(43);
@@ -12,48 +31,48 @@ test('actual app routes anonymous protected shares without requesting owner logi
 });
 
 test('management copies the complete server node-bound link and revokes the full capability', async ({ page }) => {
-  const token = 'S'.repeat(43);
-  const link = `http://127.0.0.1:4175/#/share/${token}?nodeId=${'A'.repeat(64)}&v=1`;
-  const share = { token, shareUrl: link, path: 'Common/report.txt', permission: 'READ_ONLY', passwordProtected: true, expiresAt: Date.now() + 3600000 };
-  let revoked = '';
+  const share = record('S'.repeat(43), true);
+  const stops: { path: string; session?: string }[] = [];
+  const host = await installUiRepairHost(page);
   await page.route('**/api/shares**', async route => {
-    if (route.request().method() === 'DELETE') { revoked = new URL(route.request().url()).pathname; await route.fulfill({ json: { revoked: true } }); }
-    else await route.fulfill({ json: { shares: revoked ? [] : [share] } });
+    const request = route.request();
+    if (request.method() === 'DELETE') {
+      stops.push({ path: new URL(request.url()).pathname, session: request.headers()['x-session-token'] ?? request.headers().authorization?.replace(/^Bearer /, '') });
+      await route.fulfill({ json: { revoked: true } });
+    } else await route.fulfill({ json: { shares: stops.length ? [] : [share] } });
   });
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'clipboard', { value: { async writeText(text: string) { (window as any).copiedLink = text; } } });
-  });
-  const alerts: string[] = [];
-  page.on('dialog', async dialog => { alerts.push(dialog.message()); await dialog.accept(); });
-  await page.goto('/tests/relay-auth/public-share-fixture.html');
-  await page.evaluate(() => (window as any).mountShareManagement());
-  await expect(page.getByText('Password protected')).toBeVisible();
-  await page.getByRole('button', { name: 'Copy Link', exact: true }).click();
-  await expect.poll(() => page.evaluate(() => (window as any).copiedLink)).toBe(link);
-  expect(alerts).toContain('Share URL copied to clipboard!');
-  await page.getByRole('button', { name: 'Revoke', exact: true }).click();
-  await expect.poll(() => revoked).toBe(`/api/shares/${token}`);
-  await expect(page.getByText('No active shares')).toBeVisible();
+  const dialogs: string[] = [];
+  page.on('dialog', async dialog => { dialogs.push(dialog.message()); await dialog.dismiss(); });
+  await openSharedLinks(page, true);
+  await expect(page.getByText('Needs a password')).toBeVisible();
+  await page.getByRole('button', { name: 'Copy link', exact: true }).click();
+  await expect(page.getByText('Link copied.', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => (window as any).copiedLink)).toBe(share.shareUrl);
+  await page.getByRole('button', { name: 'Stop sharing', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Stop this share link?' });
+  await expect(confirm).toBeVisible();
+  expect(stops).toEqual([]);
+  await confirm.getByRole('button', { name: 'Stop sharing', exact: true }).click();
+  await expect(page.getByText('No share links right now.')).toBeVisible();
+  expect(stops).toEqual([{ path: `/api/shares/${share.token}`, session: UI_REPAIR_SESSION }]);
+  expect(dialogs).toEqual([]);
+  expect(host.unexpected).toEqual([]);
 });
 
 test('management reports denied list and clipboard failure without claiming empty or copied success', async ({ page }) => {
   let permitted = false;
-  await page.route('**/api/shares', async route => {
-    if (!permitted) await route.fulfill({ status: 403, json: { error: 'PERMISSION_DENIED' } });
-    else await route.fulfill({ json: { shares: [{ token: 'T'.repeat(43), shareUrl: `http://127.0.0.1/#/share/${'T'.repeat(43)}?nodeId=${'A'.repeat(64)}&v=1`, path: 'Common/a.txt', permission: 'READ_ONLY', expiresAt: Date.now() + 60000 }] } });
-  });
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'clipboard', { value: { async writeText() { throw new Error('clipboard denied'); } } });
-  });
-  let alert = '';
-  page.on('dialog', async dialog => { alert = dialog.message(); await dialog.accept(); });
-  await page.goto('/tests/relay-auth/public-share-fixture.html');
-  await page.evaluate(() => (window as any).mountShareManagement());
-  await expect(page.getByRole('alert')).toContainText('HTTP 403');
-  await expect(page.getByText('No active shares')).not.toBeVisible();
+  const host = await installUiRepairHost(page);
+  await page.route('**/api/shares', route => route.fulfill(permitted
+    ? { json: { shares: [record('T'.repeat(43), false)] } } : { status: 403, json: { error: 'PERMISSION_DENIED' } }));
+  await openSharedLinks(page, false);
+  await expect(page.getByRole('alert')).toContainText('Only the owner and managers can see share links.');
+  await expect(page.getByText('No share links right now.')).toHaveCount(0);
   permitted = true;
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
-  await expect(page.getByRole('alert')).not.toBeVisible();
-  await page.getByRole('button', { name: 'Copy Link', exact: true }).click();
-  await expect.poll(() => alert).toContain('Copy failed: clipboard denied');
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect(page.getByText('Common/report.txt', { exact: true })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Copy link', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Couldn’t copy the link');
+  await expect(page.getByText('Link copied.', { exact: true })).toHaveCount(0);
+  expect(host.unexpected).toEqual([]);
 });
