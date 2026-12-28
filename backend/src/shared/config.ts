@@ -1,3 +1,5 @@
+import { MODES, type SignupMode } from './signups';
+
 /**
  * Remote configuration keys. Each key has a validator and a default; unknown keys are rejected.
  * `public` keys are served to phones, the console and the website; `sensitive` keys need a fresh
@@ -68,6 +70,14 @@ const oldest = <K extends string>(key: K, system: string) =>
     consumedBy: 'computer app (not released)',
     parse: version,
   }) satisfies ConfigDefinition<string>;
+
+/** Empty, or an https address on [host]. */
+const linkOn = (host: string) => (value: unknown): string => {
+  if (typeof value !== 'string') throw new ConfigError('must be text');
+  const trimmed = value.trim();
+  if (trimmed && !(URL.canParse(trimmed) && trimmed.startsWith(`https://${host}/`) && trimmed.length <= 300 && !/[\s<>"]/.test(trimmed))) throw new ConfigError(`must start with https://${host}/, or be empty`);
+  return trimmed;
+};
 
 export const CONFIG_DEFINITIONS = [
   {
@@ -168,6 +178,41 @@ export const CONFIG_DEFINITIONS = [
       return value;
     },
   } satisfies ConfigDefinition<string>,
+  // Set on the Sign-ups page.
+  {
+    key: 'signup_mode',
+    label: 'Sign-up links',
+    description: 'collecting: people are only stored. early: they get the links of the Google Play test. launched: they get the Google Play link.',
+    defaultValue: 'collecting',
+    public: true,
+    sensitive: true,
+    consumedBy: 'website',
+    parse(value: unknown): SignupMode {
+      const mode = MODES.find((m) => m === value);
+      if (!mode) throw new ConfigError(`must be one of ${MODES.join(', ')}`);
+      return mode;
+    },
+  } satisfies ConfigDefinition<SignupMode>,
+  {
+    key: 'signup_group_link',
+    label: 'Google Group link',
+    description: 'Where people join before they can open the test.',
+    defaultValue: '',
+    public: false,
+    sensitive: true,
+    consumedBy: 'control backend',
+    parse: linkOn('groups.google.com'),
+  } satisfies ConfigDefinition<string>,
+  {
+    key: 'signup_test_link',
+    label: 'Google Play test link',
+    description: 'From Play Console, Closed testing, Testers. It is there once the test is published.',
+    defaultValue: '',
+    public: false,
+    sensitive: true,
+    consumedBy: 'control backend',
+    parse: linkOn('play.google.com'),
+  } satisfies ConfigDefinition<string>,
 ] as const;
 
 export type ConfigKey = (typeof CONFIG_DEFINITIONS)[number]['key'];
@@ -179,6 +224,9 @@ export function definitionFor(key: string): ConfigDefinition<unknown> | undefine
 /** What one setting can't know by itself: nobody may be told to get a version that isn't there. */
 export function checkTogether(key: string, value: unknown, current: Record<string, unknown>): void {
   const next: Record<string, unknown> = { ...current, [key]: value };
+  if (key.startsWith('signup_') && next.signup_mode === 'early' && !(next.signup_group_link && next.signup_test_link)) {
+    throw new ConfigError(key === 'signup_mode' ? 'need the group link and the test link first' : 'can’t be empty while the early links go out');
+  }
   for (const system of ['macos', 'windows']) {
     if (key !== `desktop_latest_${system}` && key !== `desktop_min_${system}`) continue;
     const newest = String(next[`desktop_latest_${system}`]);

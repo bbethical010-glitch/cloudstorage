@@ -30,9 +30,14 @@ export interface AdminEnv extends SharedEnv {
   /** Secret, optional. Render API key + service ID for deploy history. */
   RENDER_API_KEY?: string;
   RENDER_SERVICE_ID?: string;
+  /** Secrets, optional. The Google script that sends sign-up emails (mailer/Code.gs), and what it knows us by. */
+  SIGNUP_MAILER_URL?: string;
+  SIGNUP_MAILER_SECRET?: string;
 }
 
 export interface ApiEnv extends SharedEnv {
   /** Secret. Shared with the relay for server-to-server HMAC. */
   RELAY_HMAC_SECRET?: string;
+  /** Secret. Cloudflare Turnstile, the robot check on the website's sign-up page. Without it sign-ups are refused. */
+  TURNSTILE_SECRET?: string;
 }

@@ -179,6 +179,12 @@ export const IconBell = (p: P) => (
     <path d="M6.5 14a1.6 1.6 0 0 0 3 0" />
   </Icon>
 );
+export const IconMail = (p: P) => (
+  <Icon {...p}>
+    <rect x="2" y="3.5" width="12" height="9" rx="1.5" />
+    <path d="M2.5 4.5 8 9l5.5-4.5" />
+  </Icon>
+);
 export const IconBug = (p: P) => (
   <Icon {...p}>
     <rect x="5" y="5.5" width="6" height="8" rx="3" />

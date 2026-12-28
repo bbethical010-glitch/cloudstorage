@@ -29,6 +29,7 @@ export function DeletionPage() {
               <li>On a phone: More, then Privacy, then <strong>Delete this phone's record</strong>. Do this before you uninstall Enablit.</li>
               <li>On a computer: More, then Advanced, then <strong>What Enablit shares</strong>, then <strong>Delete and stop</strong>.</li>
               <li>The push token is removed at the phone's next check-in after you turn notifications off.</li>
+              <li>If you asked for your link on the website: answer our message with "delete", or email <Mail /> from the same address or with the same number. Otherwise it goes by itself 90 days after we sent your link.</li>
               <li>If you can't use the app any more, email <Mail /> with your device's code. The code is part of links you share, so we can ask for more proof that the device is yours. We answer within 30 days.</li>
             </ul>
             <p>What stays for a while after that, such as backups, is in section 10 of the <a href={link('/privacy/')}>Privacy Policy</a>.</p>

@@ -51,6 +51,9 @@ Everything the site states about stores, contact and legal details is in `src/co
 - `REPORTS.problems`: problems and complaints from `/report/` open as an email until the control service answers browsers on
   `POST /v1/public/problem-reports` (one `corsPublic(c)` line in `backend/src/api/index.ts`, a test, and a deploy). Then set it to `true`.
   Reports about a shared link already go to the service. Don't test against the live one: set `VITE_CONTROL_API` to a local Worker.
+- `SIGNUP.robotCheck`: the public key of the robot check on `/get/`. Empty: the form writes an email instead. Its script from Cloudflare is
+  the only one the website loads from another address, only on that page and only once somebody starts the form.
+  Everything about the page: docs/production/SIGNUP_SETUP.md.
 - `STORES.googlePlay.status`: set to `'live'` once the Play listing is public; the buttons then link to it.
 - Windows and Mac: `src/releases.ts`. `null` means "Coming soon". Fill in a release only when its installer is online and checked
   (docs/production/DESKTOP_DT6_DOWNLOADS.md); the home page, the FAQ and `/download/` then change by themselves.
@@ -62,7 +65,7 @@ Everything the site states about stores, contact and legal details is in `src/co
 
 Play Console and the app may already point at these, so they keep the same paths:
 `/privacy/`, `/terms/` (Terms of Service), `/deletion/`, `/support/`, `/join` (App Links fallback) and
-`/.well-known/assetlinks.json`. New: `/how-it-works/`, `/about/`, `/founder/`, `/report/`, `/conditions/` (Terms & Conditions), `404.html`, and `/download/`, which Enablit for Mac and Windows opens when there is a
+`/.well-known/assetlinks.json`. New: `/how-it-works/`, `/about/`, `/founder/`, `/report/`, `/conditions/` (Terms & Conditions), `/get/` (asking for a link; not listed in search or menus), `404.html`, and `/download/`, which Enablit for Mac and Windows opens when there is a
 newer version: **never move it.**
 
 ## Publishing

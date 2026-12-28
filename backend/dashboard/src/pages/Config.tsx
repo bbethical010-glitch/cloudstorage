@@ -193,7 +193,7 @@ export function Config() {
       <PageHead title="Remote config" description="Settings served to phones, computers, the web console and the website from the control API. Every change is audited." />
       <ErrorNotice error={config.error} onRetry={config.reload} />
       <PlayReleases onMinimumChanged={config.reload} />
-      <Panel title="Settings" flush>{config.data ? config.data.items.map((item) => <Row key={item.key} item={item} onSaved={config.reload} />) : <LoadingRows />}</Panel>
+      <Panel title="Settings" flush>{config.data ? config.data.items.filter((item) => !item.key.startsWith('signup_')).map((item) => <Row key={item.key} item={item} onSaved={config.reload} />) : <LoadingRows />}</Panel>
       <p className="faint" style={{ fontSize: 12 }}>
         Public values are served at <span className="mono">GET /v1/public/config</span> on the control API and cached for 60 seconds.
       </p>
