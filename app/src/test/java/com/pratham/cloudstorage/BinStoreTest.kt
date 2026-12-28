@@ -19,13 +19,16 @@ import java.io.File
 /** Real local disk standing in for SAF: `.trash/<id>/<name>` exactly as [SafBinStorage] lays it out. */
 class DiskBinStorage(private val root: File) : BinStorage {
     var refuseMoves = false
+    /** Runs when the item is about to move, and when it has moved. */
+    var onMove: (moved: Boolean) -> Unit = {}
     private fun at(path: CanonicalStoragePath) = File(root, path.relative)
     private fun bin() = File(root, BinStore.BIN_FOLDER)
     override fun item(path: CanonicalStoragePath) = at(path).takeIf { it.exists() }?.let { BinStorage.Item(it.name, it.isDirectory, if (it.isDirectory) 0 else it.length()) }
     override fun moveIntoBin(path: CanonicalStoragePath, id: String): Boolean {
         if (refuseMoves) return false
         val folder = File(bin(), id).apply { mkdirs() }
-        return at(path).renameTo(File(folder, at(path).name))
+        onMove(false)
+        return at(path).renameTo(File(folder, at(path).name)).also { onMove(true) }
     }
     override fun childNames(parent: CanonicalStoragePath) = at(parent).takeIf { it.isDirectory }?.list()?.toSet()
     override fun restore(id: String, name: String, parent: CanonicalStoragePath, newName: String): Boolean {
@@ -110,6 +113,35 @@ class BinStoreTest {
         assertThrows(BinUnavailableException::class.java) { bin.moveToBin("notes.txt", "owner", "Pat") }
         assertTrue(File(root, "notes.txt").exists()) // nothing erased when the Bin can't take it
         assertTrue(bin.entries().isEmpty())
+    }
+
+    @Test fun aDeletedItemIsWrittenDownBeforeItMoves() {
+        val (root, storage, bin) = setup()
+        val index = File(temporary.root, "app/bin.json")
+        storage.onMove = { moved ->
+            assertTrue("on the list before it leaves its folder", index.readText().contains("notes.txt"))
+            assertTrue("but not shown until it is there", bin.entries().isEmpty())
+            if (moved) throw StorageNotAnsweringException() // The drive was pulled out: nobody hears that it moved.
+        }
+        assertThrows(StorageNotAnsweringException::class.java) { bin.moveToBin("notes.txt", "owner", "Pat") }
+        assertFalse(File(root, "notes.txt").exists())
+        val entry = bin.entries().single()
+        assertEquals("notes.txt", bin.restore(entry.id, principal("OWNER", "owner")))
+        assertEquals("hello", File(root, "notes.txt").readText())
+    }
+
+    @Test fun nothingLeavesItsFolderWhenTheListCannotBeSaved() {
+        val (root, _, bin) = setup()
+        val index = File(temporary.root, "app/bin.json")
+        File(index.path + ".tmp").mkdirs() // Stands in for full storage.
+        assertThrows(java.io.IOException::class.java) { bin.moveToBin("notes.txt", "owner", "Pat") }
+        assertTrue(File(root, "notes.txt").exists())
+        File(index.path + ".tmp").delete()
+
+        val many = List(BinStore.MAX_ENTRIES) { BinEntry("%032x".format(it), "a.txt", "a.txt", false, 1, now, "owner", "Pat", "root-a") }
+        index.writeText(com.google.gson.Gson().toJson(many))
+        assertEquals("BIN_FULL", BinWork.code(assertThrows(BinFullException::class.java) { bin.moveToBin("notes.txt", "owner", "Pat") }))
+        assertEquals("hello", File(root, "notes.txt").readText())
     }
 
     @Test fun purgesAfterThirtyDaysIncludingLostFoldersButNeverOtherContent() {

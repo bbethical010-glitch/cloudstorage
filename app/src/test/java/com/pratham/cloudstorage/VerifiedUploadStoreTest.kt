@@ -94,6 +94,29 @@ class VerifiedUploadStoreTest {
         assertThrows(IllegalStateException::class.java) { store.initialize(owner, spec("abc".toByteArray(), "f4.txt", fingerprint = "%064x".format(4)), { true }) }
         rows.forEach { assertEquals("UPLOADING", store.status(owner, it.id, { true }).state) }
     }
+    @Test fun uploadsNobodyCanGoOnWithAreRemovedWithTheirParts() {
+        val journal = temporary.newFolder("journal"); val forgotten = mutableListOf<String>()
+        val store = VerifiedUploadStore(journal, Storage(temporary.newFolder("provider")), capacity = 3, onForgotten = { forgotten += it })
+        fun start(name: String, print: Int) = store.initialize(owner, spec("abcdef".toByteArray(), name, fingerprint = "%064x".format(print)), { true })
+            .also { send(store, it, "abcdef".toByteArray(), 0) }
+        fun age(row: UploadRecord, ms: Long) = File(journal, row.id).let { folder ->
+            for (file in folder.listFiles()!!.toList() + folder) assertTrue(file.setLastModified(System.currentTimeMillis() - ms))
+        }
+        val left = start("left.txt", 1); val fresh = start("fresh.txt", 2); val look = start("look.txt", 3)
+        val record = File(journal, "${look.id}/record.json"); record.writeText(record.readText().replace("UPLOADING", "NEEDS_REVIEW"))
+        val hour = 3_600_000L
+        age(left, 25 * hour); age(look, 25 * hour); age(fresh, 23 * hour)
+        // The list is full, and the one left behind makes room by itself.
+        start("next.txt", 4)
+        assertEquals(listOf(left.id), forgotten)
+        assertThrows(UploadMissing::class.java) { store.status(owner, left.id, { true }) }
+        assertEquals("UPLOADING", store.status(owner, fresh.id, { true }).state)
+        assertTrue("one that needs a look stays", record.exists())
+        val halfMade = File(journal, "e".repeat(64)).apply { mkdir(); setLastModified(0) }
+        assertEquals(1, store.forgetAbandoned())
+        assertFalse(halfMade.exists())
+        assertEquals(0, store.forgetAbandoned())
+    }
     @Test fun aFileInsideAnExistingFolderCostsOneLookAtThatFolder() {
         val looked = mutableListOf<String>()
         val disk = Storage(temporary.newFolder("provider")); File(disk.root, "a/b/c").mkdirs()

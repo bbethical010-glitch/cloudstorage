@@ -45,6 +45,8 @@ fun Route.nodeShareRoutes(
     onShareStopped: (actor: String) -> Unit = {},
     /** Called after someone added or got a file through a share link. They have no name: a link needs no account. */
     onShareUsed: (action: AuditAction, path: String) -> Unit = { _, _ -> },
+    /** Whether the drive is here. Without it no link can be looked up, which must not read as "this link was stopped". */
+    available: () -> Boolean = { true },
     shareUrl: (ApplicationCall, String) -> String
 ) {
     fun ApplicationCall.principal(): PublicShareAccess.Principal? =
@@ -72,6 +74,7 @@ fun Route.nodeShareRoutes(
     suspend fun ApplicationCall.action(block: suspend () -> Unit) {
         response.header("Cache-Control", "no-store")
         response.header("Referrer-Policy", "no-referrer")
+        if (!available()) return respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "SHARE_STORAGE_UNAVAILABLE"))
         try { block() }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: PublicShareStateUnavailableException) { respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "SHARE_STATE_UNAVAILABLE")) }
@@ -99,21 +102,19 @@ fun Route.nodeShareRoutes(
             is PublicShareAccess.Result.Denied -> { denied(result); null }
         }
     }
-    suspend fun writeArchive(zip: ZipOutputStream, shareToken: String, accessToken: String?, entry: ShareStorage.Entry,
+    suspend fun writeArchive(zip: ZipOutputStream, started: PublicShareAccess.Access, entry: ShareStorage.Entry,
                              archivePath: String, counters: LongArray) {
         if (archivePath.length > 512 || archivePath.contains(Regex("[\\u0000-\\u001f\\u007f]")) || archivePath.contains('\\')) {
             throw IllegalArgumentException("Invalid archive entry")
         }
-        if (shares.authorize(shareToken, PublicShareAccess.Operation.DOWNLOAD, entry.path, accessToken = accessToken) !is PublicShareAccess.Result.Allowed) {
-            throw StorageDeniedException()
-        }
+        if (!shares.mayGoOn(started, entry.path)) throw StorageDeniedException()
         if (entry.isDirectory) {
             zip.putNextEntry(ZipEntry("$archivePath/"))
             zip.closeEntry()
             storage.children(CanonicalStoragePath.parse(entry.path)).forEach { child ->
                 val childName = child.name
                 require(childName.isNotBlank() && childName !in setOf(".", "..") && !childName.contains('/') && !childName.contains('\\'))
-                writeArchive(zip, shareToken, accessToken, child, "$archivePath/$childName", counters)
+                writeArchive(zip, started, child, "$archivePath/$childName", counters)
             }
             return
         }
@@ -124,9 +125,7 @@ fun Route.nodeShareRoutes(
         input.use { source ->
             val buffer = ByteArray(64 * 1024)
             while (true) {
-                if (shares.authorize(shareToken, PublicShareAccess.Operation.DOWNLOAD, entry.path, accessToken = accessToken) !is PublicShareAccess.Result.Allowed) {
-                    throw StorageDeniedException()
-                }
+                if (!shares.mayGoOn(started, entry.path)) throw StorageDeniedException()
                 val read = source.read(buffer)
                 if (read < 0) break
                 counters[1] = counters[1] + read
@@ -214,9 +213,7 @@ fun Route.nodeShareRoutes(
             // With the size declared, every browser notices a file that stops short. Some providers report 0 for "unknown".
             call.respondTrackedDownload(ContentType.Application.OctetStream, contentLength = target.size.takeIf { it > 0 }) {
                 input.use { source ->
-                    AuthorizedStorageIo.copy(source, this, access.path.relative, { path ->
-                        shares.authorize(access.share.token, PublicShareAccess.Operation.DOWNLOAD, path, call.grant()) is PublicShareAccess.Result.Allowed
-                    })
+                    AuthorizedStorageIo.copy(source, this, access.path.relative, { path -> shares.mayGoOn(access, path) })
                 }
             }
             onShareUsed(AuditAction.FILE_DOWNLOAD, access.path.relative)
@@ -240,7 +237,7 @@ fun Route.nodeShareRoutes(
                 val counters = longArrayOf(0L, 0L)
                 top.forEach { child ->
                     require(child.name.isNotBlank() && child.name !in setOf(".", "..") && !child.name.contains('/') && !child.name.contains('\\'))
-                    writeArchive(zip, access.share.token, call.grant(), child, child.name, counters)
+                    writeArchive(zip, access, child, child.name, counters)
                 }
                 zip.finish()
             }

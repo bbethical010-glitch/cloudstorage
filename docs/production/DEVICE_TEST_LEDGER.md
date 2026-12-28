@@ -1947,3 +1947,14 @@ The owner's two remarks after using that build, changed and seen on the V2025 th
 | X7. Share a file from the phone, open its link in a browser elsewhere, stop it | Opens; after Stop it says that the link has ended |
 | X8. Forgot my password: fingerprint, PIN, and cancelling | Only a real unlock opens the new password; the cloud comes back by itself; a laptop has to sign in again |
 | X9. Report a problem in flight mode, then online | "Waiting for internet", then "Sent" in Your reports; the log is on the dashboard |
+
+## Unplugged drives, the Bin, lost connections, long downloads (branch `fix/state-machines-first-five`, 2026-12-28): DEFERRED_TESTS
+
+| Check | Expected |
+|---|---|
+| Y1. Pull the pen drive out while the cloud is on, wait 15 seconds | Home, Files and the notification say that the drive isn't plugged in; the console says it too; the cloud stays on |
+| Y2. Plug it back in, touch nothing | Within about 15 seconds everything is back, without choosing the folder again. A shared link works again |
+| Y3. Pull it out in the middle of an upload, plug it back in | The upload says what is wrong and can go on; the file is whole |
+| Y4. Delete a file on the drive, look in the Bin, put it back | It is in the Bin and comes back whole |
+| Y5. Console open on a laptop: let it sleep for 10 minutes, wake it; then change its Wi-Fi | The connection line says direct again within a minute, without a reload |
+| Y6. Download a file through a link with a password that takes longer than 15 minutes | It finishes. The page asks for the password again meanwhile |

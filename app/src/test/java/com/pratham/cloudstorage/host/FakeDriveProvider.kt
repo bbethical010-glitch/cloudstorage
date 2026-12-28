@@ -68,7 +68,9 @@ class FakeDriveProvider : DocumentsProvider() {
     }
     override fun moveDocument(sourceDocumentId: String, sourceParentDocumentId: String, targetParentDocumentId: String): String {
         val source = existing(sourceDocumentId); val target = File(existing(targetParentDocumentId), source.name)
-        check(!target.exists() && source.renameTo(target)); return id(target)
+        check(!target.exists() && source.renameTo(target))
+        check(!loseMoveReply) { "the file service died before it could answer" }
+        return id(target)
     }
 
     companion object {
@@ -79,6 +81,8 @@ class FakeDriveProvider : DocumentsProvider() {
         val questions = java.util.concurrent.atomic.AtomicInteger()
         /** Every folder lists as empty while single items still answer, as on the vivo V2238 after Android restarted its file service. */
         @Volatile var silent = false
+        /** A move is carried out, but its answer never arrives. */
+        @Volatile var loseMoveReply = false
         /** The document id of one folder that fails to list; everything else answers. */
         @Volatile var failing: String? = null
         /** Listing order by name; a test with random names supplies stable ones. */

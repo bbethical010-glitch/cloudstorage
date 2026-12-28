@@ -412,8 +412,8 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
         } catch (_: StorageDeniedException) {
             deleteCall.respond(HttpStatusCode.Forbidden, mapOf("error" to "PATH_NOT_ALLOWED"))
             return
-        } catch (_: BinUnavailableException) {
-            deleteCall.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "BIN_UNAVAILABLE"))
+        } catch (failure: BinUnavailableException) {
+            deleteCall.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to failure.code))
             return
         } catch (_: BinItemNotFoundException) {
             deleteCall.respond(HttpStatusCode.NotFound, mapOf("error" to "not_found", "path" to fullPath))
@@ -562,8 +562,8 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
                         bin.moveToBin(folderPath.relative, folderPrincipal.profileId, folderPrincipal.session.displayName)
                     }
                 }
-            } catch (_: BinUnavailableException) {
-                return@post call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "BIN_UNAVAILABLE"))
+            } catch (failure: BinUnavailableException) {
+                return@post call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to failure.code))
             }
             activity.emit("delete", name, folderDeleteActor, "Folder moved to the Bin", listOf(folderPath.relative))
             AuditLogger.done(AuditAction.FOLDER_DELETE, folderPath.relative, folderDeleteActor)
@@ -674,6 +674,7 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
             call.requireCurrentStorage("")
             val bulkPrincipal = call.storagePrincipal()
             var binFailures = 0
+            var binCode = "BIN_UNAVAILABLE"
             for (item in items) {
                 val path = item.optString("path", "")
                 val name = item.optString("name", "")
@@ -690,11 +691,11 @@ fun Route.nodeFileChangeRoutes(host: NodeHost) = with(host) {
                         }
                     }
                     AuditLogger.done(AuditAction.FILE_DELETE, CanonicalStoragePath.parse(path).child(name).relative, bulkActor)
-                } catch (_: BinUnavailableException) { binFailures++ } catch (_: BinItemNotFoundException) { binFailures++ }
+                } catch (failure: BinUnavailableException) { binFailures++; binCode = failure.code } catch (_: BinItemNotFoundException) { binFailures++ }
             }
             activity.emit("bulk_$action", "${items.size} items", bulkActor)
             if (binFailures > 0) {
-                call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to "BIN_UNAVAILABLE", "notMoved" to binFailures))
+                call.respond(HttpStatusCode.ServiceUnavailable, mapOf("error" to binCode, "notMoved" to binFailures))
             } else call.respond(HttpStatusCode.OK)
         } catch (e: Exception) {
             if (e is StorageNotAnsweringException) throw e

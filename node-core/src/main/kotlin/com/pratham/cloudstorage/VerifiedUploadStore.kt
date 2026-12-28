@@ -44,14 +44,16 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
     private val now: () -> Long = System::currentTimeMillis, private val capacity: Int = 512,
     private val observer: (UploadRecord, TransferStatus, Long) -> Unit = { _, _, _ -> },
     /** One line per received chunk with where the time went; content-free (no paths, names or hashes). */
-    private val timing: (String) -> Unit = {}) {
+    private val timing: (String) -> Unit = {},
+    /** An upload that nobody can go on with was removed. */
+    private val onForgotten: (id: String) -> Unit = {}) {
     private val gson = Gson()
     /** Guards the set of receipts. One upload's own steps take [lockOf] only, so one file's bytes never wait for another's. */
     private val lock = directory.absolutePath.intern()
     private fun lockOf(id: String) = "${directory.absolutePath}/$id".intern()
     init { if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Upload journal unavailable") }
     private fun work(id: String): File {
-        require(id.matches(Regex("[a-f0-9]{64}")))
+        require(id.matches(ID))
         return File(directory, id)
     }
     private fun chunk(id: String, index: Int) = File(work(id), "chunk_$index")
@@ -95,10 +97,11 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
     /**
      * Keeps the journal below [capacity]. A cleanly finished or cancelled upload no longer needs its receipt (the file
      * itself then answers a repeated upload), so the oldest of those make room: without this, the 513th file ever sent
-     * was refused. Unfinished uploads and ones that need a look are never removed.
+     * was refused. Uploads that can still go on and ones that need a look are never removed.
      */
     private fun makeRoom() {
-        val receipts = directory.listFiles().orEmpty().filter { File(it, "record.json").isFile }
+        if (receiptFolders().size >= capacity) forgetAbandoned(receiptFolders())
+        val receipts = receiptFolders()
         if (receipts.size < capacity) return
         val wanted = receipts.size - capacity + maxOf(1, capacity / 4)
         var removed = 0
@@ -111,6 +114,33 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
         }
         if (receipts.size - removed >= capacity) throw IllegalStateException("Upload receipt capacity reached")
     }
+    private fun receiptFolders() = directory.listFiles().orEmpty().filter { File(it, "record.json").isFile }
+
+    /**
+     * Removes uploads that were left halfway, with the parts that arrived: those parts wait on the device's own storage,
+     * and nothing else ever clears them. An upload belongs to one sign-in, and a sign-in ends after
+     * [NodeSecurity.SESSION_TTL_MS]. So once nothing has arrived for that long, nobody can go on with it.
+     * Returns how many were removed.
+     */
+    fun forgetAbandoned(): Int = forgetAbandoned(directory.listFiles().orEmpty().toList())
+
+    // [makeRoom] gives only folders with a record: whoever holds the lock of one of those never waits for [lock].
+    private fun forgetAbandoned(folders: List<File>): Int = folders.count { folder ->
+        folder.isDirectory && folder.name.matches(ID) && quiet(folder) && synchronized(lockOf(folder.name)) {
+            val record = File(folder, "record.json")
+            // Without a record the app was closed in the very first moment of the upload.
+            val left = quiet(folder) && (!record.isFile || runCatching { gson.fromJson(record.readText(Charsets.UTF_8), UploadRecord::class.java) }.getOrNull()
+                .let { it != null && it.state == "UPLOADING" && it.stageIdentity == null })
+            left && folder.deleteRecursively().also { gone -> if (gone) onForgotten(folder.name) }
+        }
+    }
+
+    /** Whether nothing has been saved in [folder] for longer than a sign-in lasts. */
+    private fun quiet(folder: File): Boolean {
+        val last = maxOf(folder.lastModified(), File(folder, "record.json").lastModified())
+        return now() - last > NodeSecurity.SESSION_TTL_MS
+    }
+
     fun initialize(owner: UploadOwner, spec: UploadSpec, allowed: (String) -> Boolean): UploadRecord {
         spec.validate()
         if (!allowed(spec.path)) throw StorageDeniedException()
@@ -300,4 +330,6 @@ class VerifiedUploadStore(private val directory: File, private val storage: Offl
         }
         row
     }
+
+    private companion object { val ID = Regex("[a-f0-9]{64}") }
 }

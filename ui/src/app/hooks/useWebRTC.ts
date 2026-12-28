@@ -39,6 +39,12 @@ interface UseWebRTCReturn {
   reconnect: () => void;
 }
 
+/** A socket that held this long was fine: losing it later is a new event, not one more failure in a row. */
+const STEADY_SOCKET_MS = 60_000;
+/** Longest wait between two tries to reach the relay again; a page nobody looks at asks less often. */
+const RECONNECT_MAX_MS = 30_000;
+const RECONNECT_HIDDEN_MS = 5 * 60_000;
+
 const FALLBACK_ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
 
 /** Says in the console whether the direct link really is direct or goes over TURN. The phone counts the bytes of each. */
@@ -79,6 +85,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
   // Fix 5: Auto-reconnect tracking
   const autoReconnectTimerRef = useRef<any>(null);
   const reconnectBackoffRef = useRef(1000);
+  const scheduleReconnectRef = useRef<() => void>(() => {});
   const reconnectRef = useRef<number>(0);
   // Bounded direct retries after a fallback to the relay (see directRetryPolicy).
   const directFailuresRef = useRef(0);
@@ -184,7 +191,8 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
   const scheduleDirectRetry = useCallback(() => {
     if (directRetryTimerRef.current) return;
     const ws = wsRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    // The offer travels over the signalling socket, so a lost one (the laptop slept, the network changed) comes first.
+    if (!ws || ws.readyState !== WebSocket.OPEN) { scheduleReconnectRef.current(); return; }
     const delay = nextDirectRetryDelay(directFailuresRef.current);
     directFailuresRef.current += 1;
     if (delay === null) {
@@ -274,13 +282,14 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
     setIsDataChannelReady(false);
   }, [clearAllTimeouts, clearDirectRetry, setIsReady, setIsDataChannelReady]);
 
-  const connect = useCallback(() => {
+  /** Starts over with a new socket. [keepCount]: the socket was lost, which alone is no reason to try the direct path three more times. */
+  const connect = useCallback((keepCount = false) => {
     try {
       if (!enabled || !relayUrl || !shareCode) return;
 
       cleanup();
       cancelledRef.current = false;
-      directFailuresRef.current = 0;
+      if (!keepCount) directFailuresRef.current = 0;
       const attemptId = connectionAttemptRef.current + 1;
       connectionAttemptRef.current = attemptId;
       sessionStartedRef.current = false;
@@ -301,9 +310,12 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
 
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
+      let openedAt = 0;
+      let agentSeen = false;
 
       ws.onopen = () => {
         if (isCancelled()) return;
+        openedAt = Date.now();
         setConnectionState('signaling');
         // Do NOT start session immediately. Wait for 'status' message saying agent is online.
       };
@@ -340,8 +352,9 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
               if (msg.agentOnline) {
                 if (!sessionStartedRef.current) {
                   sessionStartedRef.current = true;
-                  // A phone that (re)joins is a new chance for a direct path.
-                  directFailuresRef.current = 0;
+                  // A phone that rejoins is a new chance for a direct path. On a new socket its first word is no news.
+                  if (agentSeen) directFailuresRef.current = 0;
+                  agentSeen = true;
                   clearDirectRetry();
                   void startNewSession(ws, attemptId);
 
@@ -374,6 +387,9 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
           if (connectionStateRef.current !== 'connected' && connectionStateRef.current !== 'fallback') {
             setConnectionState('disconnected');
           }
+          if (openedAt && Date.now() - openedAt >= STEADY_SOCKET_MS) reconnectBackoffRef.current = 1000;
+          // A direct link that works doesn't need the socket; when that ends, scheduleDirectRetry sees that it is gone.
+          if (!directOpen()) scheduleReconnectRef.current();
         }
       };
     } catch (e) {
@@ -383,6 +399,10 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
   }, [cleanup, relayUrl, shareCode, enabled, failAndFallback, setConnectionState, fetchIceServers]);
 
   startNewSessionRef.current = startNewSession;
+
+  function directOpen(): boolean {
+    return dcRef.current?.readyState === 'open' && controlDcRef.current?.readyState === 'open' && pcRef.current?.connectionState !== 'failed';
+  }
 
   async function startNewSession(ws: WebSocket, attemptId: number) {
     if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
@@ -506,6 +526,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
     controlDc.onclose = () => {
       if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
       console.log('[DC_DEBUG] CONTROL_CHANNEL_CLOSE');
+      const wasLive = controlOpen && filesOpen;
       controlOpen = false;
       setIsReady(false);
       setIsDataChannelReady(false);
@@ -513,7 +534,7 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
         clearInterval(heartbeatIntervalRef.current);
         heartbeatIntervalRef.current = null;
       }
-      if (connectionStateRef.current === 'connected') {
+      if (wasLive) {
         // Dispatch connection lost event
         window.dispatchEvent(new CustomEvent('p2p-connection-change', { detail: { status: 'disconnected' } }));
         scheduleAutoReconnect();
@@ -529,10 +550,11 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
     dc.onclose = () => {
       if (cancelledRef.current || connectionAttemptRef.current !== attemptId) return;
       console.log('[DC_DEBUG] FILES_CHANNEL_CLOSE');
+      const wasLive = controlOpen && filesOpen;
       filesOpen = false;
       setIsReady(false);
       setIsDataChannelReady(false);
-      if (connectionStateRef.current === 'connected') {
+      if (wasLive) {
         // Dispatch connection lost event
         window.dispatchEvent(new CustomEvent('p2p-connection-change', { detail: { status: 'disconnected' } }));
         scheduleAutoReconnect();
@@ -704,14 +726,36 @@ export function useWebRTC({ relayUrl, shareCode, enabled = true }: UseWebRTCOpti
   // Fix 5: Auto-reconnect with exponential backoff
   const scheduleAutoReconnect = useCallback(() => {
     if (autoReconnectTimerRef.current) return; // Already scheduled
-    const delay = reconnectBackoffRef.current;
+    if (cancelledRef.current) return;
+    // A page in the background may still be downloading, so it slows down only after the quick tries have failed.
+    const delay = document.hidden && reconnectBackoffRef.current >= RECONNECT_MAX_MS ? RECONNECT_HIDDEN_MS : reconnectBackoffRef.current;
     console.log(`[PC_DEBUG] Auto-reconnecting in ${delay}ms`);
     autoReconnectTimerRef.current = setTimeout(() => {
       autoReconnectTimerRef.current = null;
-      reconnectBackoffRef.current = Math.min(delay * 2, 30000); // Cap at 30s
-      connect();
+      if (directOpen()) return;
+      reconnectBackoffRef.current = Math.min(reconnectBackoffRef.current * 2, RECONNECT_MAX_MS);
+      connect(true);
     }, delay);
   }, [connect]);
+  scheduleReconnectRef.current = scheduleAutoReconnect;
+
+  // The network is back, or someone looks at the page again. A socket from before a sleep can still say it is open, so
+  // after a network change it is replaced. A direct link that works is left alone.
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const again = () => {
+      reconnectBackoffRef.current = 1000;
+      connect();
+    };
+    const onOnline = () => { if (!directOpen()) again(); };
+    const onVisible = () => {
+      const state = wsRef.current?.readyState;
+      if (!document.hidden && !directOpen() && state !== WebSocket.OPEN && state !== WebSocket.CONNECTING) again();
+    };
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { window.removeEventListener('online', onOnline); document.removeEventListener('visibilitychange', onVisible); };
+  }, [enabled, connect]);
 
   const reconnect = useCallback(() => {
     reconnectRef.current = 0;

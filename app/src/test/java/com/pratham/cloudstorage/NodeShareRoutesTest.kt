@@ -88,6 +88,34 @@ class NodeShareRoutesTest {
         assertEquals(HttpStatusCode.OK,client.delete("/api/shares/$token") { bearerAuth(owner) }.status)
         assertEquals(HttpStatusCode.Gone,client.get("/api/share/$token/download?path=Common/a.txt&shareAccess=$grant").status)
     }
+    @Test fun `a slow download behind a password finishes and a stopped link still ends it`() = testApplication {
+        val (prefs, owner) = owner(); var now = System.currentTimeMillis(); var onRead: () -> Unit = {}
+        val big = ByteArray(200_000) { (it % 251).toByte() }
+        val inner = Storage().apply { files["Common/a.txt"] = big }
+        val slow = object : ShareStorage by inner {
+            override fun input(path: CanonicalStoragePath) = object : java.io.FilterInputStream(ByteArrayInputStream(big)) {
+                override fun read(buffer: ByteArray, offset: Int, length: Int): Int { onRead(); return super.read(buffer, offset, length) }
+            }
+        }
+        val shares = PublicShareAccess({ NodeSecurity.ownerGeneration(prefs) }, { now })
+        application {
+            install(ContentNegotiation) { gson() }; install(DoubleReceive)
+            routing { nodeAuthorization(prefs); route("/api") { nodeShareRoutes(prefs, shares, slow) { _, token -> token } } }
+        }
+        val token = client.post("/api/shares") { bearerAuth(owner); setBody("""{"path":"Common","passwordProtected":true,"password":"synthetic share password"}""") }.json()["token"].asString
+        suspend fun unlock() = client.post("/api/share/$token/unlock") { setBody("""{"password":"synthetic share password"}""") }.json()["accessToken"].asString
+        onRead = { now += 10 * 60_000 } // Every 64 KB takes ten minutes.
+        val grant = unlock()
+        assertArrayEquals(big, client.get("/api/share/$token/download?path=Common/a.txt&shareAccess=$grant").readBytes())
+        assertEquals("a new one needs the password", HttpStatusCode.Unauthorized, client.get("/api/share/$token/download?path=Common/a.txt&shareAccess=$grant").status)
+        assertTrue(client.get("/api/share/$token/download-archive?path=Common&shareAccess=${unlock()}").readBytes().size > 1_000)
+
+        var reads = 0
+        val again = unlock()
+        onRead = { if (++reads == 2) shares.managementTransaction { NodeSecurity.withSession(prefs, owner) { shares.revoke(PublicShareAccess.Principal.fromSession(it), token) } } }
+        val cut = runCatching { client.get("/api/share/$token/download?path=Common/a.txt&shareAccess=$again").readBytes().size }.getOrDefault(0)
+        assertTrue("$cut bytes after the link was stopped", cut < big.size)
+    }
     @Test fun `bounded writable share uploads exact bytes but never overwrites or accepts cross scope`() = testApplication {
         val (prefs,owner)=owner();val storage=Storage();val shares=PublicShareAccess({NodeSecurity.ownerGeneration(prefs)});setup(prefs,shares,storage)
         val created=client.post("/api/shares") { bearerAuth(owner);setBody("""{"path":"Common","permission":"READ_WRITE"}""") }.json()
