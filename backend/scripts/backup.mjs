@@ -4,7 +4,7 @@
 //   npm --prefix backend run db:backup -- --local   the local development database
 //   npm --prefix backend run db:backup -- --check <file.sql>   only checks a backup you already have
 //
-// Backups hold push tokens, abuse reports and the passkeys' public keys: they stay in backend/backups/ (ignored by git)
+// Backups hold push tokens, abuse reports, sign-ups (email addresses and phone numbers) and the passkeys' public keys: they stay in backend/backups/ (ignored by git)
 // and are readable by you only. Cloudflare's own Time Travel covers the last days; these cover anything older, or a lost account.
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';

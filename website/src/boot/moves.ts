@@ -210,6 +210,18 @@ export const MOVES: Record<string, Move> = {
     },
   },
 
+  get: {
+    step(p, ms, k) {
+      const rattle = part(p, .06, .34); const open = back(part(p, .38, .56)); move(k.get('front'), Math.sin(ms / 16) * 3.2 * Math.sin(rattle * Math.PI), 36 * open);
+      k.get('light').style.opacity = n(part(p, .36, .46)); move(k.get('drive'), 120, lerp(176, 74, out(part(p, .54, .88))));
+    },
+    // The light from the drawer opens like a fan until it is the page.
+    async leave(k) {
+      const [x, y] = k.at(120, 104); const far = k.W + k.H; k.fade(170, 'words', 'art'); k.show(); k.lift();
+      await k.tween(680, (t) => { const half = Math.PI * inOut(t); let d = `M${n(x)} ${n(y)}`; for (let i = 0; i <= 16; i++) { const a = lerp(-half, half, i / 16); d += `L${n(x + Math.sin(a) * far)} ${n(y - Math.cos(a) * far)}`; } cut(k, `${all(k)}${d}z`, SUN, 6); });
+    },
+  },
+
   404: {
     step(p, ms, k) {
       const wake = part(p, .56, .64); k.get('moon').style.transform = `scale(${n(1 - Math.sin(ms / 230) * .012 * (1 - wake))},${n(1 + Math.sin(ms / 230) * .022 * (1 - wake))})`;

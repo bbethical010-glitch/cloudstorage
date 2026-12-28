@@ -7,13 +7,14 @@ import { ConditionsPage, TermsOfServicePage } from './legal/TermsPages';
 import { AboutPage } from './pages/AboutPage';
 import { DownloadPage } from './pages/DownloadPage';
 import { FounderPage } from './pages/FounderPage';
+import { GetPage } from './pages/GetPage';
 import { HowPage } from './pages/HowPage';
 import { ReportPage } from './pages/ReportPage';
 import { SupportPage } from './pages/SupportPage';
 
 const PAGES = {
   index: Home, 'how-it-works': HowPage, download: DownloadPage, about: AboutPage, founder: FounderPage, support: SupportPage, report: ReportPage, privacy: PrivacyPage,
-  terms: TermsOfServicePage, conditions: ConditionsPage, deletion: DeletionPage, join: JoinPage, '404': NotFoundPage,
+  terms: TermsOfServicePage, conditions: ConditionsPage, deletion: DeletionPage, join: JoinPage, get: GetPage, '404': NotFoundPage,
 };
 export type Page = keyof typeof PAGES;
 

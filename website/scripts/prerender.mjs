@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { render } = await import(pathToFileURL(join(root, '.ssr/entry-server.js')).href);
-const pages = Object.fromEntries(['index', 'how-it-works', 'download', 'about', 'founder', 'support', 'report', 'privacy', 'terms', 'conditions', 'deletion', 'join', '404']
+const pages = Object.fromEntries(['index', 'how-it-works', 'download', 'about', 'founder', 'support', 'report', 'privacy', 'terms', 'conditions', 'deletion', 'join', 'get', '404']
   .map((page) => [page, page === 'index' || page === '404' ? `${page}.html` : `${page}/index.html`]));
 
 for (const [page, file] of Object.entries(pages)) {
