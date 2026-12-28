@@ -11,7 +11,8 @@ import { PlugIn } from './PlugIn';
 const FAQ: [string, string][] = [
   ['Do I need to know about computers?', 'No. You plug in the drive, choose a name and a password, and tap once to turn it on. The app says every step in plain words.'],
   ['Where are my files kept?', 'On your drive, where they already are. Enablit doesn’t copy them to us. When you open one from far away, it can pass through our service on its way to you, but it isn’t kept there.'],
-  ['Does the phone or computer have to stay on?', 'Yes, with Enablit running on it. That is what keeps your drive online, so it needs power and internet. An old phone on a charger is perfect for this.'],
+  ['Does the phone or computer have to stay on?', 'Yes, with Enablit running on it. That is what keeps your drive online, so it needs power and internet. It can be the one you carry with you, or an old phone on a charger.'],
+  ['Does the drive have to stay at home?', 'No. Plug it in wherever you are: at home, at work or on a trip. Your link works while the drive is plugged in, Enablit is running and there is internet. Mobile data works too, but big files use a lot of it.'],
   ['What do other people need to open my files?', 'Only your link, and the name and password you give them. It opens in Chrome or Safari, so they don’t need the app. You choose who can look, add or manage.'],
   ['What happens if I pull out the drive?', 'It goes offline and the app shows thunder. Plug it back in and it carries on. A file that was on its way may have to be sent again.'],
   ['What does it cost?', 'Enablit is free for now, on Android, Mac and Windows.'],
@@ -23,7 +24,7 @@ export function Home() {
     <Hero />
     <section id="how" className="en-frame en-section scroll-mt-0"><div className="en-container">
       <h2 className="en-poster en-poster-lg max-w-[11em]">Go on, plug one in</h2>
-      <p className="en-lede mt-5 mb-10 max-w-[36em] text-gs-text-2">Other ways to put a drive online are complicated. This one isn’t. The drive goes into a phone or laptop that stays at home. <mark>Keep Enablit on there, and take your link with you.</mark></p>
+      <p className="en-lede mt-5 mb-10 max-w-[36em] text-gs-text-2">Other ways to put a drive online are complicated. This one isn’t. Plug the drive into the phone or laptop you have with you, wherever you are. <mark>Keep it plugged in and Enablit on, and the people you let in can open it with your link.</mark></p>
       <PlugIn />
       <p className="mt-10"><a href={link('/how-it-works/')} className="en-btn">See it step by step</a></p>
     </div></section>

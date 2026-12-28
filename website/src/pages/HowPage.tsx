@@ -12,9 +12,9 @@ const INK = '#222629'; const PAPER = '#F0F0ED';
 const L = { stroke: INK, strokeWidth: 4, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
 const GREEN: Sky = { ...SKIES.on, field: '#16834A', soft: '#116B3C' };
 
-/* ---------- The way: the drive stays, you go ---------- */
+/* ---------- The way: you take the drive along, and its files go to the people you let in ---------- */
 const PLACES: { name: string; art: ReactNode }[] = [
-  { name: 'On the sofa', art: <><rect x="8" y="72" width="134" height="52" rx="14" fill="#C9362B" {...L} /><rect x="0" y="92" width="26" height="46" rx="10" fill="#C9362B" {...L} /><rect x="124" y="92" width="26" height="46" rx="10" fill="#C9362B" {...L} /><path d="M12 138v10M138 138v10" {...L} /></> },
+  { name: 'At home', art: <><rect x="8" y="72" width="134" height="52" rx="14" fill="#C9362B" {...L} /><rect x="0" y="92" width="26" height="46" rx="10" fill="#C9362B" {...L} /><rect x="124" y="92" width="26" height="46" rx="10" fill="#C9362B" {...L} /><path d="M12 138v10M138 138v10" {...L} /></> },
   { name: 'At work', art: <><path d="M14 148V40h46v108zM60 148V14h52v134zM112 148V62h28v86z" fill="#D9E5F4" {...L} /><path d="M26 58h8M26 78h8M26 98h8M74 34h8M74 54h8M122 82h8M122 102h8" fill="none" {...L} /></> },
   { name: 'On a train', art: <><path d="M-6 148H156" {...L} /><path d="M2 60a14 14 0 0 1 14-14h92q34 0 40 46v36H2z" fill="#315F9E" {...L} /><path d="M14 62h26v26H14zM108 62h12q12 4 16 26h-28z" fill="#F8E9BD" {...L} strokeWidth={3} /><circle cx="28" cy="136" r="11" fill={PAPER} {...L} /><circle cx="124" cy="136" r="11" fill={PAPER} {...L} /></> },
   { name: 'On holiday', art: <><circle cx="30" cy="34" r="21" fill="#E9BE4C" {...L} /><path d="M-4 148q36-30 80-22t80 22z" fill="#F8E9BD" {...L} /><path d="M122 134Q132 88 116 48" fill="none" {...L} strokeWidth={9} /><path d="M116 48Q92 26 74 50Q98 44 116 48zM116 48Q124 18 154 26Q132 34 116 48zM116 48Q146 46 152 76Q136 56 116 48z" fill="#D5EBDD" {...L} /></> },
@@ -35,16 +35,16 @@ function Way() {
       <svg viewBox="0 0 1600 300" preserveAspectRatio="none" aria-hidden className="en-way-land"><path d="M0 120Q200 20 430 110T900 90T1330 100T1600 60V300H0z" fill="#12703F" /><path d="M0 200Q300 120 640 190T1240 170T1600 190V300H0z" fill="#0E5C33" /></svg>
       <div className="en-container relative">
         <h1 className="en-poster en-poster-xl !text-[clamp(3.2rem,1.2rem+7.6vw,8.4rem)]">How it works</h1>
-        <p className="en-lede mt-5 max-w-[34em] font-medium">Your drive plugs into a phone or laptop that stays at home. Keep Enablit running there, and open your files from wherever you are.</p>
-        <label className="en-hint mt-7 !flex-wrap">How far do you go?<input type="range" min={0} max={100} value={Math.round(v * 100)} aria-valuetext={place.name} onChange={(e) => { touched.current = true; setV(Number(e.target.value) / 100); }} className="h-11 w-56" style={{ accentColor: '#E9BE4C' }} /></label>
+        <p className="en-lede mt-5 max-w-[34em] font-medium">Plug your drive into the phone or laptop you have with you. Wherever you are, the people you let in can open it with your link, as long as the drive stays plugged in and Enablit is running.</p>
+        <label className="en-hint mt-7 !flex-wrap">Where do you take your drive?<input type="range" min={0} max={100} value={Math.round(v * 100)} aria-valuetext={place.name} onChange={(e) => { touched.current = true; setV(Number(e.target.value) / 100); }} className="h-11 w-56" style={{ accentColor: '#E9BE4C' }} /></label>
         <div className="en-way-stage" aria-hidden>
           <div className="en-way-air">
             {Array.from({ length: 9 }, (_, i) => { const t = (i + 1) / 10; return <i key={i} style={{ left: `${t * 100}%`, bottom: `calc(var(--arc) * ${(4 * t * (1 - t)).toFixed(3)})` }} />; })}
             <span className="en-way-file"><svg viewBox="-24 -29 48 58"><path d="M-19-24H7L19-12V24H-19z" fill="#F8E9BD" {...L} strokeWidth={3} /><path d="M7-24V-12H19M-11-2H11M-11 6H11M-11 14H2" fill="none" {...L} strokeWidth={2.4} /></svg></span>
           </div>
-          <div className="en-way-home"><svg viewBox="0 0 170 170"><path d="M16 76L85 18l69 58h-10v88H26V76z" fill={PAPER} {...L} /><rect x="42" y="92" width="46" height="72" rx="7" fill={INK} {...L} /><rect x="48" y="102" width="34" height="50" fill="#D9E5F4" /><circle cx="60" cy="121" r="7" fill="#E9BE4C" stroke={INK} strokeWidth="2.5" /><path d="M76 139H60a7 7 0 0 1 0-14a9 9 0 0 1 17 2a6 6 0 0 1-1 12z" fill="#fff" stroke={INK} strokeWidth="2.5" /><path d="M90 138h10" {...L} strokeWidth={6} /><rect x="100" y="124" width="38" height="28" rx="5" fill="#C9362B" {...L} /><circle cx="129" cy="138" r="3.4" fill="#E9BE4C" /></svg><p>At home</p></div>
+          <div className="en-way-them"><svg viewBox="0 0 170 170"><rect x="20" y="52" width="130" height="92" rx="8" fill={INK} {...L} /><path d="M30 62h110v72H30z" fill={PAPER} />{[[36, '#F8E9BD'], [70, '#D9E5F4'], [104, '#D5EBDD']].map(([x, tint]) => <path key={x} d={`M${x} 74h11l4 5h13v19H${x}z`} fill={tint as string} stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />)}<path d="M38 110h64M38 121h42" stroke={INK} strokeWidth="4" strokeLinecap="round" /><path d="M4 146h162v8a10 10 0 0 1-10 10H14a10 10 0 0 1-10-10z" fill="#B8BCB8" {...L} /></svg><p>Your people</p></div>
           <div className="en-way-you">
-            <svg viewBox="-10 0 170 164"><g key={at} className="en-way-place">{place.art}</g><g transform="translate(47 56)"><rect width="56" height="104" rx="10" fill={INK} {...L} /><path d="M7 12h42v80H7z" fill={PAPER} /><path d="M12 20h14v14H12z" fill="#F8E9BD" stroke={INK} strokeWidth="2" /><path d="M30 20h14v14H30z" fill="#D9E5F4" stroke={INK} strokeWidth="2" /><path d="M12 39h14v14H12z" fill="#F6DEDB" stroke={INK} strokeWidth="2" /><path d="M30 39h14v14H30z" fill="#D5EBDD" stroke={INK} strokeWidth="2" /><path d="M12 64h32M12 73h32M12 82h20" stroke={INK} strokeWidth="3" strokeLinecap="round" /></g></svg>
+            <svg viewBox="-10 0 170 164"><g key={at} className="en-way-place">{place.art}</g><g transform="translate(47 56)"><rect width="56" height="104" rx="10" fill={INK} {...L} /><path d="M7 12h42v80H7z" fill={PAPER} /><path d="M12 20h14v14H12z" fill="#F8E9BD" stroke={INK} strokeWidth="2" /><path d="M30 20h14v14H30z" fill="#D9E5F4" stroke={INK} strokeWidth="2" /><path d="M12 39h14v14H12z" fill="#F6DEDB" stroke={INK} strokeWidth="2" /><path d="M30 39h14v14H30z" fill="#D5EBDD" stroke={INK} strokeWidth="2" /><path d="M12 64h32M12 73h32M12 82h20" stroke={INK} strokeWidth="3" strokeLinecap="round" /><path d="M56 76h12" {...L} strokeWidth={9} /><rect x="66" y="61" width="42" height="30" rx="6" fill="#C9362B" {...L} /><circle cx="97" cy="76" r="3.6" fill="#E9BE4C" /></g></svg>
             <p>{place.name}</p>
           </div>
         </div>
@@ -102,7 +102,7 @@ function SetUp() {
   return (
     <section className="en-frame en-section"><div className="en-container">
       <h2 className="en-poster en-poster-lg max-w-[12em]">Set it up once</h2>
-      <p className="en-lede mt-5 max-w-[36em] text-gs-text-2">No complicated setup: three easy steps, about two minutes. <mark>You do this at home,</mark> on the phone or computer that your drive stays plugged into.</p>
+      <p className="en-lede mt-5 max-w-[36em] text-gs-text-2">No complicated setup: three easy steps, about two minutes. <mark>You can do this wherever you are,</mark> on the phone or computer that your drive plugs into.</p>
       <div className="en-seg mt-8 mb-8" role="group" aria-label="What the drive is plugged into">
         {(['computer', 'phone'] as const).map((h) => <button key={h} type="button" aria-pressed={host === h} onClick={() => setHost(h)}>{h === 'phone' ? 'With a phone' : 'With a computer'}</button>)}
       </div>
@@ -119,8 +119,8 @@ const Photo = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => <g tran
 const Hand = ({ photo }: { photo: boolean }) => <><rect x="66" y="26" width="88" height="160" rx="16" fill={INK} {...L} /><path d="M76 42h68v126H76z" fill={PAPER} />{photo ? <><Photo x={110} y={96} s={1.16} /><path d="M86 138h48M86 150h28" {...L} strokeWidth={5} /></> : <>{[[93, 62], [127, 62], [93, 92], [127, 92]].map(([x, y], i) => <rect key={i} x={x - 13} y={y - 11} width="26" height="22" rx="3" fill={['#F8E9BD', '#D9E5F4', '#F6DEDB', '#D5EBDD'][i]} stroke={INK} strokeWidth="3" />)}<circle cx="127" cy="92" r="24" fill="none" stroke="#C9362B" strokeWidth="5" /><path d="M86 130h48M86 144h48" {...L} strokeWidth={5} /></>}</>;
 const Dots = ({ d }: { d: string }) => <path d={d} fill="none" stroke={PAPER} strokeWidth="7" strokeLinecap="round" strokeDasharray="0 16" />;
 const STORY: { field: string; title: string; text: string; art: ReactNode }[] = [
-  { field: '#315F9E', title: 'You tap a photo', text: 'On your phone, or on a laptop at work.', art: <><Dots d="M168 110H226" /><Hand photo={false} /></> },
-  { field: '#7552A3', title: 'Home hears it', text: 'The phone or computer with your drive gets the request.', art: <><Dots d="M-2 110H36" /><path d="M36 106L110 44l74 62h-12v80H48v-80z" fill={PAPER} {...L} /><rect x="86" y="112" width="48" height="74" rx="8" fill={INK} {...L} /><path d="M93 122h34v52H93z" fill="#E9BE4C" /><path d="M72 40q38-32 76 0M84 58" fill="none" stroke={PAPER} strokeWidth="6" strokeLinecap="round" /><Dots d="M188 110H226" /></> },
+  { field: '#315F9E', title: 'You tap a photo', text: 'You, or somebody you let in, on another phone or laptop.', art: <><Dots d="M168 110H226" /><Hand photo={false} /></> },
+  { field: '#7552A3', title: 'Enablit hears it', text: 'The phone or computer with your drive gets the request, wherever it is.', art: <><Dots d="M-2 110H36" /><rect x="42" y="56" width="72" height="130" rx="14" fill={INK} {...L} /><path d="M52 72h52v98H52z" fill="#E9BE4C" /><path d="M113 128h16" {...L} strokeWidth={12} /><rect x="128" y="108" width="54" height="40" rx="8" fill="#C9362B" {...L} /><circle cx="167" cy="128" r="5" fill="#E9BE4C" /><path d="M46 38q32-28 64 0" fill="none" stroke={PAPER} strokeWidth="6" strokeLinecap="round" /><Dots d="M188 110H226" /></> },
   { field: '#D7A928', title: 'The drive reads it', text: 'Only that photo. Everything else stays where it is.', art: <><Dots d="M-2 110H30M200 110H226" /><Photo x={110} y={56} s={1.5} /><rect x="34" y="78" width="152" height="108" rx="12" fill={PAPER} {...L} /><circle cx="96" cy="132" r="38" fill="#C9362B" {...L} /><circle cx="96" cy="132" r="9" fill={INK} /><path d="M166 168L122 144" {...L} strokeWidth={8} /><circle cx="166" cy="98" r="5" fill="#16834A" /></> },
   { field: '#16834A', title: 'You see it', text: 'It can pass through our service on its way to you, but we don’t keep it. The photo is still on your drive.', art: <><Dots d="M-2 110H56" /><Hand photo /></> },
 ];
@@ -141,7 +141,7 @@ export function HowPage() {
 
     <section className="en-frame en-section border-t-2 border-gs-outline bg-gs-surface-2"><div className="en-container">
       <h2 className="en-poster en-poster-lg max-w-[12em]">Then you tap a photo</h2>
-      <p className="en-lede mt-5 mb-10 max-w-[36em] text-gs-text-2">While Enablit is running at home, open your link in Chrome or Safari and type your name and password. Your folders are there. <mark>Here’s what happens next.</mark></p>
+      <p className="en-lede mt-5 mb-10 max-w-[36em] text-gs-text-2">While your drive is plugged in and Enablit is running, open your link on another phone or laptop, in Chrome or Safari, and type your name and password. Your folders are there. <mark>Here’s what happens next.</mark></p>
       <ol className="en-story">{STORY.map((s) => <li key={s.title}><div style={{ background: s.field }} aria-hidden><svg viewBox="0 0 220 210">{s.art}</svg></div><h3 className="en-h3">{s.title}</h3><p>{s.text}</p></li>)}</ol>
     </div></section>
 
@@ -161,7 +161,7 @@ export function HowPage() {
 
     <section className="en-frame en-section border-t-2 border-gs-outline bg-gs-surface-2"><div className="en-container">
       <h2 className="en-poster en-poster-lg max-w-[13em]">It needs power, internet and the drive</h2>
-      <p className="en-lede mt-5 mb-10 max-w-[36em] text-gs-text-2">An old phone on a charger is enough. When something is missing, the app shows it as weather, and <mark>your files stay on the drive.</mark></p>
+      <p className="en-lede mt-5 mb-10 max-w-[36em] text-gs-text-2">It can be the phone or laptop you carry with you, or an old phone on a charger. When something is missing, the app shows it as weather, and <mark>your files stay on the drive.</mark></p>
       <ul className="en-cols !gap-y-8">{MISSING.map(([w, t, d]) => <li key={w} className="en-missing"><div style={skyVars(SKIES[w])} aria-hidden><WeatherDrawing state={w} /></div><h3 className="en-h3">{t}</h3><p>{d}</p></li>)}</ul>
       <p className="mt-12"><a href={link('/support/')} className="en-btn">Get help</a></p>
     </div></section>

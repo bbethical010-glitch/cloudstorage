@@ -197,21 +197,21 @@ textarea.en-field { min-height: 160px; }
 .en-giant { font-family: var(--font-poster); text-transform: uppercase; font-size: 31vw; line-height: .86; letter-spacing: -.01em; margin: 28px calc(-1 * clamp(16px, 2.6vw, 40px)) 0; text-align: center; white-space: nowrap; user-select: none; }
 
 /* ---------- How it works (src/pages/HowPage.tsx) ---------- */
-/* The drive's house stays on the left; --v moves you away from it, from 0 to 1. */
-.en-way { --house: 170px; --you: 170px; --arc: 74px; --go: calc(var(--house) + 10px + (100% - var(--house) - 10px - var(--you)) * var(--v)); align-items: start; padding-bottom: 0; }
+/* Whoever opens the link is on the left; --v moves you and your drive, from 0 to 1. Files go from you to them. */
+.en-way { --them: 170px; --you: 170px; --arc: 74px; --go: calc(var(--them) + 10px + (100% - var(--them) - 10px - var(--you)) * var(--v)); align-items: start; padding-bottom: 0; }
 .en-way-land { position: absolute; left: -9%; bottom: 0; z-index: -1; width: 118%; height: 230px; transform: translateX(calc(var(--v) * -6%)); }
-.en-way-stage { position: relative; height: calc(var(--house) + 156px); margin-top: 18px; }
-.en-way-home, .en-way-you { position: absolute; bottom: 22px; } .en-way-home { left: 0; width: var(--house); } .en-way-you { left: var(--go); width: var(--you); }
-.en-way-home svg, .en-way-you svg { display: block; width: 100%; overflow: visible; }
+.en-way-stage { position: relative; height: calc(var(--them) + 156px); margin-top: 18px; }
+.en-way-them, .en-way-you { position: absolute; bottom: 22px; } .en-way-them { left: 0; width: var(--them); } .en-way-you { left: var(--go); width: var(--you); }
+.en-way-them svg, .en-way-you svg { display: block; width: 100%; overflow: visible; }
 .en-way-stage p { width: max-content; margin: 8px auto 0; padding: 5px 12px; border: 2px solid #222629; border-radius: 6px; background: #FFFFFF; color: #222629; font-family: var(--font-head); font-weight: 700; font-size: 15px; line-height: 1.3; white-space: nowrap; }
 .en-way-place { animation: en-place .45s var(--en-ease); transform-origin: 75px 148px; }
 @keyframes en-place { from { opacity: 0; transform: translateY(16px) scale(.86); } }
-.en-way-air { position: absolute; left: calc(var(--house) * .5); bottom: calc(var(--house) + 64px); width: calc(var(--go) + (var(--you) - var(--house)) * .5); height: 1px; container-type: inline-size; }
+.en-way-air { position: absolute; left: calc(var(--them) * .5); bottom: calc(var(--them) + 64px); width: calc(var(--go) + (var(--you) - var(--them)) * .5); height: 1px; container-type: inline-size; }
 .en-way-air > i { position: absolute; width: 8px; height: 8px; margin: 0 0 -4px -4px; border-radius: 50%; background: #F0F0ED; }
 .en-way-file { position: absolute; left: -17px; bottom: -20px; width: 34px; animation: en-way-x 3.4s linear infinite; } .en-way-file svg { display: block; width: 100%; animation: en-way-y 3.4s infinite; }
-@keyframes en-way-x { from { transform: none; } 82%, to { transform: translateX(100cqw); } }
-@keyframes en-way-y { 0% { transform: rotate(-10deg) scale(.4); opacity: 0; animation-timing-function: cubic-bezier(.33, .67, .67, 1); } 8% { opacity: 1; } 41% { transform: translateY(calc(var(--arc) * -1)); animation-timing-function: cubic-bezier(.33, 0, .67, .33); } 76% { opacity: 1; } 82%, 100% { transform: rotate(10deg) scale(.4); opacity: 0; } }
-@media (max-width: 639px) { .en-way { --house: 108px; --you: 108px; --arc: 48px; } .en-way-land { height: 190px; } .en-way-home, .en-way-you { bottom: 18px; } .en-way-air { bottom: calc(var(--house) + 60px); } .en-way-stage { height: calc(var(--house) + 128px); margin-top: 10px; } }
+@keyframes en-way-x { from { transform: translateX(100cqw); } 82%, to { transform: none; } }
+@keyframes en-way-y { 0% { transform: rotate(10deg) scale(.4); opacity: 0; animation-timing-function: cubic-bezier(.33, .67, .67, 1); } 8% { opacity: 1; } 41% { transform: translateY(calc(var(--arc) * -1)); animation-timing-function: cubic-bezier(.33, 0, .67, .33); } 76% { opacity: 1; } 82%, 100% { transform: rotate(-10deg) scale(.4); opacity: 0; } }
+@media (max-width: 639px) { .en-way { --them: 108px; --you: 108px; --arc: 48px; } .en-way-land { height: 190px; } .en-way-them, .en-way-you { bottom: 18px; } .en-way-air { bottom: calc(var(--them) + 60px); } .en-way-stage { height: calc(var(--them) + 128px); margin-top: 10px; } }
 
 .en-steps { gap: 40px var(--en-gap); }
 .en-steps p, .en-story p, .en-missing p { margin-top: 8px; font-size: 17px; line-height: 1.55; color: var(--gs-text-2); }

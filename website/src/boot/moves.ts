@@ -58,7 +58,7 @@ async function hand(k: Stage, from: [number, number], scale: number, to: (sky: D
   k.show(); await k.tween(260, (t) => { k.get('page').style.opacity = n(1 - t); });
 }
 
-const curve = (t: number): [number, number] => { const u = 1 - t; return [u * u * u * 66 + 3 * u * u * t * 84 + 3 * u * t * t * 190 + t * t * t * 204, u * u * u * 50 - 6 * u * u * t - 6 * u * t * t + t * t * t * 62]; };
+const curve = (t: number): [number, number] => { const u = 1 - t; return [u * u * u * 98 + 3 * u * u * t * 104 + 3 * u * t * t * 190 + t * t * t * 204, u * u * u * 78 - 6 * u * u * t - 6 * u * t * t + t * t * t * 62]; };
 
 export const MOVES: Record<string, Move> = {
   download: {
