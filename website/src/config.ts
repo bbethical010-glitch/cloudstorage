@@ -4,23 +4,22 @@ import { link } from './lib/paths';
  * one-line change and nothing on the site can drift from the truth. What only the owner can fill in is marked
  * TODO(owner); `npm run dev` shows those as dashed blanks, the built site leaves them out, and `npm run build` lists them.
  */
-export const SITE = { name: 'Enablit', tagline: 'Your drive, everywhere.', origin: 'https://enablit.pages.dev', year: 2026 };
+export const SITE = { name: 'Enablit', tagline: 'Put your drive online. The easy way.', origin: 'https://enablit.pages.dev', year: 2026 };
 
-export const APP = { /** app/build.gradle.kts */ version: '1.18', /** minSdk 26 */ minAndroid: 'Android 8', packageId: 'com.pratham.cloudstorage' };
+export const APP = { /** app/build.gradle.kts */ version: '1.0.6', /** minSdk 26 */ minAndroid: 'Android 8', packageId: 'com.pratham.cloudstorage' };
 
 export const STORES = {
-  /** The listing returns 404 until it is published; flip to 'live' then. Windows and Mac: src/releases.ts. */
-  googlePlay: { status: 'soon' as 'live' | 'soon', href: 'https://play.google.com/store/apps/details?id=com.pratham.cloudstorage' },
+  /** 'live' since 2026-12-28 because the owner asked for it, although the listing still answered 404 that day. Windows and Mac: src/releases.ts. */
+  googlePlay: { status: 'live' as 'live' | 'soon', href: 'https://play.google.com/store/apps/details?id=com.pratham.cloudstorage' },
 };
 
 export const CONTACT = {
-  /** TODO(owner): the support address. Pages show this placeholder, and a "Draft" note, until it is replaced. */
-  email: 'support@enablit.example',
-  placeholder: true,
-  /** TODO(owner): the legal name that publishes the app (a person or a company), for the legal pages. */
-  publisher: 'the Enablit developer',
-  /** TODO(owner): the country whose law governs the terms. */
-  jurisdiction: 'India',
+  /** Given by the owner on 2026-12-27, with the name and address below. */
+  email: 'enablit.support@gmail.com',
+  /** True shows a "Draft" note on the legal pages. */
+  placeholder: false,
+  publisher: 'Pratham Pandey',
+  address: '156 Rufas Charan Lane, near Govindganj, Shahjahanpur, Uttar Pradesh 242001, India',
 };
 
 /** The person behind Enablit, for /founder/, the only page about them. */
@@ -28,7 +27,7 @@ export const FOUNDER = {
   name: 'Pratham Pandey', first: 'Pratham',
   /** TODO(owner): a picture in public/, such as '/founder.webp', at least 800 px wide. */
   photo: '',
-  /** Set to true once the owner has approved or rewritten the story below. */
+  /** Set to true once the owner has approved or rewritten the story below. Until then the page says "Coming soon" instead of it. */
   storyApproved: false,
   /** TODO(owner): these are suggestions, written from what Enablit is for. Put them in your own words. */
   story: [
@@ -40,7 +39,7 @@ export const FOUNDER = {
 
 /** TODO(owner): paste the full addresses. An empty one is left out of the built site. */
 export const SOCIALS = [
-  { id: 'instagram', name: 'Instagram', href: '' },
+  { id: 'instagram', name: 'Instagram', href: 'https://www.instagram.com/enablit_storage/' },
   { id: 'x', name: 'X', href: '' },
   { id: 'linkedin', name: 'LinkedIn', href: '' },
   { id: 'youtube', name: 'YouTube', href: '' },
@@ -58,16 +57,10 @@ export const REPORTS = {
   problems: false,
 };
 
-/** The services the app talks to, named in the privacy policy and terms. */
-export const SERVICES = {
-  relay: 'easy-storage-relay.onrender.com', relayHost: 'Render', controlHost: 'Cloudflare', turnHost: 'Microsoft Azure',
-  siteHost: 'Cloudflare Pages', push: 'Google Firebase Cloud Messaging',
-};
-
 export const LEGAL = {
-  updated: 'December 24, 2026',
+  updated: 'December 28, 2026',
   links: [
-    { label: 'Privacy Policy', href: link('/privacy/') }, { label: 'Terms of Service', href: link('/terms/') }, { label: 'Terms & Conditions', href: link('/conditions/') },
+    { label: 'Privacy Policy', href: link('/privacy/') }, { label: 'Terms of Service', href: link('/terms/') },
     { label: 'Deleting your data', href: link('/deletion/') },
   ],
 };

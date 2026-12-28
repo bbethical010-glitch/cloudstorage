@@ -9,7 +9,7 @@ import { sceneHtml } from './src/boot/scenes';
  * without a router, and Android App Links keep /join and /.well-known/assetlinks.json at the root (base '/').
  * `npm run build` then prerenders each page (scripts/prerender.mjs) so the text is in the HTML.
  */
-export const PAGES = ['index', 'download', 'about', 'founder', 'support', 'report', 'privacy', 'terms', 'conditions', 'deletion', 'join', '404'] as const;
+export const PAGES = ['index', 'how-it-works', 'download', 'about', 'founder', 'support', 'report', 'privacy', 'terms', 'conditions', 'deletion', 'join', '404'] as const;
 
 const input = Object.fromEntries(PAGES.map((page) => [
   page,
@@ -25,7 +25,7 @@ const shareTags = (): Plugin => ({
   transformIndexHtml(html) {
     const read = (re: RegExp) => re.exec(html)?.[1] ?? ''; const title = read(/<title>([^<]*)<\/title>/); const description = read(/name="description" content="([^"]*)"/); const url = read(/property="og:url" content="([^"]*)"/);
     if (!title || !description || !url) throw new Error('a page has no title, description or og:url');
-    const image = `${new URL(url).origin}/brand/preview.png`; const alt = 'Your drive, everywhere. Enablit on a laptop, with a drive plugged in.';
+    const image = `${new URL(url).origin}/brand/preview.png`; const alt = 'Put your drive online. The easy way. Enablit on a laptop, with a drive plugged in.';
     const meta: [string, string, string][] = [['property', 'og:locale', 'en_US'], ['property', 'og:image', image], ['property', 'og:image:type', 'image/png'], ['property', 'og:image:width', '1200'], ['property', 'og:image:height', '630'], ['property', 'og:image:alt', alt],
       ['name', 'twitter:card', 'summary_large_image'], ['name', 'twitter:title', title], ['name', 'twitter:description', description], ['name', 'twitter:image', image], ['name', 'twitter:image:alt', alt]];
     const tags = meta.map(([kind, key, content]) => `<meta ${kind}="${key}" content="${content}" />`);

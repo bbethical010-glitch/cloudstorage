@@ -5,7 +5,7 @@ import { link } from '../lib/paths';
 import { ThemeToggle } from './ThemeToggle';
 
 export const NAV = [
-  { label: 'How it works', href: link('/#how'), page: '' },
+  { label: 'How it works', href: link('/how-it-works/'), page: 'how-it-works' },
   { label: 'Download', href: link('/download/'), page: 'download' },
   { label: 'About', href: link('/about/'), page: 'about' },
   { label: 'Help', href: link('/support/'), page: 'support' },
@@ -13,7 +13,13 @@ export const NAV = [
 ];
 
 export function Nav({ page }: { page: string }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false); const [away, setAway] = useState(false);
+  // On a small screen the bar makes room while the page is read on, and is back with the first move up.
+  useEffect(() => {
+    const small = window.matchMedia('(max-width: 999px)'); let last = window.scrollY;
+    const onScroll = () => { const y = window.scrollY; if (Math.abs(y - last) < 8) return; setAway(small.matches && y > last && y > 120); last = y; };
+    window.addEventListener('scroll', onScroll, { passive: true }); return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
@@ -23,10 +29,10 @@ export function Nav({ page }: { page: string }) {
   }, [open]);
   const items = (className: string) => NAV.map((l) => <li key={l.label}><a href={l.href} aria-current={l.page && l.page === page ? 'page' : undefined} onClick={() => setOpen(false)} className={className}>{l.label}</a></li>);
   return (
-    <header className="en-nav en-frame">
+    <header className="en-nav en-frame" data-away={(away && !open) || undefined}>
       <a href="#main" className="en-skip">Skip to content</a>
       <nav aria-label="Main" className="en-nav-bar en-container">
-        <a href={link('/')} aria-label="Enablit, home" className="rounded-md"><Logo /></a>
+        <a href={link('/')} aria-label="Enablit, home" className="flex min-h-11 items-center rounded-md"><Logo /></a>
         <ul className="mx-auto hidden items-center gap-1 min-[1000px]:flex">{items('en-nav-link')}</ul>
         <div className="ml-auto flex items-center gap-1.5 min-[1000px]:ml-0">
           <ThemeToggle />
@@ -36,7 +42,7 @@ export function Nav({ page }: { page: string }) {
           </button>
         </div>
       </nav>
-      <div id="en-menu" hidden={!open} className="en-card en-card-lift mt-3 p-2 min-[1000px]:hidden">
+      <div id="en-menu" hidden={!open} className="en-menu en-card en-card-lift mt-3 p-2 min-[1000px]:hidden">
         <ul className="grid">{items('en-nav-link !min-h-13 !text-[19px]')}</ul>
       </div>
     </header>

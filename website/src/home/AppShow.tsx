@@ -26,7 +26,7 @@ export const SHOW = { from: 1.78, screens: 4.75 };
 const GREEN: Sky = { ...SKIES.on, field: '#16834A', soft: '#116B3C' };
 const SCENES: { tab: string; title: string; text: string; look: Look; phone: PhoneShot }[] = [
   { tab: 'Turn it on', title: 'Your cloud is on', text: 'Plug in your drive and press one button. The sky tells you how it’s going: moon, sunrise, sun.', look: { sky: SKIES.on, scene: 'on' }, phone: 'p-files' },
-  { tab: 'See your files', title: 'Same files, any screen', text: 'The drive is plugged into the laptop. The phone is somewhere else, looking at the very same files.', look: { sky: SKIES.starting, scene: 'papers' }, phone: 'p-files' },
+  { tab: 'See your files', title: 'Same files, any screen', text: 'The drive is plugged into the laptop. While Enablit is running on it, the phone opens the very same files, however far apart they are.', look: { sky: SKIES.starting, scene: 'papers' }, phone: 'p-files' },
   { tab: 'Share just one', title: 'Send one, keep the rest', text: 'Make a link for a single file. Whoever opens it sees that one file, and nothing else on your drive.', look: { sky: GREEN, scene: 'waiting' }, phone: 'p-share' },
   { tab: 'Watch it move', title: 'Rain means it’s moving', text: 'Files are on their way to or from your drive. Leave it plugged in until the rain stops.', look: { sky: SKIES.busy, scene: 'busy' }, phone: 'p-moving' },
 ];
@@ -122,10 +122,10 @@ export function AppShow({ drive, after, reduced, onLook }: { /** Filled in here;
   }, [reduced]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const go = (to: number) => {
-    setScene(to); const hero = root.current?.closest('.hrh-root') as HTMLElement | null; const stage = root.current?.parentElement; if (!hero || !stage) return;
+    setScene(to); const hero = root.current?.closest('.hrh-root') as HTMLElement | null; const screen = root.current?.offsetHeight; if (!hero || !screen) return;
     const top = hero.getBoundingClientRect().top + window.scrollY;
-    if (reduced) { if (window.scrollY < top + stage.offsetHeight * 0.85) window.scrollTo(0, top + stage.offsetHeight * 0.85); return; }
-    going.current = { to, until: performance.now() + 2500 }; window.scrollTo({ top: top + AT[to] * stage.offsetHeight, behavior: scrollBehavior() });
+    if (reduced) { if (window.scrollY < top + screen * 0.85) window.scrollTo(0, top + screen * 0.85); return; }
+    going.current = { to, until: performance.now() + 2500 }; window.scrollTo({ top: top + AT[to] * screen, behavior: scrollBehavior() });
   };
 
   // The whole table turns with the pointer, and further when dragged. A finger that moves up or down scrolls the page.

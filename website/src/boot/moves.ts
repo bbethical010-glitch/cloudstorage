@@ -58,7 +58,7 @@ async function hand(k: Stage, from: [number, number], scale: number, to: (sky: D
   k.show(); await k.tween(260, (t) => { k.get('page').style.opacity = n(1 - t); });
 }
 
-const curve = (t: number): [number, number] => { const u = 1 - t; return [u * u * u * 66 + 3 * u * u * t * 84 + 3 * u * t * t * 190 + t * t * t * 204, u * u * u * 50 - 6 * u * u * t - 6 * u * t * t + t * t * t * 62]; };
+const curve = (t: number): [number, number] => { const u = 1 - t; return [u * u * u * 98 + 3 * u * u * t * 104 + 3 * u * t * t * 190 + t * t * t * 204, u * u * u * 78 - 6 * u * u * t - 6 * u * t * t + t * t * t * 62]; };
 
 export const MOVES: Record<string, Move> = {
   download: {
@@ -73,6 +73,19 @@ export const MOVES: Record<string, Move> = {
     },
     // SkyCanvas draws the same drive here before it starts to move.
     leave: (k) => hand(k, [120, 112], 1, (sky) => [sky.left + sky.width * .5, sky.top + sky.height - 58]),
+  },
+
+  'how-it-works': {
+    step(p, ms, k) {
+      k.get('disc').style.transform = `rotate(${n(ms * .16)}deg)`; k.get('arm').style.transform = `rotate(${n(Math.sin(ms / 260) * 9)}deg)`;
+      for (let i = 1; i < 4; i++) { const from = .04 + (i - 1) * .16; const t = part(p, from, from + .24); const f = part(p, from + .22, from + .44); const e = k.get(`screw${i}`); move(e, [62, 178, 178, 62][i] + [0, 34, 26, -30][i] * f, [48, 48, 152, 152][i] - 40 * f + 190 * f * f, `rotate(${n(-540 * inOut(t) - 200 * f)}deg) scale(${n(1 + .35 * inOut(t))})`); e.style.opacity = n(1 - part(f, .55, 1)); }
+      k.get('lid').style.transform = `rotate(${n(34 * back(part(p, .72, .98)))}deg)`;
+    },
+    // The whole screen is a lid too: it swings on its last screw and drops.
+    async leave(k) {
+      const page = k.get('page'); page.style.borderRight = page.style.borderBottom = `5px solid ${INK}`; page.style.transformOrigin = '0 0'; k.fade(150, 'words'); k.show(); k.lift();
+      await k.tween(860, (t) => { const e = t * t * (3 - 2 * t) * (.4 + .6 * t); move(page, 0, k.H * 1.3 * Math.pow(part(t, .42, 1), 2), `rotate(${n(82 * e)}deg)`); });
+    },
   },
 
   about: {

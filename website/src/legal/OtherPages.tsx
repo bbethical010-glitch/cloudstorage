@@ -26,10 +26,12 @@ export function DeletionPage() {
           <>
             <ul>
               <li>The check-in record of a phone or computer is deleted automatically 12 months after its last check-in, and its history after 90 days.</li>
+              <li>On a phone: More, then Privacy, then <strong>Delete this phone's record</strong>. Do this before you uninstall Enablit.</li>
               <li>On a computer: More, then Advanced, then <strong>What Enablit shares</strong>, then <strong>Delete and stop</strong>.</li>
-              <li>The push token is removed when you turn notifications off.</li>
-              <li>To have the record deleted now, email <Mail /> with your phone code (in the app: More, then Connect another phone, then Show my phone's code). We'll delete it within 30 days and confirm. If the app is still installed, it will create a new record at its next check-in, so uninstall first.</li>
+              <li>The push token is removed at the phone's next check-in after you turn notifications off.</li>
+              <li>If you can't use the app any more, email <Mail /> with your device's code. The code is part of links you share, so we can ask for more proof that the device is yours. We answer within 30 days.</li>
             </ul>
+            <p>What stays for a while after that, such as backups, is in section 10 of the <a href={link('/privacy/')}>Privacy Policy</a>.</p>
           </>
         ) },
       ]}
@@ -68,7 +70,7 @@ export function JoinPage() {
     </PageSky>
     <section className="en-frame en-section"><div className="en-container max-w-3xl">
       <h2 className="en-h3">The code</h2><p className="mt-2 text-[17px] text-gs-text-2">You can also paste it in the app: More, then Connect another phone.</p>
-      <p className="en-card mt-4 p-4 font-mono text-[15px] break-all">{code || 'This link has no code in it. Ask for a new one.'}</p>
+      <p className="en-card mt-4 p-4 font-mono text-[15px] [overflow-wrap:anywhere]">{code || 'This link has no code in it. Ask for a new one.'}</p>
       <p className="mt-8 text-[17px]">Don’t have the app? <a className="underline underline-offset-4" href={link('/download/')}>Get Enablit</a>. Not working? <a className="underline underline-offset-4" href={link('/support/')}>We’ll help</a>.</p>
     </div></section>
   </>);

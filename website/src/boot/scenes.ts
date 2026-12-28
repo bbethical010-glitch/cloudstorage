@@ -20,12 +20,18 @@ export const SCENES: Record<string, Scene> = {
     times(3, (i) => paper(`file${i}`, TINTS[i], 'opacity:0'))
     + `<g data-b="drive" style="transform:translate(120px,112px)"><path d="M-32 4h72a10 10 0 0 1 10 10v44a10 10 0 0 1-10 10h-72a10 10 0 0 1-10-10V14a10 10 0 0 1 10-10z" fill="${shadowOn(BLUE)}"/><path d="M-24-22H24V2H-24z" fill="${PAPER}" ${line(3)}/><path d="M-14-14h9v8h-9zM5-14h9v8H5z" fill="${INK}"/><rect x="-46" width="92" height="64" rx="10" fill="${RED}" ${line(3)}/><circle data-b="light" cx="28" cy="18" r="6" fill="${SUN}" ${line(3)}/></g>` },
 
-  // The drive stays in the house; a file goes out to the phone, and the phone's screen becomes the page.
-  about: { field: '#AA2D24', fg: '#FFFFFF', says: ['The drive stays home', 'You don’t have to'], art:
+  // The screws come out, the lid of a drive swings open on the last one, and the whole screen does the same.
+  'how-it-works': { field: '#116B3C', fg: '#FFFFFF', says: ['Taking the lid off', 'Have a look inside'], art:
+    `<rect x="42" y="28" width="156" height="144" rx="14" fill="#2B3033" ${line()}/><g data-b="disc" style="transform-origin:106px 100px"><circle cx="106" cy="100" r="50" fill="${SUN}" ${line()}/><path d="M106 62a38 38 0 0 1 33 19M106 138a38 38 0 0 1-33-19" fill="none" ${line(3.4)}/><circle cx="106" cy="100" r="13" fill="${PAPER}" ${line()}/></g><g data-b="arm" style="transform-origin:176px 148px"><path d="M176 148L130 116" ${line(15)}/><path d="M176 148L130 116" ${line(7, RED)}/><circle cx="176" cy="148" r="10" fill="${RED}" ${line()}/></g>`
+    + `<g data-b="lid" style="transform-origin:62px 48px"><rect x="42" y="28" width="156" height="144" rx="14" fill="${PAPER}" ${line()}/><rect x="78" y="72" width="84" height="56" rx="6" fill="${TINTS[1]}" ${line(3)}/><path d="M92 90h40M92 104h56" ${line(4)}/>`
+    + times(4, (i) => `<g data-b="screw${i}" style="transform:translate(${[62, 178, 178, 62][i]}px,${[48, 48, 152, 152][i]}px)"><circle r="8.5" fill="#B8BCB8" ${line(3)}/><path d="M-4.5-2.5L4.5 2.5" ${line(2.8)}/></g>`) + '</g>' },
+
+  // The drive is plugged into the laptop you have with you; a file goes out to a phone, whose screen becomes the page.
+  about: { field: '#AA2D24', fg: '#FFFFFF', says: ['Your drive comes along', 'Its files go further'], art:
     `<path d="M-8 178H248" ${line(4)}/>`
-    + `<path d="M10 104L66 56l56 48h-8v74H18v-74z" fill="${PAPER}" ${line()}/><circle data-b="lamp" cx="66" cy="92" r="9" fill="${INK}" ${line()}/>`
-    + `<g ${line(3)}><path d="M78 128h14v16H78z" fill="#FFFFFF"/><rect x="36" y="121" width="44" height="30" rx="5" fill="${BLUE}"/></g><circle data-b="light" cx="46" cy="136" r="3.4" fill="${INK}"/>`
-    + times(8, (i) => { const t = (i + 1) / 9; const u = 1 - t; const x = u * u * u * 66 + 3 * u * u * t * 84 + 3 * u * t * t * 190 + t * t * t * 204; const y = u * u * u * 50 + 3 * u * u * t * -2 + 3 * u * t * t * -2 + t * t * t * 62; return `<circle data-b="dot${i}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6" fill="${PAPER}" style="opacity:0"/>`; })
+    + `<path d="M56 84h84a8 8 0 0 1 8 8v66H48V92a8 8 0 0 1 8-8z" fill="${INK}" ${line()}/><path data-b="lamp" d="M58 94h80v56H58z" fill="#2B3033"/><path d="M40 160h116v8a10 10 0 0 1-10 10H50a10 10 0 0 1-10-10z" fill="#B8BCB8" ${line()}/>`
+    + `<g ${line(3)}><path d="M28 161h12v12H28z" fill="#FFFFFF"/><rect x="-14" y="152" width="44" height="30" rx="5" fill="${BLUE}"/></g><circle data-b="light" cx="-4" cy="167" r="3.4" fill="${INK}"/>`
+    + times(8, (i) => { const t = (i + 1) / 9; const u = 1 - t; const x = u * u * u * 98 + 3 * u * u * t * 104 + 3 * u * t * t * 190 + t * t * t * 204; const y = u * u * u * 78 + 3 * u * u * t * -2 + 3 * u * t * t * -2 + t * t * t * 62; return `<circle data-b="dot${i}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6" fill="${PAPER}" style="opacity:0"/>`; })
     + `<g data-b="phone"><path fill-rule="evenodd" d="M185 74h38a9 9 0 0 1 9 9v86a9 9 0 0 1-9 9h-38a9 9 0 0 1-9-9V83a9 9 0 0 1 9-9zM184 86v78h40V86z" fill="${PAPER}" ${line()}/></g><path data-b="screen" d="M184 86h40v78h-40z" fill="${INK}"/>`
     + paper('file', TINTS[0], 'opacity:0') },
 

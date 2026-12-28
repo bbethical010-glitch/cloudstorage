@@ -22,7 +22,7 @@ function Sunrise() {
     <header ref={box} className="en-pagehead en-frame relative isolate overflow-hidden" style={{ background: `color-mix(in srgb, #D7A928 ${Math.round(v * 100)}%, #222629)`, color: day ? '#222629' : '#F0F0ED', '--sky-fg': day ? '#222629' : '#F0F0ED' } as React.CSSProperties} data-sky="">
       <svg viewBox="0 0 1440 800" preserveAspectRatio="xMidYMax slice" aria-hidden className="absolute inset-0 -z-10 size-full" stroke="#222629" strokeLinejoin="round" strokeLinecap="round">
         <g style={{ opacity: Math.max(0, 1 - v * 1.7) }} fill="#E9BE4C" stroke="none">{[[120, 160], [330, 90], [610, 210], [840, 100], [1010, 260], [1290, 140], [1370, 320], [480, 330]].map(([x, y], i) => <path key={x} d={`M${x} ${y - 12}l5 12-5 12-5-12z`} transform={i % 2 ? undefined : 'scale(1)'} />)}</g>
-        <g onPointerDown={down} onPointerMove={move} onPointerUp={() => { held.current = null; }} onPointerCancel={() => { held.current = null; }} transform={`translate(${narrow ? 790 : 1050} ${860 - v * (narrow ? 130 : 330)})`} style={{ cursor: 'grab', touchAction: 'pan-y' }}>
+        <g onPointerDown={down} onPointerMove={move} onPointerUp={() => { held.current = null; }} onPointerCancel={() => { held.current = null; }} transform={`translate(${narrow ? 720 : 1050} ${860 - v * (narrow ? 130 : 330)})`} style={{ cursor: 'grab', touchAction: 'pan-y' }}>
           {Array.from({ length: 16 }, (_, i) => <line key={i} y1="-212" y2={-238 - v * 34} strokeWidth="13" stroke={day ? '#222629' : '#F0F0ED'} transform={`rotate(${i * 22.5 + v * 40})`} />)}
           <circle r="180" fill="#C9362B" strokeWidth="6" />
         </g>
@@ -43,11 +43,14 @@ export function FounderPage() {
   return (<>
     <Sunrise />
     <section className="en-frame en-section"><div className="en-container en-cols">
-      <div className="max-w-[340px]"><FounderPicture /></div>
+      <div className={`max-w-[340px] ${FOUNDER.storyApproved ? '' : 'max-[959px]:order-last'}`}><FounderPicture /></div>
       <div className="en-wide">
-        <h2 className="en-poster en-poster-lg">Why I’m building Enablit</h2>
-        <div className="mt-6 grid max-w-[36em] gap-5 text-[clamp(1.1rem,1rem+.5vw,1.35rem)] leading-relaxed">{FOUNDER.story.map((p) => <p key={p}>{p}</p>)}</div>
-        {import.meta.env.DEV && !FOUNDER.storyApproved && <p className="en-blank mt-5">Suggested text: approve it or use your own words (src/config.ts)</p>}
+        {/* Only words the founder has approved are shown as theirs. */}
+        {FOUNDER.storyApproved ? <><h2 className="en-poster en-poster-lg">Why I’m building Enablit</h2>
+          <div className="mt-6 grid max-w-[36em] gap-5 text-[clamp(1.1rem,1rem+.5vw,1.35rem)] leading-relaxed">{FOUNDER.story.map((p) => <p key={p}>{p}</p>)}</div>
+        </> : <><h2 className="en-poster en-poster-lg">Coming soon</h2>
+          <p className="en-lede mt-5 max-w-[32em]">Who I am and why I’m building Enablit: the whole story will be here. Until then, I’d like to hear from you.</p>
+        </>}
         <p className="mt-7 font-head text-[22px] font-bold">{FOUNDER.name}</p>
         {(hasSocials || import.meta.env.DEV) && <><h3 className="en-h3 mt-10">Say hello</h3><Socials className="mt-4" /></>}
         <p className="mt-10 flex flex-wrap gap-3"><a href={link('/report/')} className="en-btn en-btn-red">Tell me something</a><a href={link('/about/')} className="en-btn">About Enablit</a></p>

@@ -26,7 +26,7 @@ await png('preview.png', 1200, 630, `<style>@font-face{font-family:SG;src:url(da
 <div class="a" style="left:732px;top:92px;width:760px;height:470px;border:3px solid ${K};border-radius:18px;background:${K};padding:14px;box-sizing:border-box;box-shadow:12px 14px 0 ${S}"><img src="data:image/webp;base64,${screen}" style="display:block;width:100%;height:100%;object-fit:cover;object-position:0 0;border-radius:6px"></div>
 <div class="a" style="left:694px;top:556px;width:840px;height:24px;border:3px solid ${K};border-radius:0 0 18px 18px;background:#B8BCB8;box-sizing:border-box;box-shadow:12px 14px 0 ${S}"></div>
 <svg class="a" style="left:470px;top:478px;overflow:visible" width="238" height="136" viewBox="0 0 140 80" stroke="${K}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><rect x="6" y="14" width="98" height="60" rx="12" fill="${S}" stroke="none"/><path d="M98 52h34" fill="none" stroke="${P}" stroke-width="7"/><rect x="0" y="8" width="98" height="60" rx="12" fill="#315F9E"/><path d="M18 54h40" stroke="#fff" stroke-width="4"/><circle cx="78" cy="26" r="5" fill="${M}" stroke="none"/></svg>
-<div class="a" style="left:60px;top:84px;font:400 126px/1.04 Anton;text-transform:uppercase;letter-spacing:-.005em">Your drive,<br>everywhere.</div>
-<div class="a" style="left:62px;top:372px;width:560px;font:700 30px/1.3 SG;letter-spacing:-.01em">Pen drive, SSD, hard drive or SD card.</div>
+<div class="a" style="left:60px;top:84px;font:400 126px/1.04 Anton;text-transform:uppercase;letter-spacing:-.005em">Put your<br>drive online.</div>
+<div class="a" style="left:62px;top:372px;width:560px;font:700 30px/1.3 SG;letter-spacing:-.01em">The easy way.</div>
 <div class="a" style="left:64px;top:512px;display:flex;align-items:center;gap:18px;font:700 46px/1 SG;letter-spacing:-.045em">${svg('20 27 68 54', mark(P, M), ' width="78"')}Enablit</div></div>`, false);
 await browser.close();
