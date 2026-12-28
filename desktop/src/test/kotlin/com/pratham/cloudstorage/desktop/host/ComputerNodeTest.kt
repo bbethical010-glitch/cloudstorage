@@ -162,6 +162,30 @@ class ComputerNodeTest {
         assertEquals(id, data.signer.identity().nodeId); assertEquals(setOf("Photos"), far.names()); assertEquals(200, shared().statusCode())
     }
 
+    /** What the share page does for a link that lets people add files, with a photo larger than the relay takes in one piece. */
+    @Test fun aPhotoIsAddedThroughAShareLinkFromAnywhere() {
+        val relay = LocalRelay(temporary.root).also { closing += it }
+        val (data, node) = ready(relay.url)
+        runBlocking { node.start() }
+        waitFor("the internet") { node.state.value.tunnel == TunnelStatus.Connected }
+        val id = data.signer.identity().nodeId
+        val far = Browser(relay.url, id); assertEquals(200, far.signIn())
+        fun link(permission: String) = far.json(far.send("POST", "/api/shares", """{"path":"Photos","permission":"$permission"}""".toByteArray(), "Content-Type" to "application/json"))["token"].asString
+        val open = link("READ_WRITE"); val lookOnly = link("READ_ONLY")
+        val stranger = Browser(relay.url, id)
+        fun add(share: String, name: String, bytes: ByteArray) = stranger.send("POST", "/api/share/$share/upload?path=Photos&filename=$name", bytes, "Content-Type" to "application/octet-stream")
+
+        val photo = ByteArray(6 * 1024 * 1024 + 5) { (it * 31).toByte() }
+        add(open, "photo%20one.jpg", photo).let { assertEquals(200, it.statusCode(), String(it.body())); assertTrue(far.json(it)["success"].asBoolean) }
+        assertContentEquals(photo, File(pen, "Photos/photo one.jpg").readBytes())
+        // The refusals the share page explains, and nothing of them on the drive.
+        assertEquals(409, add(open, "photo%20one.jpg", ByteArray(3)).statusCode())
+        assertEquals(403, add(lookOnly, "no.jpg", photo).statusCode())
+        assertEquals(413, add(open, "big.bin", ByteArray(25 * 1024 * 1024 + 1)).statusCode())
+        assertContentEquals(photo, File(pen, "Photos/photo one.jpg").readBytes())
+        assertEquals(setOf("beach.txt", "photo one.jpg"), far.names("Photos"))
+    }
+
     /** Sign-ins and files must never go to a program that happens to hold the phone's port. */
     @Test fun anotherProgramOnThePhonesPortGetsNothing() {
         val calls = AtomicInteger()

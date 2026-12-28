@@ -1301,13 +1301,16 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
 
     // Determine if this request/response should use streaming
     val isOfflineFile = request.httpMethod == HttpMethod.Put && request.path().matches(Regex("^/api/offline/actions/[A-Za-z0-9_-]{1,128}/file$"))
-    val offlineMax = 25L * 1024 * 1024
-    val isStreamingUpload = isOfflineFile || request.path().matches(
+    // A file added through a share link. Its sender has no account, so it is held to what the device itself allows for one.
+    val isShareFile = request.httpMethod == HttpMethod.Post && request.path().matches(Regex("^/api/share/[A-Za-z0-9_-]{43}/upload$"))
+    val singleFileMax = 25L * 1024 * 1024
+    val tooLarge = when { isOfflineFile -> "OFFLINE_BODY_TOO_LARGE"; isShareFile -> "SHARE_BODY_TOO_LARGE"; else -> "STREAM_BODY_TOO_LARGE" }
+    val isStreamingUpload = isOfflineFile || isShareFile || request.path().matches(
         Regex(".*/(upload_chunk|upload/archive|upload/archive/chunk|uploads/v1/[a-f0-9]{64}/chunk).*", RegexOption.IGNORE_CASE)
     )
-    val streamMax = if (isOfflineFile) offlineMax else STREAM_MAX_UPLOAD_BYTES
+    val streamMax = if (isOfflineFile || isShareFile) singleFileMax else STREAM_MAX_UPLOAD_BYTES
     if (isStreamingUpload && (request.headers[HttpHeaders.ContentLength]?.toLongOrNull() ?: 0) > streamMax) {
-        respondJson(mapOf("error" to if (isOfflineFile) "OFFLINE_BODY_TOO_LARGE" else "STREAM_BODY_TOO_LARGE"), HttpStatusCode.PayloadTooLarge); return
+        respondJson(mapOf("error" to tooLarge), HttpStatusCode.PayloadTooLarge); return
     }
     val isLargeDownload = request.path().matches(Regex(".*/(download|download_folder|download_bulk|file-content|stream).*", RegexOption.IGNORE_CASE))
     val shouldStream = isLargeDownload || isStreamingUpload
@@ -1342,7 +1345,7 @@ private suspend fun io.ktor.server.application.ApplicationCall.proxyApiRequest(
         }
         registry.forwardEnvelope(agent, relayRequest.copy(bodyBase64 = requestBody.encodeBase64()))
     } } catch (_: OfflineRelayBodyLimit) {
-        respondJson(mapOf("error" to "OFFLINE_BODY_TOO_LARGE"), HttpStatusCode.PayloadTooLarge); return
+        respondJson(mapOf("error" to if (isShareFile) tooLarge else "OFFLINE_BODY_TOO_LARGE"), HttpStatusCode.PayloadTooLarge); return
     } catch (error: RelayCapacityExceeded) {
         metrics.rejectRequest()
         respondJson(mapOf("error" to "RELAY_CAPACITY", "metric" to error.metric), HttpStatusCode.TooManyRequests); return

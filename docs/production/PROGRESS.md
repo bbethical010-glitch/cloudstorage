@@ -4,6 +4,10 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-28 — Share links that take files, share tests on the live pages, old console code removed, branch `claude/exciting-kapitsa-ab06d0` (owner request).** The tests of share links checked retired pages; they now check the shipped ones. They showed that a link that allows adding files could not take one, and that a link to one file offered a zip the phone refuses. Both are fixed, on the page, in the relay and in the code of the phone and computer. 36 unused files and 53 unused packages of the console are gone.
+  - **Now:** built and tested on a Mac. No version was raised, nothing deployed. Session [`session/20261228_201604/`](../../session/20261228_201604/NOTES.md).
+  - **Next:** new versions of the phone and computer apps: with an older one the page still can't add more than tiny files. X10 in the [ledger](DEVICE_TEST_LEDGER.md).
+  - **Evidence:** the table in the session notes, with a photo sent through the real relay and server on a Mac. Not run: a real phone.
 - **2026-12-28 — Five faults from the state-machine scan, branch `fix/state-machines-first-five` (owner request).** Deleted files can't get lost on their way to the Bin, the phone notices its drive being unplugged and put back, uploads left halfway are removed, the console's direct connection comes back, and long downloads behind a password finish.
   - **Now:** built and tested on a Mac, and pushed (the owner said yes on 2026-12-28). Not merged. No version was raised or published. Session [`session/20261228_210152/`](../../session/20261228_210152/).
   - **Next:** the owner decides about a pull request; then Y1 to Y6 in the [ledger](DEVICE_TEST_LEDGER.md), with a real pen drive.
