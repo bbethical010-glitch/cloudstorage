@@ -35,7 +35,7 @@ function Way() {
       <svg viewBox="0 0 1600 300" preserveAspectRatio="none" aria-hidden className="en-way-land"><path d="M0 120Q200 20 430 110T900 90T1330 100T1600 60V300H0z" fill="#12703F" /><path d="M0 200Q300 120 640 190T1240 170T1600 190V300H0z" fill="#0E5C33" /></svg>
       <div className="en-container relative">
         <h1 className="en-poster en-poster-xl !text-[clamp(3.2rem,1.2rem+7.6vw,8.4rem)]">How it works</h1>
-        <p className="en-lede mt-5 max-w-[34em] font-medium">Your drive plugs into a phone or computer that stays at home. You go wherever you like and open it from there.</p>
+        <p className="en-lede mt-5 max-w-[34em] font-medium">Your drive plugs into a phone or laptop that stays at home. Keep Enablit running there, and open your files from wherever you are.</p>
         <label className="en-hint mt-7 !flex-wrap">How far do you go?<input type="range" min={0} max={100} value={Math.round(v * 100)} aria-valuetext={place.name} onChange={(e) => { touched.current = true; setV(Number(e.target.value) / 100); }} className="h-11 w-56" style={{ accentColor: '#E9BE4C' }} /></label>
         <div className="en-way-stage" aria-hidden>
           <div className="en-way-air">
@@ -102,7 +102,7 @@ function SetUp() {
   return (
     <section className="en-frame en-section"><div className="en-container">
       <h2 className="en-poster en-poster-lg max-w-[12em]">Set it up once</h2>
-      <p className="en-lede mt-5 max-w-[36em] text-gs-text-2">Three steps, about two minutes. <mark>You do this at home,</mark> on the phone or computer that your drive stays plugged into.</p>
+      <p className="en-lede mt-5 max-w-[36em] text-gs-text-2">No complicated setup: three easy steps, about two minutes. <mark>You do this at home,</mark> on the phone or computer that your drive stays plugged into.</p>
       <div className="en-seg mt-8 mb-8" role="group" aria-label="What the drive is plugged into">
         {(['computer', 'phone'] as const).map((h) => <button key={h} type="button" aria-pressed={host === h} onClick={() => setHost(h)}>{h === 'phone' ? 'With a phone' : 'With a computer'}</button>)}
       </div>
@@ -119,7 +119,7 @@ const Photo = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => <g tran
 const Hand = ({ photo }: { photo: boolean }) => <><rect x="66" y="26" width="88" height="160" rx="16" fill={INK} {...L} /><path d="M76 42h68v126H76z" fill={PAPER} />{photo ? <><Photo x={110} y={96} s={1.16} /><path d="M86 138h48M86 150h28" {...L} strokeWidth={5} /></> : <>{[[93, 62], [127, 62], [93, 92], [127, 92]].map(([x, y], i) => <rect key={i} x={x - 13} y={y - 11} width="26" height="22" rx="3" fill={['#F8E9BD', '#D9E5F4', '#F6DEDB', '#D5EBDD'][i]} stroke={INK} strokeWidth="3" />)}<circle cx="127" cy="92" r="24" fill="none" stroke="#C9362B" strokeWidth="5" /><path d="M86 130h48M86 144h48" {...L} strokeWidth={5} /></>}</>;
 const Dots = ({ d }: { d: string }) => <path d={d} fill="none" stroke={PAPER} strokeWidth="7" strokeLinecap="round" strokeDasharray="0 16" />;
 const STORY: { field: string; title: string; text: string; art: ReactNode }[] = [
-  { field: '#315F9E', title: 'You tap a photo', text: 'On your phone, at work, or in any browser you signed in with.', art: <><Dots d="M168 110H226" /><Hand photo={false} /></> },
+  { field: '#315F9E', title: 'You tap a photo', text: 'On your phone, or on a laptop at work.', art: <><Dots d="M168 110H226" /><Hand photo={false} /></> },
   { field: '#7552A3', title: 'Home hears it', text: 'The phone or computer with your drive gets the request.', art: <><Dots d="M-2 110H36" /><path d="M36 106L110 44l74 62h-12v80H48v-80z" fill={PAPER} {...L} /><rect x="86" y="112" width="48" height="74" rx="8" fill={INK} {...L} /><path d="M93 122h34v52H93z" fill="#E9BE4C" /><path d="M72 40q38-32 76 0M84 58" fill="none" stroke={PAPER} strokeWidth="6" strokeLinecap="round" /><Dots d="M188 110H226" /></> },
   { field: '#D7A928', title: 'The drive reads it', text: 'Only that photo. Everything else stays where it is.', art: <><Dots d="M-2 110H30M200 110H226" /><Photo x={110} y={56} s={1.5} /><rect x="34" y="78" width="152" height="108" rx="12" fill={PAPER} {...L} /><circle cx="96" cy="132" r="38" fill="#C9362B" {...L} /><circle cx="96" cy="132" r="9" fill={INK} /><path d="M166 168L122 144" {...L} strokeWidth={8} /><circle cx="166" cy="98" r="5" fill="#16834A" /></> },
   { field: '#16834A', title: 'You see it', text: 'It can pass through our service on its way to you, but we don’t keep it. The photo is still on your drive.', art: <><Dots d="M-2 110H56" /><Hand photo /></> },
@@ -141,7 +141,7 @@ export function HowPage() {
 
     <section className="en-frame en-section border-t-2 border-gs-outline bg-gs-surface-2"><div className="en-container">
       <h2 className="en-poster en-poster-lg max-w-[12em]">Then you tap a photo</h2>
-      <p className="en-lede mt-5 mb-10 max-w-[36em] text-gs-text-2">Open your link in any browser and type your name and password. Your folders are there. <mark>Here’s what happens next.</mark></p>
+      <p className="en-lede mt-5 mb-10 max-w-[36em] text-gs-text-2">While Enablit is running at home, open your link in Chrome or Safari and type your name and password. Your folders are there. <mark>Here’s what happens next.</mark></p>
       <ol className="en-story">{STORY.map((s) => <li key={s.title}><div style={{ background: s.field }} aria-hidden><svg viewBox="0 0 220 210">{s.art}</svg></div><h3 className="en-h3">{s.title}</h3><p>{s.text}</p></li>)}</ol>
     </div></section>
 

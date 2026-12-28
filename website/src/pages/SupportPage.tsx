@@ -15,7 +15,7 @@ const HELP: { title: string; items: [string, string, ReactNode][] }[] = [
     ['awake', 'My cloud keeps turning off', <ul><li>Allow notifications for Enablit. The small notice keeps it running.</li><li>In Android Settings, set the battery use of Enablit to <strong>Unrestricted</strong>.</li><li>Xiaomi, vivo, OPPO, realme and some others also need <strong>auto-launch</strong>. The app shows a shortcut if your phone has it.</li></ul>],
   ] },
   { title: 'On a computer', items: [
-    ['computer', 'My computer won’t open Enablit', <p>Follow the steps on the <a href={link('/download/#install')}>download page</a>. Apple and Microsoft don’t know the test version yet, so your computer asks if you trust it.</p>],
+    ['computer', 'My computer won’t open Enablit', <p>Follow the steps on the <a href={link('/download/#install')}>download page</a>. Apple and Microsoft don’t know Enablit yet, so your computer asks if you trust it.</p>],
     ['sleep', 'It goes offline when the computer sleeps', <p>In Enablit, open More and turn on the switch that keeps the computer awake. Closing a laptop’s lid still puts it to sleep.</p>],
     ['drive', 'The drive isn’t in the list', <p>Check that Finder or File Explorer can open it. Then choose <strong>Change</strong> next to the drive.</p>],
   ] },

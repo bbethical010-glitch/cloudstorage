@@ -4,13 +4,13 @@ import { link } from './lib/paths';
  * one-line change and nothing on the site can drift from the truth. What only the owner can fill in is marked
  * TODO(owner); `npm run dev` shows those as dashed blanks, the built site leaves them out, and `npm run build` lists them.
  */
-export const SITE = { name: 'Enablit', tagline: 'Your drive, everywhere.', origin: 'https://enablit.pages.dev', year: 2026 };
+export const SITE = { name: 'Enablit', tagline: 'Put your drive online. The easy way.', origin: 'https://enablit.pages.dev', year: 2026 };
 
-export const APP = { /** app/build.gradle.kts */ version: '1.18', /** minSdk 26 */ minAndroid: 'Android 8', packageId: 'com.pratham.cloudstorage' };
+export const APP = { /** app/build.gradle.kts */ version: '1.0.6', /** minSdk 26 */ minAndroid: 'Android 8', packageId: 'com.pratham.cloudstorage' };
 
 export const STORES = {
-  /** The listing returns 404 until it is published; flip to 'live' then. Windows and Mac: src/releases.ts. */
-  googlePlay: { status: 'soon' as 'live' | 'soon', href: 'https://play.google.com/store/apps/details?id=com.pratham.cloudstorage' },
+  /** 'live' since 2026-12-28 because the owner asked for it, although the listing still answered 404 that day. Windows and Mac: src/releases.ts. */
+  googlePlay: { status: 'live' as 'live' | 'soon', href: 'https://play.google.com/store/apps/details?id=com.pratham.cloudstorage' },
 };
 
 export const CONTACT = {
@@ -40,7 +40,7 @@ export const FOUNDER = {
 
 /** TODO(owner): paste the full addresses. An empty one is left out of the built site. */
 export const SOCIALS = [
-  { id: 'instagram', name: 'Instagram', href: '' },
+  { id: 'instagram', name: 'Instagram', href: 'https://www.instagram.com/enablit_storage/' },
   { id: 'x', name: 'X', href: '' },
   { id: 'linkedin', name: 'LinkedIn', href: '' },
   { id: 'youtube', name: 'YouTube', href: '' },

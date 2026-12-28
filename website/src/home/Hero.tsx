@@ -24,7 +24,7 @@ export function Hero() {
   return (
     <div style={skyVars(sky)}>
       <HelixRibbonHero
-        line1="Your drive," line2="everywhere." indent={0} cards={CARDS} after={booted} onScroll={onScroll} pinned={SHOW.screens}
+        line1="Put your drive" line2="online." indent={0} cards={CARDS} after={booted} onScroll={onScroll} pinned={SHOW.screens}
         finale={<AppShow drive={show} after={booted} reduced={reduced} onLook={setLook} />}
         backdrop={<SkyCanvas scene={act === 'show' ? look.scene : weather} sky={sky} />}
         slot={
@@ -36,7 +36,7 @@ export function Hero() {
         count={<p className="en-hint" aria-live="polite">{WEATHER[tapped].says}. {tapped === 'off' ? 'Tap the moon.' : tapped === 'on' ? 'Tap the weather.' : ''}</p>}
         foot={
           <div className="en-cols !items-end !gap-y-5">
-            <p className="en-lede en-wide max-w-[31em] font-medium text-pretty">Enablit puts your pen drive, SSD, hard drive or SD card on the internet. Plug it into a phone or computer you already have, and open your files from anywhere.</p>
+            <p className="en-lede en-wide max-w-[31em] font-medium text-pretty">The easy way. Plug your pen drive or hard drive into a phone or laptop you already have, and turn on Enablit. Open your files from anywhere, for as long as Enablit is running.</p>
             <div className="flex flex-wrap gap-3"><a href={link('/download/')} className="en-btn">Get Enablit</a><a href={link('/how-it-works/')} className="en-btn en-btn-sun">See how it works</a></div>
           </div>
         }

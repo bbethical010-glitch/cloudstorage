@@ -40,7 +40,7 @@ function Checksum({ system, command }: { system: 'macos' | 'windows'; command: (
 export function DownloadPage() {
   const { macos, windows } = RELEASES; const [caught, setCaught] = useState(0);
   return (<>
-    <PageSky weather="busy" scene="files" title="Get Enablit" lede="You need it on one phone or computer: the one your drive plugs into. Everywhere else, a browser is enough." hint={caught ? `${caught} caught` : 'Move the drive and catch some files'} onCatch={() => setCaught((n) => n + 1)} symbol={false}>
+    <PageSky weather="busy" scene="files" title="Get Enablit" lede="You need it on one phone or computer: the one your drive plugs into. While it’s running there, your link opens on any other phone or laptop." hint={caught ? `${caught} caught` : 'Move the drive and catch some files'} onCatch={() => setCaught((n) => n + 1)} symbol={false}>
       <p className="mt-7 flex flex-wrap gap-3"><a href="#get" className="en-btn en-btn-sun">Choose your version</a></p><div className="h-28 max-[959px]:hidden" />
     </PageSky>
     <section id="get" className="en-frame en-section"><div className="en-container"><h2 className="en-poster en-poster-lg mb-10">Where does your drive plug in?</h2><Devices /></div></section>
@@ -75,7 +75,7 @@ export function DownloadPage() {
             </div><WindowsBlocked /></div>
           </section>}
           <Steps id="why" title="Why your computer warns you">
-            <p>Apple and Microsoft vouch for apps whose makers pay them for a certificate. This test version has none yet, so your computer asks if you trust it. It asks this for any such app, and has not found anything wrong. <mark>Only go on with a file from this page.</mark></p>
+            <p>Apple and Microsoft vouch for apps whose makers pay them for a certificate. Enablit doesn’t have one yet, so your computer asks if you trust it. It asks this for any such app, and has not found anything wrong. <mark>Only go on with a file from this page.</mark></p>
           </Steps>
           <Steps id="newer" title="Getting a newer version">
             <ol>

@@ -26,7 +26,7 @@ export const SHOW = { from: 1.78, screens: 4.75 };
 const GREEN: Sky = { ...SKIES.on, field: '#16834A', soft: '#116B3C' };
 const SCENES: { tab: string; title: string; text: string; look: Look; phone: PhoneShot }[] = [
   { tab: 'Turn it on', title: 'Your cloud is on', text: 'Plug in your drive and press one button. The sky tells you how it’s going: moon, sunrise, sun.', look: { sky: SKIES.on, scene: 'on' }, phone: 'p-files' },
-  { tab: 'See your files', title: 'Same files, any screen', text: 'The drive is plugged into the laptop. The phone is somewhere else, looking at the very same files.', look: { sky: SKIES.starting, scene: 'papers' }, phone: 'p-files' },
+  { tab: 'See your files', title: 'Same files, any screen', text: 'The drive is plugged into the laptop at home. While Enablit is running there, your phone opens the very same files.', look: { sky: SKIES.starting, scene: 'papers' }, phone: 'p-files' },
   { tab: 'Share just one', title: 'Send one, keep the rest', text: 'Make a link for a single file. Whoever opens it sees that one file, and nothing else on your drive.', look: { sky: GREEN, scene: 'waiting' }, phone: 'p-share' },
   { tab: 'Watch it move', title: 'Rain means it’s moving', text: 'Files are on their way to or from your drive. Leave it plugged in until the rain stops.', look: { sky: SKIES.busy, scene: 'busy' }, phone: 'p-moving' },
 ];

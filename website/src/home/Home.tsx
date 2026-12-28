@@ -10,11 +10,12 @@ import { PlugIn } from './PlugIn';
 
 const FAQ: [string, string][] = [
   ['Do I need to know about computers?', 'No. You plug in the drive, choose a name and a password, and tap once to turn it on. The app says every step in plain words.'],
-  ['Where are my files kept?', 'On your drive, where they already are. Enablit doesn’t copy them to us. When you open one from far away, it travels through our service to you and isn’t kept there.'],
-  ['Does the phone or computer have to stay on?', 'Yes. It is what keeps your drive online, so it needs power and internet. An old phone on a charger is perfect for this.'],
-  ['What do other people need to open my files?', 'Only a browser and your link. They don’t need the app, and you decide who can look, who can add files, and for how long.'],
+  ['Where are my files kept?', 'On your drive, where they already are. Enablit doesn’t copy them to us. When you open one from far away, it can pass through our service on its way to you, but it isn’t kept there.'],
+  ['Does the phone or computer have to stay on?', 'Yes, with Enablit running on it. That is what keeps your drive online, so it needs power and internet. An old phone on a charger is perfect for this.'],
+  ['What do other people need to open my files?', 'Only your link, and the name and password you give them. It opens in Chrome or Safari, so they don’t need the app. You choose who can look, add or manage.'],
   ['What happens if I pull out the drive?', 'It goes offline and the app shows thunder. Plug it back in and it carries on. A file that was on its way may have to be sent again.'],
-  ['Is it finished?', 'Not quite. The Mac and Windows versions are test versions, and Android is on its way to Google Play. Keep a second copy of anything you can’t afford to lose.'],
+  ['What does it cost?', 'Enablit is free for now, on Android, Mac and Windows.'],
+  ['Is it a backup?', 'No. It opens the files on your drive, and doesn’t make a second copy. Keep one of anything you can’t lose.'],
 ];
 
 export function Home() {
@@ -22,7 +23,7 @@ export function Home() {
     <Hero />
     <section id="how" className="en-frame en-section scroll-mt-0"><div className="en-container">
       <h2 className="en-poster en-poster-lg max-w-[11em]">Go on, plug one in</h2>
-      <p className="en-lede mt-5 mb-10 max-w-[36em] text-gs-text-2">This is all there is to it. The drive goes into a phone or computer that stays at home. <mark>You take the link with you.</mark></p>
+      <p className="en-lede mt-5 mb-10 max-w-[36em] text-gs-text-2">Other ways to put a drive online are complicated. This one isn’t. The drive goes into a phone or laptop that stays at home. <mark>Keep Enablit on there, and take your link with you.</mark></p>
       <PlugIn />
       <p className="mt-10"><a href={link('/how-it-works/')} className="en-btn">See it step by step</a></p>
     </div></section>
@@ -46,7 +47,7 @@ export function Home() {
 
     <section id="download" className="en-frame en-section border-t-2 border-gs-outline"><div className="en-container">
       <h2 className="en-poster en-poster-lg">Pick yours</h2>
-      <p className="en-lede mt-5 mb-10 max-w-[36em] text-gs-text-2">You need Enablit only on the phone or computer the drive is plugged into. <mark>Everywhere else, a browser is enough.</mark></p>
+      <p className="en-lede mt-5 mb-10 max-w-[36em] text-gs-text-2">You need Enablit only on the phone or computer the drive is plugged into. <mark>While it’s running there, your link opens on any other phone or laptop.</mark></p>
       <Devices />
     </div></section>
 

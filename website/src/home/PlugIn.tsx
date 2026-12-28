@@ -77,17 +77,17 @@ export function PlugIn() {
           <div className="flex items-center gap-2 border-b-2 border-gs-outline p-2.5"><span aria-hidden className="flex gap-1.5 pl-1">{['#C9362B', '#D7A928', '#16834A'].map((c) => <i key={c} className="size-3 rounded-full" style={{ background: c }} />)}</span><span className="en-url flex items-center gap-1.5"><Lock aria-hidden className="size-3.5 flex-none" />Your own link</span></div>
           {plugged && online ? (
             <div key={plugged.kind} className="flex flex-1 flex-col p-5 sm:p-7">
-              <p className="en-h3">{plugged.name}</p><p className="text-[15px] font-medium text-gs-text-2 max-sm:hidden en-roomy">Open in any browser, as far away as you like</p>
+              <p className="en-h3">{plugged.name}</p><p className="text-[15px] font-medium text-gs-text-2 max-sm:hidden en-roomy">Open it on any phone or laptop, while Enablit is running</p>
               <div className="mt-4 grid grid-cols-3 gap-3">{plugged.folders.map((f, i) => <div key={f} className="en-folder" style={{ background: TINTS[i], animation: `en-in .5s ${i * .08}s both var(--en-ease)` }}><p className="font-head text-[14.5px] leading-tight font-bold sm:text-[16px]">{f}</p></div>)}</div>
               <div className="mt-5 flex items-center gap-3 rounded-lg border-2 border-gs-outline p-3" style={{ animation: 'en-in .5s .28s both var(--en-ease)' }}>
                 {(() => { const Icon = plugged.file[2]; return <span className="grid size-10 place-items-center rounded-md border-2 border-gs-outline bg-gs-tint-violet"><Icon aria-hidden className="size-5" /></span>; })()}
                 <span className="min-w-0 flex-1"><span className="block truncate font-head font-bold">{plugged.file[0]}</span><span className="text-[14px] font-medium text-gs-text-2">{plugged.file[1]}</span></span>
               </div>
-              <p className="en-roomy mt-auto pt-5 text-[15px] font-medium text-gs-text-2">The files are still on the {plugged.name.toLowerCase().replace('ssd', 'SSD').replace('sd card', 'SD card')}. The browser just shows them.</p>
+              <p className="en-roomy mt-auto pt-5 text-[15px] font-medium text-gs-text-2">The files are still on the {plugged.name.toLowerCase().replace('ssd', 'SSD').replace('sd card', 'SD card')}. You’re just looking at them from here.</p>
             </div>
           ) : (
             <div className="grid flex-1 place-content-center justify-items-center gap-2 p-8 text-center">
-              <p className="en-h3">{drive ? 'Almost there' : 'Nothing to see yet'}</p><p className="max-w-xs text-gs-text-2">{drive ? 'The sun is coming up.' : 'Plug in a drive and its files turn up here, in the browser of any phone or computer.'}</p>
+              <p className="en-h3">{drive ? 'Almost there' : 'Nothing to see yet'}</p><p className="max-w-xs text-gs-text-2">{drive ? 'The sun is coming up.' : 'Plug in a drive and its files turn up here, on any phone or laptop, while Enablit is running.'}</p>
             </div>
           )}
         </div>

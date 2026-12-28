@@ -11,12 +11,12 @@ const PROMISES: [string, string][] = [
 /** What Enablit is. Who makes it has a page of its own: /founder/. */
 export function AboutPage() {
   return (<>
-    <PageSky weather="on" title="About Enablit" lede="Enablit puts the drives you already own on the internet, so you can open them from anywhere." hint="Tap the weather" />
+    <PageSky weather="on" title="About Enablit" lede="Enablit is the easy way to put the drives you already own online, and open them from anywhere while it’s running." hint="Tap the weather" />
     <section className="en-frame en-section"><div className="en-container en-cols">
       <h2 className="en-poster en-poster-lg">The drive stays home. You don’t have to</h2>
       <div className="en-wide grid max-w-[36em] gap-5 text-[clamp(1.1rem,1rem+.5vw,1.35rem)] leading-relaxed">
         <p>Photos, films and old projects often live on a pen drive, an SSD, a hard drive or an SD card. They only open where the drive is plugged in.</p>
-        <p>With Enablit you plug the drive into a phone or computer you already have. You get your own link, and your files open in any browser, wherever you are.</p>
+        <p>Other ways to reach them from far away are complicated. With Enablit you plug the drive into a phone or laptop you already have and turn it on. You get your own link, and your files open wherever you are, for as long as Enablit is running.</p>
         <p>You choose who else can look and who can add files. When you want it offline, turn it off or unplug the drive.</p>
         <p className="mt-3 flex flex-wrap gap-3"><a href={link('/download/')} className="en-btn en-btn-red">Get Enablit</a><a href={link('/how-it-works/')} className="en-btn">See how it works</a></p>
       </div>
