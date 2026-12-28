@@ -13,7 +13,7 @@ export const WEATHER_COPY: Record<WeatherState, { title: string; line: string }>
   on: { title: 'On', line: 'Your cloud is on' },
   busy: { title: 'Moving files', line: 'Moving files' },
   waiting: { title: 'Reconnecting', line: 'Getting back online…' },
-  local: { title: 'Home Wi-Fi only', line: 'Only on your Wi-Fi' },
+  local: { title: 'This Wi-Fi only', line: 'Only on your Wi-Fi' },
   nofolder: { title: 'Folder missing', line: "Can't find your folder" },
   offline: { title: 'No internet', line: 'This computer is offline' },
   needs: { title: 'Needs you', line: 'Needs your help' },

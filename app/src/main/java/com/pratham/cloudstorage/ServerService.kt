@@ -254,6 +254,7 @@ class ServerService : Service() {
         if (!startNodeForeground(notification)) return
         DebugEventLogger.log("FOREGROUND_NOTIFICATION_STARTED")
         startKtorServer(rootUri, ownerGeneration) {
+            PhoneWifi.of(this).cloud(DEFAULT_PORT)
             DebugEventLogger.log("START_RELAY_TUNNEL")
             startRelayTunnel(relayBaseUrl, shareCode, rootUri)
         }
@@ -382,6 +383,7 @@ class ServerService : Service() {
         val failed = UploadNotificationManager.nodeStatus.value == NodeStatus.ERROR
         if (!failed) UploadNotificationManager.updateNodeStatus(NodeStatus.STOPPING)
         isServiceRunning = false
+        PhoneWifi.of(this).cloud(null)
         wakeLockController.stop()
         TransferManager.interrupt(TransferSource.HOST_API)
         TransferManager.interrupt(TransferSource.HOST_WEBRTC)

@@ -2,7 +2,6 @@ package com.pratham.cloudstorage.ui_v2.shots
 
 import androidx.compose.runtime.Composable
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.pratham.cloudstorage.DiagnosticsContent
 import com.pratham.cloudstorage.ui_v2.screens.DashboardSkeletonV2
 import com.pratham.cloudstorage.ui_v2.screens.SettingsScreenV2
 import com.pratham.cloudstorage.ui_v2.theme.EnablitThemeV2
@@ -31,8 +30,7 @@ class GraphiteG3gShots {
             SettingsScreenV2(onOpen = {}, onOpenDevices = {})
         }
         shot("report") {
-            DiagnosticsContent(listOf("12:01:03 APP_START", "12:01:05 TUNNEL_STATUS Connected"), "CONNECTED", "Logs copied. Paste them into your support message.",
-                false, {}, {}, {}, {}, {})
+            com.pratham.cloudstorage.ui_v2.screens.ReportPage({}, {}, ReportSamples.all)
         }
         shot("skeleton") { DashboardSkeletonV2() }
     }

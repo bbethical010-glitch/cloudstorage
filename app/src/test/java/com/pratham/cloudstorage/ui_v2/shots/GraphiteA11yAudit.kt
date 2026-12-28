@@ -38,7 +38,6 @@ import com.pratham.cloudstorage.ui_v2.screens.FilesScreenV2
 import com.pratham.cloudstorage.ui_v2.screens.HomeScreenV2
 import com.pratham.cloudstorage.ui_v2.screens.SettingsScreenV2
 import com.pratham.cloudstorage.ui_v2.screens.AdvancedPage
-import com.pratham.cloudstorage.ui_v2.screens.AppearancePage
 import com.pratham.cloudstorage.ui_v2.screens.FilesTab
 import com.pratham.cloudstorage.ui_v2.screens.HelpPage
 import com.pratham.cloudstorage.ui_v2.screens.KeepRunningPage
@@ -131,8 +130,11 @@ class GraphiteA11yAudit {
         "keep_running" to { KeepRunningPage("Balanced", {}, {}, {}, {}) },
         "background_use" to { com.pratham.cloudstorage.ui_v2.screens.BackgroundUsePage({}, {}) },
         "stopped_by_phone" to { com.pratham.cloudstorage.ui_v2.screens.StoppedByPhoneCardV2(com.pratham.cloudstorage.StoppedByPhone.Stop(now, again = false), true, {}, {}) },
-        "password" to { PasswordPage("Sam", {}, {}) },
-        "appearance" to { AppearancePage(ThemeMode.SYSTEM, {}, {}) },
+        "password" to { PasswordPage("Sam", com.pratham.cloudstorage.ui_v2.screens.PasswordActions(), {}, {}) },
+        "password_unlocked" to { PasswordPage("Sam", com.pratham.cloudstorage.ui_v2.screens.PasswordActions(unlocked = true), {}, {}) },
+        "same_wifi" to { com.pratham.cloudstorage.ui_v2.devices.SameWifiPage(DeviceSamples.around, OtherDevicesActions.NONE, PhoneSamples.CODE, true, {}, {}) },
+        "device_sign_in_wifi" to { DeviceSignInScreen(DeviceSamples.fromWifi, { _, _, _ -> }, {}, {}) },
+        "sharing_links" to { com.pratham.cloudstorage.ui_v2.screens.SharedAccessControlScreenV2(PhoneSamples.CODE, {}, PhoneSamples.LINK, { _, _ -> error("nobody is invited here") }, {}, people = PhoneSamples.people, links = PhoneSamples.links) },
         "privacy" to { PrivacyPage({}) },
         "help" to { HelpPage({}, {}) },
         "advanced" to { AdvancedPage("https://enablit.onrender.com", {}, "12%", "184 MB", "2.4 MB/s", "Connected", {}) },
@@ -145,7 +147,8 @@ class GraphiteA11yAudit {
                 com.pratham.cloudstorage.ui_v2.components.ProblemReportSheet(com.pratham.cloudstorage.ProblemReporter.Stage.Writing(com.pratham.cloudstorage.AppProblem("Couldn't delete it", "TEST"), "0".repeat(32)))
             }
         },
-        "report_page" to { com.pratham.cloudstorage.DiagnosticsContent(listOf("12:01:03 APP_START"), "CONNECTED", "", false, {}, {}, {}, {}, {}) },
+        "report_page" to { com.pratham.cloudstorage.ui_v2.screens.ReportPage({}, {}, ReportSamples.all) },
+        "your_reports" to { com.pratham.cloudstorage.ui_v2.screens.YourReportsPage({}, {}, ReportSamples.all, ReportSamples.NOW) },
         "storage_gone" to { com.pratham.cloudstorage.ui_v2.screens.StorageDisconnectedScreenV2({}, {}) },
     )
 

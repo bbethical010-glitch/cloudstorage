@@ -25,6 +25,9 @@ dependencies {
     // Win32 volume calls (drive letters, volume GUIDs, drive types), DPAPI and the macOS Keychain.
     implementation("net.java.dev.jna:jna-platform:5.14.0")
 
+    // Finds other devices on the same Wi-Fi (host/ComputerRadio.kt). It only wants SLF4J besides, which is here already.
+    implementation("org.jmdns:jmdns:3.6.5") { isTransitive = false }
+
     // Direct connections to browsers (WebRTC): the Java part, and the library for the computer this is built on, as with Compose.
     val webrtc = "dev.onvoid.webrtc:webrtc-java:1.0.2"
     implementation(webrtc) { isTransitive = false }
@@ -150,7 +153,8 @@ compose.desktop {
                         // Asked at the first file saved from another device.
                         "\n<key>NSDownloadsFolderUsageDescription</key><string>Enablit saves files from your other devices here, and puts this folder online only if you choose it.</string>" +
                         // Asked when a browser on the same network is about to connect directly.
-                        "\n<key>NSLocalNetworkUsageDescription</key><string>Enablit sends files straight to your other devices on this network, which is faster.</string>"
+                        "\n<key>NSLocalNetworkUsageDescription</key><string>Enablit finds your other devices on this network and sends files straight to them, which is faster.</string>" +
+                        "\n<key>NSBonjourServices</key><array><string>_enablit._tcp</string></array>"
                 }
             }
             windows {

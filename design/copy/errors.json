@@ -138,7 +138,7 @@
     "REMOTE_PAUSED": {
       "level": "quiet",
       "title": "Enablit online is taking a short break",
-      "why": "We're fixing something. Your files still work on your home Wi-Fi. It comes back by itself.",
+      "why": "We're fixing something. Your files still work on the same Wi-Fi. It comes back by itself.",
       "fix": null,
       "weather": "Local"
     },

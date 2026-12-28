@@ -11,6 +11,10 @@ import com.pratham.cloudstorage.desktop.LocalRelay
 import com.pratham.cloudstorage.desktop.drives.DriveChoice
 import com.pratham.cloudstorage.desktop.drives.DriveHosting
 import com.pratham.cloudstorage.desktop.drives.DriveInfo
+import com.pratham.cloudstorage.OtherDevice
+import com.pratham.cloudstorage.SameWifi
+import com.pratham.cloudstorage.WifiIdentity
+import com.pratham.cloudstorage.WifiRadio
 import com.pratham.cloudstorage.desktop.drives.DriveLister
 import com.pratham.cloudstorage.desktop.drives.DriveLook
 import com.pratham.cloudstorage.desktop.drives.DriveState
@@ -91,11 +95,11 @@ class OtherDevicesTest {
         val until = System.nanoTime() + seconds * 1_000_000_000
         while (!on { view.done() }) { check(System.nanoTime() < until) { "Waited $seconds s for $what; page ${view.page}, ask ${view.ask}, problem ${view.askProblem}, toast ${view.toast}, files ${view.far.files}, moving ${view.moving}. The log ends:\n${DebugEventLogger.events.value.takeLast(12).joinToString("\n")}" }; Thread.sleep(25) }
     }
-    private fun app(): AppModel {
-        val relay = LocalRelay(temporary.root).also { closing += it::close }.url
+    private fun app(radio: WifiRadio? = null, through: (String) -> String = { it }): AppModel {
+        val relay = through(LocalRelay(temporary.root).also { closing += it::close }.url)
         laptop(relay)
         File(stick, "Photos").mkdirs(); File(stick, "note.txt").writeText("from the stick")
-        val app = AppModel(AppMode.practice(File(temporary.root, "practice"), relay, null), window, ui.asCoroutineDispatcher(), { true }, readMs = 0, awakeMs = 50, watchMs = 200, version = "from source").also { closing += it::shutDown; it.on { open() } }
+        val app = AppModel(AppMode.practice(File(temporary.root, "practice"), relay, null, radio = { radio }), window, ui.asCoroutineDispatcher(), { true }, readMs = 0, awakeMs = 50, watchMs = 200, version = "from source").also { closing += it::shutDown; it.on { open() } }
         app.waitFor("the welcome") { phase == Phase.SETUP }; app.on { begin(); answerAge(false) }; app.waitFor("the answer") { step == SetupStep.DRIVE }; app.waitFor("the drive") { found.isNotEmpty() }; app.on { useDrive() }
         app.waitFor("the name") { step == SetupStep.ACCOUNT }; app.on { setUp("Asha", "another long password") }; app.waitFor("the start screen") { phase == Phase.OFF }
         app.on { turnOn() }; app.waitFor("the cloud") { phase == Phase.ON }; app.on { go(Page.FILES) }
@@ -260,9 +264,73 @@ class OtherDevicesTest {
         val rest = app.on { view.moving.first { it.files > 3 } }; app.on { stopMoving(rest.id) }; app.waitFor("only what moved") { moving.isEmpty() }
         assertTrue(TransferManager.snapshot.value.items.count { it.source == TransferSource.OTHER_DEVICE && !it.isDownload && it.status == com.pratham.cloudstorage.TransferStatus.CANCELLED } > 3)
         app.on { removeData() }; app.waitFor("nothing") { phase == Phase.SETUP && far.devices.isEmpty() }
-        assertTrue(File(temporary.root, "practice/data").walk().filter { it.isFile && it.name != "in-use" /* Locked by the app; Windows lets nobody read it. */ }.none { "Laptop" in it.readText() }); assertFalse(File(temporary.root, "practice/data/practice-devices-key").exists())
+        // "in-use" is locked by the app, and Windows lets nobody read it. A file that is being written can't be read there for a moment either.
+        await("its name to be nowhere") { runCatching { File(temporary.root, "practice/data").walk().filter { it.isFile && it.name != "in-use" }.none { "Laptop" in it.readText() } }.getOrDefault(false) }
+        assertFalse(File(temporary.root, "practice/data/practice-devices-key").exists())
         assertIs<Phase>(app.view.phase)
     }
 
     private companion object { const val FAR_PASSWORD = "a long enough password 1"; val FILM = ByteArray(9_000_000) { (it * 31 + it / 7).toByte() } }
+
+    /** What the Wi-Fi does with notices; the devices themselves really talk to each other. */
+    private class Air { private val said = java.util.concurrent.ConcurrentHashMap<String, Pair<Map<String, String>, Int>>(); private val ears = java.util.concurrent.CopyOnWriteArrayList<Ears>()
+        inner class Ears : WifiRadio {
+            private var heard: ((String, Map<String, ByteArray?>, java.net.InetAddress, Int) -> Unit)? = null; private var left: ((String) -> Unit)? = null; private var mine: String? = null
+            private fun tell(name: String) { said[name]?.let { (fields, port) -> heard?.invoke(name, fields.mapValues { it.value.toByteArray() }, java.net.InetAddress.getByName("127.0.0.1"), port) } }
+            override fun announce(name: String, port: Int, fields: Map<String, String>) { mine = name; said[name] = fields to port; ears.forEach { it.tell(name) } }
+            override fun silence() { mine?.let { name -> said -= name; ears.forEach { it.left?.invoke(name) } }; mine = null }
+            override fun listen(heard: (String, Map<String, ByteArray?>, java.net.InetAddress, Int) -> Unit, left: (String) -> Unit) { this.heard = heard; this.left = left; ears += this; said.keys.forEach(::tell) }
+            override fun stopListening() { ears -= this }
+        }
+    }
+
+    @Test fun `a computer on the same Wi-Fi is found, checked by its code and opened, also with the service gone`() {
+        val air = Air(); val app = app(air.Ears())
+        val other = SameWifi(air.Ears(), OtherDevice.Kind.COMPUTER, { laptopData.signer }) { null }.also { closing += it::close }
+        app.on { ask(FarAsk.Add) }; assertEquals(emptyList(), app.view.far.near)
+        // It isn't there before its owner allows it.
+        other.cloud(laptop.state.value.localPort); Thread.sleep(300); assertEquals(emptyList(), app.view.far.near)
+        other.allow(true); app.waitFor("the laptop on the Wi-Fi") { far.near?.size == 1 }
+        val found = app.view.far.near!!.single(); val id = laptopData.signer.identity().nodeId
+        assertEquals(listOf(id, SameWifi.plainName(OtherDevice.Kind.COMPUTER, id), false), listOf(found.id, found.name, found.signedIn))
+        app.on { meetDevice(id) }; val signIn = app.view.ask as FarAsk.SignIn; assertEquals(WifiIdentity.code(id), signIn.code)
+        // From here on nothing goes over the internet.
+        runBlocking { laptop.allowInternet(false) }
+        app.on { signInDevice(signIn, "maya", FAR_PASSWORD, "Laptop") }; app.waitFor("its files") { here?.contains("note.txt") == true && ask == null }
+        app.waitFor("near") { far.device?.near == true }
+        app.on { save(app.view.far.device!!, (view.far.files as FarFiles.Here).files.first { it.name == "note.txt" }) }; app.waitFor("it to be saved") { toast?.text == "Saved in Downloads: note.txt" }; assertEquals("from the laptop", File(downloads, "note.txt").readText())
+        app.on { ask(FarAsk.Add) }; app.waitFor("it as known") { far.near?.single()?.signedIn == true }; app.on { meetDevice(id) }; app.waitFor("its files at once") { ask == null && far.open == id }
+        // It leaves: nothing is claimed that isn't so, and it opens again by itself when it is back.
+        other.allow(false); app.waitFor("it to be gone") { far.device?.near == false && far.device?.online == false }
+        app.on { farFolder("Movies") }; app.waitFor("the trouble") { (far.files as? FarFiles.Trouble)?.way == FarFiles.Way.UNREACHABLE }
+        other.allow(true); app.waitFor("the folder by itself") { here == listOf("film.mp4") }
+    }
+
+    @Test fun `this computer is found only while the switch and its cloud are on`() {
+        val air = Air(); val app = app(air.Ears()); val other = SameWifi(air.Ears(), OtherDevice.Kind.PHONE, { laptopData.signer }) { null }.also { closing += it::close }
+        other.look(true); Thread.sleep(300); assertTrue(other.neighbours.all.value.isEmpty()); assertFalse(app.view.findable)
+        app.on { setFindable(true) }; await("this computer") { other.neighbours.all.value.size == 1 }; app.waitFor("the switch") { findable && door == SameWifi.Door.OPEN }
+        val near = other.neighbours.all.value.values.single(); assertEquals(OtherDevice.Kind.COMPUTER, near.kind); assertEquals(app.view.ownCode, WifiIdentity.code(near.nodeId))
+        // A new link is a new identity: the old one is gone, the new one there.
+        app.on { newLink() }; await("the new identity") { other.neighbours.all.value.keys.let { it.size == 1 && near.nodeId !in it } }; app.waitFor("the new code") { !working && ownCode == WifiIdentity.code(other.neighbours.all.value.keys.single()) }
+        app.on { turnOff() }; await("it to be gone") { other.neighbours.all.value.isEmpty() }
+    }
+
+    /** It used to say "Looking…" for ever. */
+    @Test fun `when the service doesn't answer it says so instead of looking on`() {
+        val middle = Middle().also { closing += it::close }
+        val app = app(through = middle::to); app.added(); app.waitFor("on") { far.device?.online == true }
+        middle.silent = true; app.on { go(Page.HOME) }
+        app.waitFor("an end", seconds = 25) { far.devices.single().unsure }; assertNull(app.view.far.devices.single().online)
+        middle.silent = false; app.waitFor("on again") { far.devices.single().online == true && !far.devices.single().unsure }
+    }
+    /** Stands before the online service, and can take calls and say nothing, as one that sleeps does. */
+    private class Middle {
+        private val server = java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1")); private val threads = Executors.newCachedThreadPool(); private val open = java.util.concurrent.CopyOnWriteArrayList<java.net.Socket>()
+        @Volatile var silent = false; private var port = 0
+        fun to(url: String): String { port = java.net.URI(url).port; threads.execute { try { while (true) pass(server.accept().also(open::add)) } catch (closed: java.io.IOException) { /* The test is over. */ } }; return "http://127.0.0.1:${server.localPort}" }
+        private fun pass(from: java.net.Socket) { if (silent) return; val on = java.net.Socket("127.0.0.1", port).also(open::add); copy(from, on); copy(on, from) }
+        private fun copy(from: java.net.Socket, on: java.net.Socket) = threads.execute { try { val buffer = ByteArray(65_536); while (true) { val n = from.getInputStream().read(buffer); if (n < 0) break; if (silent) continue; on.getOutputStream().write(buffer, 0, n) } } catch (closed: java.io.IOException) { /* One side is gone. */ } finally { from.close(); on.close() } }
+        fun close() { server.close(); open.forEach { it.close() }; threads.shutdownNow() }
+    }
 }

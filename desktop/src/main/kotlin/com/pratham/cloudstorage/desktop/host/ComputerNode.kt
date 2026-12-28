@@ -13,6 +13,7 @@ import com.pratham.cloudstorage.NodeHost
 import com.pratham.cloudstorage.NodeLog
 import com.pratham.cloudstorage.NodeSecurity
 import com.pratham.cloudstorage.NodeUrlBuilder
+import com.pratham.cloudstorage.OwnerPassword
 import com.pratham.cloudstorage.RelayTunnelClient
 import com.pratham.cloudstorage.RelayTunnelHost
 import com.pratham.cloudstorage.SignInLimiter
@@ -150,9 +151,9 @@ class ComputerNode(
      */
     suspend fun changePassword(now: String, next: String): Boolean = turns.withLock {
         withContext(Dispatchers.IO) {
-            val name = NodeSecurity.getStoredUsername(data.accounts) ?: throw SetupUnfinished()
-            if (!NodeSecurity.verifyPasswordAndUpgradeIfNeeded(data.accounts, name, now)) return@withContext false
-            whileOff { keepPassword(name, next) }
+            if (NodeSecurity.getStoredUsername(data.accounts) == null) throw SetupUnfinished()
+            if (!OwnerPassword.matches(data.accounts, now)) return@withContext false
+            whileOff { OwnerPassword.set(data.accounts, next) }
             true
         }
     }
@@ -160,15 +161,9 @@ class ComputerNode(
     /** Like [changePassword], for an owner who forgot the one they have: the window has the system ask first whether it is really them, and nothing on the network leads here. */
     suspend fun newPassword(next: String) = turns.withLock {
         withContext(Dispatchers.IO) {
-            val name = NodeSecurity.getStoredUsername(data.accounts) ?: throw SetupUnfinished()
-            whileOff { keepPassword(name, next) }
+            if (NodeSecurity.getStoredUsername(data.accounts) == null) throw SetupUnfinished()
+            whileOff { OwnerPassword.set(data.accounts, next) }
         }
-    }
-
-    /** [name] is how the owner signs in, in small letters. They keep the one they typed, "Maya", in the list of people. */
-    private fun keepPassword(name: String, next: String) {
-        val typed = NodeSecurity.listProfiles(data.accounts).firstOrNull { it.isOwner }?.displayName?.takeIf { it.trim().lowercase(java.util.Locale.ROOT) == name }
-        NodeSecurity.storePassword(data.accounts, typed ?: name, next)
     }
 
     /** A new address. The link so far, and every link to a file, stop working. */

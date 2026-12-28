@@ -70,7 +70,7 @@ internal fun DevicesCard(view: View, acts: Acts, modifier: Modifier) {
     Card(modifier.fillMaxWidth(), pad = PaddingValues(20.dp, 14.dp), gap = 12.dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Tile(Lucide.Laptop, c.tintBlue)
-            Column(Modifier.weight(1f)) { Head("Other devices", 19f); Say("Open the files of another computer or phone, yours or someone else’s.", 14.5f) }
+            Column(Modifier.weight(1f)) { Head("Other devices", 19f); Say("Open the files of another computer or phone, on this Wi-Fi or anywhere.", 14.5f) }
             Btn("Connect to a device", { acts.ask(FarAsk.Add) }, icon = Lucide.Plus)
         }
         if (devices.isNotEmpty()) FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp)) {
@@ -84,7 +84,9 @@ private const val ON_HOME = 3
 @Composable
 private fun DeviceTab(device: DeviceCard, on: Boolean, open: () -> Unit) {
     val c = GraphiteTheme.colors
-    PlaceCard(device.kind.icon, device.name, when (device.online) { true -> "On"; false -> "Not online"; null -> "Looking…" }, when (device.online) { true -> c.success; false -> c.errorFill; null -> c.text3 }, on, c.tintBlue, c.text, open)
+    val here = device.near || device.online == true
+    PlaceCard(device.kind.icon, device.name, when { device.near -> "On this Wi-Fi"; device.online == true -> "On"; device.online == false -> "Not online"; device.unsure -> "Couldn’t check"; else -> "Looking…" },
+        if (here) c.success else if (device.online == false) c.errorFill else c.text3, on, c.tintBlue, c.text, open)
 }
 
 @Composable

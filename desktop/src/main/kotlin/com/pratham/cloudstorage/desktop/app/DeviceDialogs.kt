@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -16,9 +17,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.Invitation
 import com.pratham.cloudstorage.OtherDevice
+import com.pratham.cloudstorage.SameWifi
+import com.pratham.cloudstorage.nodeIdFromUserInput
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 
@@ -26,6 +32,20 @@ internal class Choice(val icon: ImageVector, val name: String, val go: () -> Uni
 
 @Composable
 internal fun Choices(all: List<Choice>, busy: Boolean) = Rows(all.map { choice -> { ListRow(48.dp, 14.dp, 12.dp, onClick = { if (!busy) choice.go() }) { Ic(choice.icon, 19.dp); Head(choice.name, 17f, Modifier.weight(1f)) } } })
+
+/** The owner's switch for being found on the same Wi-Fi, with what others compare. */
+@Composable
+internal fun FindableRow(view: View, acts: Acts) = androidx.compose.foundation.layout.Box(Modifier.semantics(mergeDescendants = true) { stateDescription = if (view.findable) "On" else "Off" }) {
+    val name = view.link?.let(::nodeIdFromUserInput)?.let { SameWifi.plainName(OtherDevice.Kind.COMPUTER, it) }
+    ListRow(66.dp, 14.dp, 12.dp, role = Role.Switch, onClick = { acts.setFindable(!view.findable || view.door == SameWifi.Door.FAILED) }) {
+        TwoLines("Others can find this computer", when {
+            !view.findable -> "Only on this Wi-Fi. They still need a name and password"
+            view.door == SameWifi.Door.OPEN && name != null -> "Shown as “$name”. Its code: ${view.ownCode}"
+            view.door == SameWifi.Door.FAILED -> "This didn’t work. Click to try again"
+            else -> "While your cloud is on"
+        }); SwitchArt(view.findable)
+    }
+}
 
 /** Questions about other devices: adding one, and what to do with its files. */
 @Composable
@@ -36,11 +56,18 @@ internal fun AskedAboutDevice(ask: FarAsk, view: View, acts: Acts) {
         FarAsk.Add -> { var link by remember { mutableStateOf("") }; val go = { if (!busy && link.isNotBlank()) acts.findDevice(link) }
             // A pasted invitation or link needs no further click.
             val typed: (String) -> Unit = { now -> val pasted = now.length > link.length + 20; link = now; if (pasted && Invitation.read(now) != null) go() }
-            Question("Connect to a device", "Open the files of another computer or phone here, yours or someone else’s.", acts, problem = view.askProblem, end = { Btn("Cancel", no); Yes(if (busy) "Looking for it…" else "Continue", !busy && link.isNotBlank(), go) }) {
-                listOf("Someone else’s device: they press “Invite someone” in Enablit and send you the message.", "Your own: press “Copy link” in Enablit on it, and send that to yourself.", "Paste it here. That’s all.").forEachIndexed { n, step ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { StepMark(false, false, "${n + 1}", 27.dp); Say(step, 16f, color = c.text) }
+            Question("Connect to a device", acts = acts, problem = view.askProblem, end = { Btn("Cancel", no); Yes(if (busy) "Looking for it…" else "Continue", !busy && link.isNotBlank(), go) }) {
+                view.far.near?.let { near ->
+                    Head("On this Wi-Fi", 17f)
+                    if (near.isEmpty()) Say("Nobody yet. On the other device, open Enablit, turn its cloud on and switch on “Others can find this phone” or “computer”.", 15f)
+                    else Rows(near.map { one -> { ListRow(56.dp, 14.dp, 12.dp, says = "Connect to ${one.name}", onClick = { acts.meetDevice(one.id) }) {
+                        Tile(one.kind.icon, c.tintBlue, 36.dp); TwoLines(one.name, if (one.signedIn) "Yours, signed in" else if (one.known != null) "Sign in again" else "New here"); Ic(Lucide.ChevronRight, 20.dp, quiet)
+                    } } })
+                    Rows(listOf { FindableRow(view, acts) })
+                    Head("Somewhere else", 17f, Modifier.padding(top = 4.dp))
                 }
-                Field("Invitation or link", link, typed, first(), hint = "Paste it here", limit = Invitation.MOST, onEnter = go)
+                Say("Someone else’s: they press “Invite someone” and send you the message. Your own: press “Copy link” on it. Paste it here.", 15f)
+                Field("Invitation or link", link, typed, if (view.far.near == null) first() else Modifier.fillMaxWidth(), hint = "Paste it here", limit = Invitation.MOST, onEnter = go)
             } }
 
         is FarAsk.SignIn -> { var name by remember { mutableStateOf(ask.user) }; var password by remember { mutableStateOf("") }; var called by remember { mutableStateOf(ask.name) }
@@ -48,7 +75,11 @@ internal fun AskedAboutDevice(ask: FarAsk, view: View, acts: Acts) {
             val what = when (ask.kind) { OtherDevice.Kind.COMPUTER -> "computer"; OtherDevice.Kind.PHONE -> "phone"; OtherDevice.Kind.UNKNOWN -> "device" }
             Question(if (ask.known) "Sign in to ${ask.name}" else "Sign in to that $what", acts = acts, problem = view.askProblem, end = { Btn("Cancel", no); Yes(if (busy) "Signing in…" else "Sign in", ready, go) }) {
                 if (!ask.known || !ask.online) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Dot(if (ask.online) c.success else c.text3); Say(if (ask.online) "Found it. Its cloud is on." else "Its cloud is off. Open Enablit there and turn it on first.", 16f, color = c.text)
+                    Dot(if (ask.online) c.success else c.text3); Say(if (ask.code != null) "Found on this Wi-Fi." else if (ask.online) "Found it. Its cloud is on." else "Its cloud is off. Open Enablit there and turn it on first.", 16f, color = c.text)
+                }
+                if (ask.code != null) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Head("Is this the code on the other device?", 16f); LinkBox(ask.code, Modifier.fillMaxWidth(), icon = Lucide.ShieldCheck)
+                    Say("You find it there under Sharing, Same Wi-Fi. If it’s different, don’t sign in.", 14.5f)
                 }
                 // Whoever was invited has the name already, and only types the password.
                 val invited = ask.from != null && ask.user.isNotEmpty()

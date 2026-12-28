@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.ui.platform.LocalConfiguration
+import com.pratham.cloudstorage.ui_v2.components.LightDarkButton
 import androidx.compose.ui.text.TextRange
 import com.pratham.cloudstorage.PhoneFilesActions
 import com.pratham.cloudstorage.PhoneLibraryState
@@ -326,7 +328,7 @@ fun FilesScreenV2(
         }
         // At large text the name needs the whole width, so it stands above the buttons.
         val titleAbove = device == null && !inFolder && LocalDensity.current.fontScale > 1.3f
-        if (titleAbove) PlaceTitle(drive, onChooseDevice, Modifier.fillMaxWidth())
+        if (titleAbove) Row(verticalAlignment = Alignment.CenterVertically) { PlaceTitle(drive, onChooseDevice, Modifier.weight(1f)); LightDarkButton() }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
                 titleAbove -> Unit
@@ -334,11 +336,13 @@ fun FilesScreenV2(
                 inFolder -> folderTitle()
                 else -> PlaceTitle(drive, onChooseDevice, Modifier.weight(1f))
             }
+            if (!titleAbove && !inFolder) LightDarkButton()
             if (hasPlace) GIconButton(Lucide.Search, if (device == null) "Search the whole drive" else "Search this folder", {
                 searching = !searching
                 if (!searching) { searchQuery = ""; filter = FilesFilter.All }
             }, outlined = true)
-            if (hasPlace && (mayAdd || mayCreate)) GButton("Add", { adding = true }, style = GButtonStyle.Primary, icon = Lucide.Plus)
+            if (hasPlace && (mayAdd || mayCreate)) GButton("Add", { adding = true }, style = GButtonStyle.Primary, icon = Lucide.Plus,
+                iconOnly = !titleAbove && !inFolder && LocalConfiguration.current.screenWidthDp < 400)
         }
         if (device != null && inFolder) Row(verticalAlignment = Alignment.CenterVertically, content = folderTitle)
         if (inFolder) FolderPath(state.path, onNavigate)

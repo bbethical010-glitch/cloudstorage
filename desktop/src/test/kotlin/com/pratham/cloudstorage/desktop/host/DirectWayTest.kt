@@ -83,7 +83,7 @@ class DirectWayTest {
         val id = data.signer.identity().nodeId
         val token = OtherCloud(relay.url, id).signIn("owner", "correct horse battery").token
         way = DirectDevice(relay.url, id, caller, { emptyList() }, scope, quietMs = quietMs, pausesMs = pausesMs, client = signals).also { closing += it }
-        return OtherCloud(relay.url, id, token, pollMs = 50, direct = way)
+        return OtherCloud(relay.url, id, token, pollMs = 50, linked = way)
     }
     private fun path(value: String = "") = CanonicalStoragePath.parse(value)
 

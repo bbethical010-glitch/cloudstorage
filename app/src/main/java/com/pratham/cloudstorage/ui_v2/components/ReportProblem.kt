@@ -1,28 +1,23 @@
 package com.pratham.cloudstorage.ui_v2.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -45,14 +40,15 @@ import com.pratham.cloudstorage.ui_v2.components.graphite.GTextField
 import com.pratham.cloudstorage.ui_v2.components.graphite.GTextLink
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.EnablitTypographyV2
-import com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
-import com.pratham.cloudstorage.ui_v2.theme.GraphiteType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 const val REPORT_LABEL = "Report this problem"
+
+/** The log goes along with every report. It isn't shown, but it is said. */
+internal const val WHAT_GOES_ALONG = "Technical details from the app go along, so we can find the cause. Your file names, name and passwords are never in them."
 
 /** Goes with every error on screen (docs/production/PROBLEM_REPORTS.md). Showing it also notes the error in the log. */
 @Composable
@@ -82,7 +78,7 @@ fun ProblemReportHost() {
     val context = LocalContext.current
     val stage by ProblemReporter.stage.collectAsState()
     stage?.let { now ->
-        GBottomSheet(onDismiss = ProblemReporter::close, title = REPORT_LABEL) { ProblemReportSheet(now) }
+        GBottomSheet(onDismiss = ProblemReporter::close, title = if (now.byHand) "Report a problem" else REPORT_LABEL) { ProblemReportSheet(now) }
     }
 
     var crash by remember { mutableStateOf<AppProblem?>(null) }
@@ -105,11 +101,21 @@ fun ProblemReportHost() {
     }
 }
 
+private val ProblemReporter.Stage.byHand: Boolean get() = this is ProblemReporter.Stage.Sending && byHand || this is ProblemReporter.Stage.Done && byHand
+
 @Composable
 internal fun ProblemReportSheet(stage: ProblemReporter.Stage) {
     val context = LocalContext.current
     val c = GraphiteTheme.colors
     if (stage is ProblemReporter.Stage.Done) { ReportEnd(stage); return }
+
+    if (stage.byHand) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CircularProgressIndicator(Modifier.size(24.dp), color = c.text)
+            Text("Sending your report…", style = EnablitTypographyV2.bodyLarge, color = c.text)
+        }
+        return
+    }
 
     val problem = when (stage) {
         is ProblemReporter.Stage.Writing -> stage.problem
@@ -117,15 +123,13 @@ internal fun ProblemReportSheet(stage: ProblemReporter.Stage) {
         is ProblemReporter.Stage.Done -> return
     }
     val sending = stage is ProblemReporter.Stage.Sending
-    val id = (stage as? ProblemReporter.Stage.Writing)?.id
     var note by rememberSaveable { mutableStateOf("") }
     var withDevice by rememberSaveable { mutableStateOf(ControlPlane.shareDeviceDetails(context)) }
-    var showing by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            if (problem.kind == ProblemKind.MANUAL) "Tell us what went wrong. The recent log goes along, so we can see what happened."
-            else "“${problem.title}”. The recent log goes along, so we can see what happened and fix it.",
+            if (problem.kind == ProblemKind.MANUAL) "Tell us what went wrong, in your own words."
+            else "“${problem.title}”",
             style = EnablitTypographyV2.bodyMedium, color = c.text2
         )
         GTextField(
@@ -137,19 +141,9 @@ internal fun ProblemReportSheet(stage: ProblemReporter.Stage) {
         )
         GCheckboxRow("Include this phone's maker and model", withDevice, { withDevice = it }, enabled = !sending)
         Text(
-            "Your name, passwords, file names and phone code are not in it.",
+            WHAT_GOES_ALONG,
             style = EnablitTypographyV2.bodySmall, color = c.text2
         )
-        GTextLink(if (showing) "Hide what's sent" else "See what's sent", { showing = !showing })
-        if (showing && id != null) {
-            val text by produceState("", id, note, withDevice) {
-                value = withContext(Dispatchers.IO) { ProblemReports.compose(context, problem, note, withDevice, id).readable() }
-            }
-            LazyColumn(
-                Modifier.fillMaxWidth().heightIn(max = 280.dp).clip(RoundedCornerShape(GraphiteRadius.Input)).background(c.surface2),
-                contentPadding = PaddingValues(12.dp)
-            ) { items(text.lines()) { Text(it, style = GraphiteType.code, color = c.text) } }
-        }
         GButton(
             "Send report", { ProblemReporter.send(context, note, withDevice) },
             style = GButtonStyle.Primary, loading = sending, fullWidth = true,
@@ -173,10 +167,11 @@ private fun ReportEnd(done: ProblemReporter.Stage.Done) {
         style = EnablitTypographyV2.bodyLarge, color = c.text, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     )
     if (done.outcome != ProblemReports.Outcome.FAILED) {
-        Text("Its reference is $reference. Mention it if you write to us about this.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
+        Text("Its number is $reference. Mention it if you write to us about this. You find it again under More, Your reports.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
     }
     GButton("Done", ProblemReporter::close, style = GButtonStyle.Primary, fullWidth = true)
-    if (done.outcome != ProblemReports.Outcome.SENT) {
+    // Only what couldn't go out: a saved one needs nothing from them.
+    if (done.outcome == ProblemReports.Outcome.FAILED) {
         GButton(if (copied) "Copied" else "Copy report", { clipboard.setText(AnnotatedString(done.report.readable())); copied = true },
             style = GButtonStyle.Tertiary, icon = Lucide.Copy, fullWidth = true)
     }

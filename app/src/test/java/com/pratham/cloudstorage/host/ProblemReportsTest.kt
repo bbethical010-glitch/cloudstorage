@@ -12,6 +12,7 @@ import com.pratham.cloudstorage.NativeFileProblem
 import com.pratham.cloudstorage.NativeFileRepository
 import com.pratham.cloudstorage.NativeFilesController
 import com.pratham.cloudstorage.ProblemKind
+import com.pratham.cloudstorage.MadeReport
 import com.pratham.cloudstorage.ProblemReport
 import com.pratham.cloudstorage.ProblemReporter
 import com.pratham.cloudstorage.ProblemReports
@@ -95,6 +96,24 @@ class ProblemReportsTest {
         // What the person can look at first is everything that is sent.
         val shown = report.readable()
         body.entrySet().forEach { (key, value) -> if (key != "happenedAt") assertTrue("$key is not shown", shown.contains(value.asString)) }
+    }
+
+    /** Settings › Report a problem shows no log. It goes along all the same, and the report stays in the list. */
+    @Test fun aReportWrittenByHandBringsTheLogAndIsKeptInTheList() {
+        File(app.filesDir, "reports_made.json").delete()
+        DebugEventLogger.log("TUNNEL_STATUS Connected")
+        val online = ControlPlane.serviceUrl
+        ProblemReporter.sendByHand(app, "It was slow.")
+        repeat(200) { if (ProblemReporter.stage.value !is ProblemReporter.Stage.Done) Thread.sleep(25) }
+        val body = Gson().fromJson(bodies.single(), JsonObject::class.java)
+        assertTrue(body["logs"].asString.contains("TUNNEL_STATUS Connected")); assertEquals("It was slow.", body["note"].asString)
+        ProblemReports.history(app).all().single().let { assertEquals(body["id"].asString, it.id); assertEquals("It was slow.", it.note); assertEquals(MadeReport.State.SENT, it.state) }
+        assertFalse("the list keeps no log", File(app.filesDir, "reports_made.json").readText().contains("TUNNEL_STATUS"))
+        ControlPlane.serviceUrl = "http://127.0.0.1:1"
+        send("later"); assertEquals(MadeReport.State.WAITING, ProblemReports.history(app).all().first { it.note == "later" }.state)
+        ControlPlane.serviceUrl = online
+        assertTrue(ProblemReports.sendWaiting(app)); assertEquals(MadeReport.State.SENT, ProblemReports.history(app).all().first { it.note == "later" }.state)
+        status = 400; send("refused"); assertEquals(MadeReport.State.NOT_SENT, ProblemReports.history(app).all().first { it.note == "refused" }.state)
     }
 
     @Test fun withoutInternetItWaitsAndThenArrivesOnce() {

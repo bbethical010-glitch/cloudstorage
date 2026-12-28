@@ -3,6 +3,8 @@ package com.pratham.cloudstorage.desktop.app
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.pratham.cloudstorage.ActivityEvent
 import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.OtherDevice
+import com.pratham.cloudstorage.SameWifi
 import com.pratham.cloudstorage.AuditAction
 import com.pratham.cloudstorage.AuditLogger
 import com.pratham.cloudstorage.CanonicalStoragePath
@@ -59,9 +61,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -118,7 +122,8 @@ class AppModel(
     private var data: ComputerData? = null
     private var node: ComputerNode? = null
     private var cloud: LocalCloud? = null
-    private val far = OtherDevices(view, scope, mode.relay, mode.downloads, { data!! }, say = ::say)
+    private val wifi = mode.radio()?.let { SameWifi(it, OtherDevice.Kind.COMPUTER, { data!!.signer }) { data?.traffic } }
+    private val far = OtherDevices(view, scope, mode.relay, mode.downloads, { data!! }, say = ::say, wifi = wifi)
     private var checkIns: CheckIns? = null
     private var updates: Updates? = null
     private val service = MutableStateFlow(Service.OPEN)
@@ -166,7 +171,9 @@ class AppModel(
                 view.owner = opened.third.orEmpty(); view.deviceName = DeviceName.of(data!!.accounts)
                 view.forgotten = checkIns!!.forgotten; showAgreement()
                 showUpdate()
+                view.findable = wifi != null && settings!!.getBoolean(SameWifi.SETTING, false); wifi?.allow(view.findable)
                 far.begin()
+                showReports()
                 watch()
                 askAboutCrash()
                 if (opened.first && opened.second) {
@@ -232,6 +239,11 @@ class AppModel(
             // Without news for a while the speed and the time left are no longer true.
             launch { while (isActive) { delay(1000); if (movingNow.value) show(TransferManager.snapshot.value.items) } }
             launch { far.watch(watchMs) { window.onScreen } }
+            wifi?.let { wifi ->
+                launch { node.state.map { now -> now.localPort.takeIf { now.power == NodeState.Power.ON } }.distinctUntilChanged().collect(wifi::cloud) }
+                launch { wifi.door.collect { view.door = it } }
+                launch { far.watchWifi { window.onScreen && view.inside } }
+            }
             launch { node.activity.events.collect { happened(it) } }
             launch { AuditLogger.history.sample(300).collect { showHistory() } }
             launch { node.filesChanged.sample(400).collect { if (view.phase == Phase.ON) refreshFiles() } }
@@ -248,7 +260,7 @@ class AppModel(
             launch { node.drive.flatMapLatest { it?.search?.builtAt ?: flowOf(0L) }.collect { countsChanged(); if (view.kind != Kind.ALL && view.files is Loaded.Loading) loadFiles() } }
             // Something the owner did in Finder: the pages look again now and then while they are open.
             launch { while (isActive) { delay(LOOK_AGAIN_MS); if (view.phase == Phase.ON && view.driveHere) refreshFiles(quietly = true) } }
-            launch(Dispatchers.IO) { while (isActive) { runCatching { reports.sendWaiting() }.onFailure { DebugEventLogger.failure("REPORT_WAITING", it) }; delay(15 * 60_000L) } }
+            launch(Dispatchers.IO) { while (isActive) { runCatching { if (reports.sendWaiting()) showReports() }.onFailure { DebugEventLogger.failure("REPORT_WAITING", it) }; delay(15 * 60_000L) } }
         }
     }
 
@@ -604,6 +616,7 @@ class AppModel(
         if (was is Ask.Crashed) dismissed(was.problem)
         if (what is Ask.Report) { DebugEventLogger.log("REPORT_ASKED code=${what.problem.code}"); dismissed(what.problem) }
         view.ask = what
+        if (what == FarAsk.Add) far.lookAround()
     }
 
     private fun refreshFiles(quietly: Boolean = false) {
@@ -811,6 +824,8 @@ class AppModel(
 
     override fun openDevice(id: String?) { if (id == null) openFolder("") else { view.ask = null; far.choose(id) } }
     override fun findDevice(link: String) = carryOut("OTHER_DEVICE_FIND", "This device wasn’t added") { val next = far.find(link); if (view.ask == FarAsk.Add) view.ask = next }
+    override fun meetDevice(id: String) { if (!view.working) { view.askProblem = null; view.ask = far.meet(id) } }
+    override fun setFindable(on: Boolean) { view.findable = on; save { putBoolean(SameWifi.SETTING, on) }; if (on && view.door == SameWifi.Door.FAILED) wifi?.again() else wifi?.allow(on); far.lookAround() }
     override fun signInDevice(to: FarAsk.SignIn, name: String, password: String, called: String) = carryOut("OTHER_DEVICE_SIGN_IN", "This computer couldn’t keep the sign-in") { far.signIn(to, name, password, called) }
     override fun signInAgain() = far.signInAgain()
     override fun nameDevice(device: DeviceCard, name: String) = carryOut("OTHER_DEVICE_NAME", "The name didn’t change") { far.name(device, name) }
@@ -1055,6 +1070,8 @@ class AppModel(
         if (agreement!!.deletePending && !checkIns!!.deletePending()) throw RecordNotDeleted()
         checkIns!!.changingKey(scope) { node!!.changeLink() }; showAgreement(); trouble = null; settle()
         view.link = withContext(Dispatchers.IO) { node!!.link() }
+        // The one from before stands for the old link.
+        wifi?.again()
         if (view.phase == Phase.ON) scope.launch { checkingIn { checkInAtStart() } }
     }
     override fun deleteRecord() = carryOut("SERVICE_FORGET", NOT_DELETED, "Deleted") { checkIns!!.forget(); view.forgotten = true }
@@ -1071,6 +1088,7 @@ class AppModel(
                 withContext(Dispatchers.IO) { lastCrash.forget(); lastCrash.end() }
                 checkIns!!.changingKey(scope) { node!!.forget() }
                 DebugEventLogger.clear()
+                wifi?.allow(false); view.findable = false; view.reports = emptyList()
                 far.forgotten()
                 view.ask = null; view.restSettings = false; view.looking = false; view.deviceName = null; view.link = null; view.atLogin = false; view.stayAwake = false; view.tells = true; view.look = ThemeMode.SYSTEM
                 view.happened = emptyList(); view.missions = emptySet(); view.owner = ""; view.driveHere = false; view.forgotten = false; view.askAge = false; turnOnThen = false; showAgreement(); trouble = null; justSetUp = false
@@ -1108,8 +1126,8 @@ class AppModel(
         view.askProblem = Wrong(text, problem(text.replace("’", "'"), "$code " + text.uppercase().replace(Regex("[^A-Z0-9 ]"), "").trim().split(" ").take(6).joinToString("_")))
     }
 
-    private fun composed(report: Ask.Report) = reports.compose(report.problem, report.draft.note, report.draft.withComputer, page(), report.draft.id)
-    override fun previewReport(report: Ask.Report) { view.ask = Ask.ReportText(report, composed(report).readable()) }
+    internal fun composed(report: Ask.Report) = reports.compose(report.problem, report.draft.note, report.draft.withComputer, page(), report.draft.id)
+    private fun showReports() { scope.launch { view.reports = withContext(Dispatchers.IO) { reports.history.all() } } }
     /** When the window can't be drawn. Not on the window's thread. */
     fun reportNow(problem: AppProblem) { runCatching { reports.send(reports.compose(problem, "", false, page())) }.onFailure { DebugEventLogger.failure("REPORT", it) } }
     override fun sendReport(report: Ask.Report) {
@@ -1118,20 +1136,9 @@ class AppModel(
         scope.launch {
             val made = composed(report)
             val outcome = withContext(Dispatchers.IO) { runCatching { reports.send(made) }.onFailure { DebugEventLogger.failure("REPORT", it) }.getOrDefault(Reports.Outcome.FAILED) }
-            view.working = false; view.ask = Ask.ReportDone(outcome, report, made.readable())
+            view.working = false; view.ask = Ask.ReportDone(outcome, report, made.readable()); showReports()
         }
     }
-    override fun clearLog() { DebugEventLogger.clear(); view.toast = Toast("The log is empty") }
-    override fun saveLog(text: String) { scope.launch {
-        try {
-            val place = withContext(Dispatchers.IO) {
-                val bytes = text.toByteArray(); val file = InDownloads(mode.downloads(), "Enablit log ${java.time.LocalDate.now()}.txt", bytes.size.toLong())
-                try { file.open().use { it.write(bytes) }; file.keep() } catch (failure: IOException) { DebugEventLogger.failure("LOG_SAVE", failure); file.drop(); throw failure }
-                file.place!!
-            }
-            view.toast = Toast("Saved in Downloads: ${Paths.get(place).fileName}", act = "Show it" to { system("SHOW_FILE", "The folder didn’t open") { ThisComputer.show(Paths.get(place)) } })
-        } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { say("The log couldn’t be saved", "LOG_SAVE", failure) }
-    } }
 
     /** Something nothing else caught. From any thread. */
     fun crashed(problem: AppProblem) { runCatching { lastCrash.note(problem, page()) }.onFailure { DebugEventLogger.failure("CRASH_NOTE", it) } }
@@ -1171,7 +1178,7 @@ class AppModel(
         waking?.cancel(); wanted = false
         // What is half saved goes away with it, here and on the other device.
         runCatching { runBlocking { withTimeoutOrNull(5_000) { far.stopAll() } } }.onFailure { DebugEventLogger.failure("STOP_COPIES", it) }
-        far.close()
+        far.close(); wifi?.close()
         runCatching { cloud?.signOut() }.onFailure { DebugEventLogger.failure("SIGN_OUT", it) }
         runCatching { node?.stopAndWait() }.onFailure { DebugEventLogger.failure("STOP", it) }
         runCatching { if (awakeAsked) ThisComputer.stayAwake(false) }.onFailure { DebugEventLogger.failure("STAY_AWAKE", it) }

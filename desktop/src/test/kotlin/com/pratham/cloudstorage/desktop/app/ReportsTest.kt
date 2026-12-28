@@ -2,11 +2,13 @@ package com.pratham.cloudstorage.desktop.app
 
 import com.google.gson.JsonParser
 import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.MadeReport
 import com.pratham.cloudstorage.DebugEventLogger
 import com.sun.net.httpserver.HttpServer
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
+import kotlin.test.assertFalse
 import org.junit.rules.TemporaryFolder
 import java.net.InetSocketAddress
 import java.nio.file.Files
@@ -46,6 +48,16 @@ class ReportsTest {
         answer = 503; repeat(13) { reports.send(report()) }; assertEquals(10, reports.waiting().size)
         answer = 200; Files.setLastModifiedTime(reports.waiting().first(), FileTime.fromMillis(System.currentTimeMillis() - 8L * 86_400_000))
         reports.sendWaiting(); assertEquals(9, got.size); assertTrue(reports.waiting().isEmpty())
+    }
+
+    @Test fun `the list says how each one ended`() {
+        fun states() = reports.history.all().map { it.state }
+        reports.send(report("first")); answer = 503; reports.send(report()); assertEquals(setOf(MadeReport.State.SENT, MadeReport.State.WAITING), states().toSet()); assertFalse(reports.sendWaiting())
+        answer = 200; assertTrue(reports.sendWaiting()); assertEquals(listOf(MadeReport.State.SENT, MadeReport.State.SENT), states()); assertFalse(reports.sendWaiting())
+        answer = 400; reports.send(report()); assertEquals(1, states().count { it == MadeReport.State.NOT_SENT })
+        answer = 503; repeat(12) { reports.send(report()) }; assertEquals(3, states().count { it == MadeReport.State.NOT_SENT }); assertEquals(10, states().count { it == MadeReport.State.WAITING })
+        assertTrue(DebugEventLogger.events.value.isNotEmpty()); assertTrue("REPORT" in got.last()) // The log still goes to us,
+        assertFalse("REPORT_" in temporary.root.resolve("reports/made.list").readText()) // and never into the list.
     }
 
     @Test fun `it fits what the service takes, keeping the newest lines`() {

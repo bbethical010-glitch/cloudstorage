@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.components.graphite
 
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -89,6 +90,8 @@ fun GButton(
     loading: Boolean = false,
     /** Stretch to the available width (for example the main action at the bottom of a card). */
     fullWidth: Boolean = false,
+    /** Where there is no room for [text], it is only read out. */
+    iconOnly: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -111,7 +114,7 @@ fun GButton(
                 role = Role.Button,
                 onClick = onClick
             )
-            .semantics { if (loading) stateDescription = "Working" },
+            .semantics { if (loading) stateDescription = "Working"; if (iconOnly) contentDescription = text },
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -148,7 +151,7 @@ fun GButton(
                 )
                 icon != null -> Icon(icon, contentDescription = null, tint = colors.content, modifier = Modifier.size(18.dp))
             }
-            Text(
+            if (!iconOnly) Text(
                 text = text,
                 style = if (size == GButtonSize.Small) EnablitTypographyV2.labelMedium else EnablitTypographyV2.labelLarge,
                 color = colors.content,

@@ -53,6 +53,7 @@ class FakeClouds : AutoCloseable {
         val path = request.path()
         val query = request.queryParameters
         Regex("/api/node/([0-9A-F]{64})/status").matchEntire(path)?.let { return json("""{"online":${devices[it.groupValues[1]]?.online == true}}""") }
+        if (path == "/api/health") return json("""{"status":"ok"}""")
         val device = devices[request.header("X-Node-Id")]
         if (device == null || !device.online) return json("""{"error":"NODE_OFFLINE"}""", 503)
         device.asked += "${request.httpMethod.value} $path"

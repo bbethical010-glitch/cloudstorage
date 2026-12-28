@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.desktop.app
 
+import androidx.compose.foundation.isSystemInDarkTheme
+import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
 import androidx.compose.runtime.key
 import androidx.compose.ui.window.Popup
 import androidx.compose.animation.core.LinearEasing
@@ -58,7 +60,9 @@ fun EnablitApp(view: View, acts: Acts, journey: Journey? = null) = EnablitDeskto
         animate(0f, lasts.toFloat(), animationSpec = tween(lasts, easing = LinearEasing)) { ms, _ -> way.ms = ms }
         way.way = Way.NONE
     }
-    CompositionLocalProvider(LocalJourney provides way) {
+    val dark = isDark(view.look); val system = isSystemInDarkTheme()
+    // Back to what the computer itself shows is back to following it.
+    CompositionLocalProvider(LocalJourney provides way, LocalLightDark provides { acts.chooseLook(if (!dark == system) ThemeMode.SYSTEM else if (dark) ThemeMode.LIGHT else ThemeMode.DARK) }) {
         Box(Modifier.fillMaxSize().background(c.bg)) {
             if (view.update?.needed == true && view.phase in setOf(Phase.SETUP, Phase.OFF, Phase.ON)) UpdateNeeded(view, acts)
             else if (view.askAge && (view.phase == Phase.OFF || view.phase == Phase.ON)) AgeScreen(view, acts)

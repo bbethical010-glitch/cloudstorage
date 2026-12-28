@@ -1,5 +1,10 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.files.LocalShareFile
+import com.pratham.cloudstorage.ui_v2.components.rememberLightDark
+import com.pratham.cloudstorage.ui_v2.components.LocalLightDark
+import com.pratham.cloudstorage.FileLinksState
+import com.pratham.cloudstorage.FileLinksActions
 import androidx.compose.runtime.LaunchedEffect
 import com.pratham.cloudstorage.PhoneFilesActions
 import com.pratham.cloudstorage.PhoneLibraryState
@@ -45,9 +50,9 @@ import androidx.compose.ui.draw.clip
  * approved mockup. Remote has no tab of its own: it opens from More → Your other devices.
  */
 enum class AppTabV2(val label: String, val icon: ImageVector, val inNavBar: Boolean = true) {
-    Host("Home", Lucide.House),
-    Files("Files", Lucide.FolderOpen),
     Transfers("Activity", Lucide.ArrowDownUp),
+    Files("Files", Lucide.FolderOpen),
+    Host("Home", Lucide.House),
     Shared("Sharing", Lucide.Link),
     Remote("Your other devices", Lucide.Laptop, inNavBar = false),
     Settings("More", Lucide.Ellipsis);
@@ -105,10 +110,11 @@ fun MainAppContainerV2(
     onClearTransferHistory: () -> Unit,
     onToggleGuestAccess: (Boolean) -> Unit,
     onSetMemoryMode: (String) -> Unit,
-    themeMode: ThemeMode = ThemeMode.SYSTEM,
     onSetThemeMode: (ThemeMode) -> Unit = {},
     onUpdateRelayBaseUrl: (String) -> Unit,
+    /** Starts over: a new name and password, and nobody else signed in. */
     onResetPassword: () -> Unit,
+    password: PasswordActions = PasswordActions(),
     onOpenBatterySettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
     onSetOwnerPassword: (String, String) -> Unit,
@@ -121,6 +127,8 @@ fun MainAppContainerV2(
     /** What is on this phone's drive besides the open folder, and what can be done with it. */
     library: PhoneLibraryState = PhoneLibraryState(),
     phoneActions: PhoneFilesActions = PhoneFilesActions.NONE,
+    links: FileLinksState = FileLinksState(),
+    linkActions: FileLinksActions = FileLinksActions.NONE,
     /** What happened on this phone's drive, newest first. [recentEvents] only has what happened since the app started. */
     history: List<AuditEvent> = emptyList(),
     /** Who the cloud is for. Setup asks it; an app that was set up before the question asks it once, over everything. */
@@ -150,6 +158,8 @@ fun MainAppContainerV2(
     var filesTab by rememberSaveable { mutableStateOf(FilesTab.All) }
     var choosingDevice by rememberSaveable { mutableStateOf(false) }
     var connecting by rememberSaveable { mutableStateOf(false) }
+    var pickingFile by remember { mutableStateOf(false) }
+    var sharingFile by remember { mutableStateOf<com.pratham.cloudstorage.NativeFileEntry?>(null) }
     val phone = com.pratham.cloudstorage.ui_v2.devices.ThisPhone(library.drive?.name ?: storageFolderLabel(selectedUri?.lastPathSegment), isNodeRunning, devices.own)
     val phonePlace = remember(selectedUri) { selectedUri?.let(::PhoneFolder) }
     val place = if (devices.current != null) devices.place else phonePlace
@@ -222,7 +232,8 @@ fun MainAppContainerV2(
     }
     LaunchedEffect(screenName) { com.pratham.cloudstorage.ProblemReporter.onScreen(screenName) }
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalOpening provides opening) { Box(modifier = Modifier.fillMaxSize()) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalOpening provides opening, LocalLightDark provides rememberLightDark(onSetThemeMode),
+        LocalShareFile provides { sharingFile = it }) { Box(modifier = Modifier.fillMaxSize()) {
         // Under the opening screen there is nothing to find, for a screen reader either. It is built in time to arrive.
         if (!opening.up || opening.awake || opening.way != Opening.Way.NONE) Scaffold(
             modifier = if (opening.up || askingAge) Modifier.clearAndSetSemantics { } else Modifier,
@@ -266,13 +277,15 @@ fun MainAppContainerV2(
                 ) { screen ->
                     when {
                         screen.page != null -> when (screen.page) {
-                            MorePage.Report -> com.pratham.cloudstorage.DiagnosticsScreen(onBack = closePage)
+                            MorePage.Report -> ReportPage({ pageBefore = MorePage.Report.takeIf { pageBefore != MorePage.Reports }; morePage = MorePage.Reports }, closePage)
+                            MorePage.Reports -> YourReportsPage({ pageBefore = MorePage.Reports.takeIf { pageBefore != MorePage.Report }; morePage = MorePage.Report }, closePage)
+                            MorePage.SameWifi -> com.pratham.cloudstorage.ui_v2.devices.SameWifiPage(devices, deviceActions, shareCode, isNodeRunning,
+                                onMeet = { id -> deviceActions.meet(id); if (devices.near.any { it.nodeId == id && it.signedIn }) { morePage = null; currentTab = AppTabV2.Files } }, onBack = closePage)
                             MorePage.People -> UsersScreenV2(profileManager,
                                 consoleUrl = NodeUrlBuilder.buildWebConsoleUrl(relayBaseUrl, shareCode), onBack = closePage)
                             MorePage.KeepRunning -> KeepRunningPage(memoryMode, onSetMemoryMode, onOpenBatterySettings, onOpenNotificationSettings, closePage, onBackgroundUse = { pageBefore = MorePage.KeepRunning; morePage = MorePage.BackgroundUse })
                             MorePage.BackgroundUse -> BackgroundUsePage(onDone = closePage, onBack = closePage)
-                            MorePage.Password -> PasswordPage(library.owner, onResetPassword, closePage)
-                            MorePage.Appearance -> AppearancePage(themeMode, onSetThemeMode, closePage)
+                            MorePage.Password -> PasswordPage(library.owner, password, onResetPassword, closePage)
                             MorePage.Privacy -> PrivacyPage(closePage, age)
                             MorePage.Help -> HelpPage({ tour.start(); morePage = null; currentTab = AppTabV2.Host }, closePage)
                             MorePage.Advanced -> AdvancedPage(relayBaseUrl, onUpdateRelayBaseUrl, cpu, memory, speed, tunnelStatus, closePage)
@@ -318,7 +331,8 @@ fun MainAppContainerV2(
                             onKeepCloudOn = { openPage(MorePage.BackgroundUse) },
                             tour = tour.takeIf { !setupActive && selectedUri != null && hasOwnerAccount },
                             onConnectPhone = { currentTab = AppTabV2.Remote },
-                            onResetPassword = onResetPassword,
+                            onResetPassword = { openPage(MorePage.Password) },
+                            sameWifi = { com.pratham.cloudstorage.ui_v2.devices.SameWifiRow(devices) { openPage(MorePage.SameWifi) } },
                             updateOffer = updateOffer
                         )
 
@@ -369,7 +383,12 @@ fun MainAppContainerV2(
                             reachability = hostStatusText(isNodeRunning, isNodeStarting, tunnelStatus).reachability,
                             people = rememberPeople(profileManager),
                             publicFolder = guestAccessEnabled,
-                            onPublicFolder = onToggleGuestAccess
+                            onPublicFolder = onToggleGuestAccess,
+                            links = links,
+                            onLinks = linkActions::look,
+                            onStopLink = linkActions::stop,
+                            onShareFile = { pickingFile = true },
+                            onSameWifi = { openPage(MorePage.SameWifi) }
                         )
 
                         screen.tab == AppTabV2.Remote -> com.pratham.cloudstorage.ui_v2.devices.OtherDevicesScreen(
@@ -378,7 +397,8 @@ fun MainAppContainerV2(
                             onFound = foundDevice,
                             onChoose = { deviceActions.choose(it); currentTab = AppTabV2.Files },
                             onScan = onScanQr,
-                            onBack = { currentTab = AppTabV2.Settings }
+                            onBack = { currentTab = AppTabV2.Settings },
+                            onSameWifi = { openPage(MorePage.SameWifi) }
                         )
 
                         screen.tab == AppTabV2.Settings -> SettingsScreenV2(
@@ -386,7 +406,7 @@ fun MainAppContainerV2(
                             onOpenDevices = { currentTab = AppTabV2.Remote },
                             devices = devices.devices,
                             owner = library.owner,
-                            themeMode = themeMode,
+                            reports = rememberReports()?.let(::reportsLine),
                             phoneName = devices.own,
                             onNamePhone = deviceActions::nameThis
                         )
@@ -466,6 +486,9 @@ fun MainAppContainerV2(
         }
 
         if (connecting) com.pratham.cloudstorage.ui_v2.devices.ConnectSheet(parseDevice, foundDevice, onScanQr) { connecting = false }
+
+        if (pickingFile) PickFileSheet(library, phoneActions, { pickingFile = false; sharingFile = it }) { pickingFile = false }
+        sharingFile?.let { file -> ShareFileSheet(file, isNodeRunning && !isNodeStarting, isNodeStarting, onToggleNode, linkActions::make) { sharingFile = null } }
 
         if (choosingDevice) com.pratham.cloudstorage.ui_v2.devices.ChooseDeviceSheet(phone, devices, deviceActions,
             // The camera opens at once; behind it is the page where a link can be pasted instead.

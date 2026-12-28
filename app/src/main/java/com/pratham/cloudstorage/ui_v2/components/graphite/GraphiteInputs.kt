@@ -97,6 +97,8 @@ fun GTextField(
     error: String? = null,
     enabled: Boolean = true,
     singleLine: Boolean = true,
+    /** The height of an empty field that takes several lines. */
+    minLines: Int = 1,
     leadingIcon: ImageVector? = null,
     trailing: (@Composable () -> Unit)? = null,
     visualTransformation: VisualTransformation = VisualTransformation.None,
@@ -134,6 +136,7 @@ fun GTextField(
             onValueChange = { typed = it; if (it.text != value) onValueChange(it.text) },
             enabled = enabled,
             singleLine = singleLine,
+            minLines = minLines,
             textStyle = EnablitTypographyV2.bodyMedium.copy(color = if (enabled) c.text else c.textDisabled),
             cursorBrush = SolidColor(c.primary),
             visualTransformation = visualTransformation,

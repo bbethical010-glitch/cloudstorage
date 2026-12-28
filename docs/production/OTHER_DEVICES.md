@@ -55,6 +55,11 @@ Approved mock-up: a row "This computer, Laptop, Dad's phone, Connect to a device
 - **Files go straight between the two devices**, and over the online service when that doesn't work: [DIRECT_FIRST](DIRECT_FIRST.md), step 5. Folder lists and changes always use the online service. Files over 64 MB need the direct connection to start.
 - **Not yet:** saving a whole folder, opening a file without saving it, selecting several.
 
+## Asking who is online ends (2026-12-28)
+
+Without internet, or with the online service away, the list stayed on "Looking…" for good. Now asking ends after 8 seconds (15 while a device is being found), and a device that nobody could
+say anything about reads "Couldn't check", with Try again and a report. It never reads "Not online" then: that isn't known. Devices on the same Wi-Fi are asked there: [SAME_WIFI](SAME_WIFI.md).
+
 ## Limits
 
 - A sign-in lasts 24 hours, as in the web console. Then the app asks for the password again.

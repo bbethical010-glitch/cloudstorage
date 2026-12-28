@@ -66,6 +66,8 @@ interface PhoneFilesActions {
     fun delete(entry: NativeFileEntry)
     fun move(entry: NativeFileEntry, destination: CanonicalStoragePath)
     suspend fun folders(path: CanonicalStoragePath): Result<List<NativeFileEntry>>
+    /** The folders and files in [path], folders first. */
+    suspend fun inside(path: CanonicalStoragePath): Result<List<NativeFileEntry>> = folders(path)
     fun putBack(item: BinItem)
     fun emptyBin()
 

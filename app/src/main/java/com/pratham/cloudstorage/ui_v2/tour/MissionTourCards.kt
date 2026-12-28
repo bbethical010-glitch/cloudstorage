@@ -232,7 +232,7 @@ private fun LaptopInCard(actor: String, nextUp: Mission?, onDismiss: () -> Unit,
         nextUp?.let { Text("Next: ${it.title.replaceFirstChar(Char::lowercase)}", style = EnablitTypographyV2.labelMedium, color = c.text2, modifier = Modifier.padding(top = 8.dp)) }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             GButton("Nice", onDismiss, size = GButtonSize.Small)
-            if (onResetPassword != null) GButton("Wasn't you? Reset your password", onResetPassword, style = GButtonStyle.QuietDestructive, size = GButtonSize.Small)
+            if (onResetPassword != null) GButton("Wasn't you? Change your password", onResetPassword, style = GButtonStyle.QuietDestructive, size = GButtonSize.Small)
         }
     }
 }

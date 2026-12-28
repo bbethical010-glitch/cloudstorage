@@ -5,6 +5,8 @@ import com.google.gson.GsonBuilder
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.DebugEventLogger
 import com.pratham.cloudstorage.DiagnosticRedactor
+import com.pratham.cloudstorage.MadeReport
+import com.pratham.cloudstorage.ReportHistory
 import com.pratham.cloudstorage.desktop.host.ComputerSystem
 import com.pratham.cloudstorage.desktop.secrets.PrivateFiles
 import java.io.IOException
@@ -40,6 +42,8 @@ internal data class ComputerReport(
  */
 class Reports(private val folder: Path, private val sendTo: String?) {
     enum class Outcome { SENT, SAVED, FAILED }
+    /** What the person made here, for "Your reports". In the same folder, so that it goes with "Remove Enablit's data". */
+    val history = ReportHistory(folder.resolve("made.list").toFile())
 
     internal fun compose(problem: AppProblem, note: String, withComputer: Boolean, page: String, id: String = ReportDraft().id): ComputerReport {
         val events = problem.logBefore + DebugEventLogger.events.value
@@ -57,6 +61,11 @@ class Reports(private val folder: Path, private val sendTo: String?) {
     /** Off the window's thread. */
     internal fun send(report: ComputerReport): Outcome {
         val file = try { save(report) } catch (failure: IOException) { DebugEventLogger.failure("REPORT_SAVE", failure); null }
+        return deliver(report, file).also { outcome ->
+            history.put(MadeReport(report.id, report.title, report.happenedAt, report.note, when (outcome) { Outcome.SENT -> MadeReport.State.SENT; Outcome.SAVED -> MadeReport.State.WAITING; Outcome.FAILED -> MadeReport.State.NOT_SENT }))
+        }
+    }
+    private fun deliver(report: ComputerReport, file: Path?): Outcome {
         if (sendTo == null) return if (file != null) Outcome.SAVED else Outcome.FAILED
         val answer = post(report.json())
         DebugEventLogger.log("REPORT_SEND answer=$answer")
@@ -67,23 +76,27 @@ class Reports(private val folder: Path, private val sendTo: String?) {
         }
     }
 
-    /** Sends what is still waiting. Called now and then while the app runs. */
-    fun sendWaiting(now: Long = System.currentTimeMillis()) {
-        if (sendTo == null) return
+    /** Sends what is still waiting. Called now and then while the app runs. True when something changed. */
+    fun sendWaiting(now: Long = System.currentTimeMillis()): Boolean {
+        if (sendTo == null) return false
+        var changed = false
+        fun ended(file: Path, state: MadeReport.State) { forget(file); history.became(idOf(file), state); changed = true }
         for (file in waiting()) {
             if (!Files.exists(file)) continue // "Remove Enablit's data" came in between.
-            if (now - Files.getLastModifiedTime(file).toMillis() > KEEP_MS) { forget(file); continue }
+            if (now - Files.getLastModifiedTime(file).toMillis() > KEEP_MS) { ended(file, MadeReport.State.NOT_SENT); continue }
             val body = try { String(Files.readAllBytes(file)) } catch (failure: IOException) { DebugEventLogger.failure("REPORT_READ", failure); continue }
-            if (post(body) == Answer.LATER) return else forget(file)
+            when (post(body)) { Answer.LATER -> return changed; Answer.ARRIVED -> ended(file, MadeReport.State.SENT); Answer.REFUSED -> ended(file, MadeReport.State.NOT_SENT) }
         }
+        return changed
     }
+    private fun idOf(file: Path) = file.fileName.toString().removeSuffix(".json")
 
     internal fun waiting(): List<Path> = if (!Files.isDirectory(folder)) emptyList()
         else Files.newDirectoryStream(folder, "*.json").use { it.sortedBy { file -> Files.getLastModifiedTime(file).toMillis() } }
 
     private fun save(report: ComputerReport): Path {
         PrivateFiles.folder(folder)
-        waiting().dropLast(KEEP_FILES - 1).forEach(::forget)
+        waiting().dropLast(KEEP_FILES - 1).forEach { forget(it); history.became(idOf(it), MadeReport.State.NOT_SENT) }
         return folder.resolve("${report.id}.json").also { PrivateFiles.write(it, report.json().toByteArray(), replace = true) }
     }
     private fun forget(file: Path) { runCatching { Files.deleteIfExists(file) }.onFailure { DebugEventLogger.failure("REPORT_FORGET", it) } }

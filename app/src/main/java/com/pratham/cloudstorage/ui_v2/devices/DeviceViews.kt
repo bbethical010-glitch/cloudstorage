@@ -1,5 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.devices
 
+import androidx.compose.ui.platform.LocalConfiguration
+import com.pratham.cloudstorage.ui_v2.screens.PasswordField
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -49,7 +51,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.AppProblem
@@ -98,8 +99,10 @@ import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 /** This phone, as it stands in the list of devices. */
 data class ThisPhone(val storage: String, val on: Boolean, /** What its owner calls it. */ val name: String? = null)
 
-private val OtherDevice.Kind.icon: ImageVector get() = if (this == OtherDevice.Kind.PHONE) Lucide.Smartphone else Lucide.Laptop
-private fun DeviceRow.line() = when (online) { false -> "Not online"; true -> listOfNotNull(storage, "On").joinToString(" · "); null -> storage ?: "Checking…" }
+internal val OtherDevice.Kind.icon: ImageVector get() = if (this == OtherDevice.Kind.PHONE) Lucide.Smartphone else Lucide.Laptop
+private fun DeviceRow.line() = when { near -> listOfNotNull(storage, "On this Wi-Fi").joinToString(" · "); online == false -> "Not online"; online == true -> listOfNotNull(storage, "On").joinToString(" · "); unsure -> "Couldn't check"; else -> storage ?: "Checking…" }
+/** For the dot: whoever is on this Wi-Fi is on. */
+private val DeviceRow.on: Boolean? get() = if (near) true else online
 private fun ThisPhone.line() = "${if (name != null) "This phone · " else ""}$storage · ${if (on) "On" else "Off"}"
 
 /** Two lines: what it is, and how it is doing with a dot that says the same in colour. */
@@ -127,7 +130,7 @@ fun DeviceBar(current: DeviceRow, onClick: () -> Unit, modifier: Modifier = Modi
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Icon(current.kind.icon, contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp))
-        TwoLines(current.name, current.line(), current.online, Modifier.weight(1f), c.text)
+        TwoLines(current.name, current.line(), current.on, Modifier.weight(1f), c.text)
         Icon(Lucide.ChevronDown, contentDescription = null, tint = c.text, modifier = Modifier.size(22.dp))
     }
 }
@@ -138,7 +141,7 @@ fun PlaceTitle(drive: String?, onClick: () -> Unit, modifier: Modifier = Modifie
     val c = GraphiteTheme.colors
     Column(modifier.clickable(role = Role.Button, onClickLabel = "Choose another device", onClick = onClick).semantics(mergeDescendants = true) { heading() }.heightIn(min = 48.dp), verticalArrangement = Arrangement.Center) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("This phone", style = EnablitTypographyV2.headlineLarge, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text("This phone", style = if (LocalConfiguration.current.screenWidthDp < 400) EnablitTypographyV2.headlineMedium else EnablitTypographyV2.headlineLarge, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             Icon(Lucide.ChevronDown, contentDescription = null, tint = c.text, modifier = Modifier.size(22.dp))
         }
         if (drive != null) Text(drive, style = EnablitTypographyV2.bodySmall, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -177,7 +180,7 @@ private fun DeviceList(phone: ThisPhone, state: OtherDevicesState, actions: Othe
         }
         state.devices.forEachIndexed { index, device ->
             if (index > 0 || withPhone) GDivider()
-            row(device.kind.icon, c.tintBlue, device.name, device.line(), device.online, withPhone && state.current?.nodeId == device.nodeId, { onChoose(device.nodeId) }) {
+            row(device.kind.icon, c.tintBlue, device.name, device.line(), device.on, withPhone && state.current?.nodeId == device.nodeId, { onChoose(device.nodeId) }) {
                 Box {
                     GIconButton(Lucide.EllipsisVertical, "Rename or remove ${device.name}", { menuFor = device.nodeId })
                     GMenu(menuFor == device.nodeId, { menuFor = null }, listOf(
@@ -216,7 +219,7 @@ internal fun DeviceLines(devices: List<DeviceRow>, onOpen: (String) -> Unit) {
     val c = GraphiteTheme.colors
     devices.forEachIndexed { index, device ->
         if (index > 0) GDivider()
-        GListRow(device.name, device.line(), leading = { GIconTile(device.kind.icon, c.tintBlue) }, dot = device.online?.let { if (it) c.success else c.text3 }, onClick = { onOpen(device.nodeId) }, onClickLabel = "Open its files")
+        GListRow(device.name, device.line(), leading = { GIconTile(device.kind.icon, c.tintBlue) }, dot = device.on?.let { if (it) c.success else c.text3 }, onClick = { onOpen(device.nodeId) }, onClickLabel = "Open its files")
     }
 }
 
@@ -267,13 +270,14 @@ fun ConnectSheet(parse: (String) -> JoinLinkContract.Target?, onFound: (JoinLink
 
 /** On Home: the other devices, one tap from their files, and the way to one more. */
 @Composable
-internal fun DevicesOnHome(devices: List<DeviceRow>, onOpen: (String) -> Unit, onConnect: () -> Unit, onAll: () -> Unit) {
+internal fun DevicesOnHome(devices: List<DeviceRow>, onOpen: (String) -> Unit, onConnect: () -> Unit, onAll: () -> Unit, sameWifi: (@Composable () -> Unit)? = null) {
     val c = GraphiteTheme.colors
     GSectionHeader("Other devices", trailing = if (devices.size > ON_HOME) ({ GTextLink("See all", onAll) }) else null)
     GListCard {
         DeviceLines(devices.take(ON_HOME), onOpen)
         if (devices.isNotEmpty()) GDivider()
         GListRow("Connect to a device", if (devices.isEmpty()) "Open the files of another phone or computer" else "Yours, or someone else's", leading = { GIconTile(Lucide.Plus, c.tintBlue) }, onClick = onConnect)
+        if (sameWifi != null) { GDivider(); sameWifi() }
     }
 }
 private const val ON_HOME = 3
@@ -284,7 +288,8 @@ fun OtherDevicesScreen(
     phone: ThisPhone, state: OtherDevicesState, actions: OtherDevicesActions, shareCode: String,
     /** The cloud a pasted link or code leads to, or null. */
     parse: (String) -> JoinLinkContract.Target?,
-    onFound: (JoinLinkContract.Target, Invitation.Read?) -> Unit, onChoose: (String) -> Unit, onScan: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier
+    onFound: (JoinLinkContract.Target, Invitation.Read?) -> Unit, onChoose: (String) -> Unit, onScan: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier,
+    onSameWifi: () -> Unit = {}
 ) {
     val c = GraphiteTheme.colors
     var showMyCode by remember { mutableStateOf(false) }
@@ -296,6 +301,9 @@ fun OtherDevicesScreen(
         GPageTitle("Your other devices", "Back", onBack)
         Text("Open the files on your laptop or another phone, right here.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
         if (state.devices.isNotEmpty()) DeviceList(phone, state, actions, withPhone = false) { it?.let(onChoose) }
+        if (state.devices.any { it.unsure && !it.near }) GErrorCard(GErrorLevel.Nudge, "Couldn't check which are on", "Look at this phone's internet. Devices on the same Wi-Fi still open.",
+            AppProblem("Couldn't check which devices are on", "OTHER_DEVICE_ONLINE"), fixLabel = "Check again", onFix = actions::look)
+        GListCard { SameWifiRow(state, onSameWifi) }
         GCard {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Connect to a device", style = EnablitTypographyV2.titleMedium, color = c.text, modifier = Modifier.semantics { heading() })
@@ -329,24 +337,32 @@ fun DeviceSignInScreen(page: DeviceSignIn, onSignIn: (username: String, password
             .statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        GPageTitle("Sign in", "Back", onBack)
+        GPageTitle(if (page.code != null) "Connect to ${page.name}" else "Sign in", "Back", onBack)
         val shape = RoundedCornerShape(GraphiteRadius.Card)
         Row(Modifier.fillMaxWidth().hardShadow(c.hardShadow, GLift.Card, GraphiteRadius.Card).clip(shape).background(c.tintBlue).border(GraphiteStroke.Emphasis, c.outline, shape)
             .semantics(mergeDescendants = true) {}.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GIconTile(page.kind.icon, c.surface, size = 44.dp)
-            TwoLines(if (page.known) page.name else "Found a $what", when (page.online) { true -> "Its cloud is on"; false -> "Its cloud is off"; null -> if (page.problem == null) "Looking for its cloud…" else "Couldn't ask it" }, page.online, Modifier.weight(1f), c.text)
+            TwoLines(if (page.known) page.name else if (page.code != null) "Found on this Wi-Fi" else "Found a $what", when (page.online) { true -> "Its cloud is on"; false -> "Its cloud is off"; null -> if (page.problem == null) "Looking for its cloud…" else "Couldn't ask it" }, page.online, Modifier.weight(1f), c.text)
+        }
+        if (page.code != null) GCard {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Is this the code on the other device?", style = EnablitTypographyV2.titleMedium, color = c.text, modifier = Modifier.semantics { heading() })
+                CodeBox(page.code)
+                Text("It's on its Same Wi-Fi page. If it's different, don't sign in.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
+            }
         }
         Text(if (page.from != null && page.username.isNotEmpty()) "Type the password ${page.from} told you." else "Use the username and password for that $what, not the ones for this phone.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
         page.problem?.let { GErrorCard(GErrorLevel.Nudge, it.title, it.why, AppProblem(it.title, it.code)) }
         if (page.problem == null && page.online == false) Text("Open Enablit on it and turn its cloud on, then sign in.", style = EnablitTypographyV2.bodyMedium, color = c.text)
         GTextField(username, { username = it.take(128) }, "Username", enabled = !page.working,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrect = false, imeAction = ImeAction.Next))
-        GTextField(password, { password = it.take(1024) }, "Password", enabled = !page.working, visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrect = false, imeAction = ImeAction.Next))
+        PasswordField(password, { password = it }, "Password", !page.working)
         GTextField(name, { name = it.take(40) }, "What should this phone call it?", enabled = !page.working,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { go() }))
-        GButton(if (page.working) "Signing in…" else "Sign in", { go() }, style = GButtonStyle.Primary, enabled = ready, loading = page.working, fullWidth = true, modifier = Modifier.padding(top = 6.dp))
-        GButton("Open it in the browser instead", onOpenInBrowser, style = GButtonStyle.Tertiary, icon = Lucide.ExternalLink, fullWidth = true)
+        GButton(if (page.working) "Signing in…" else if (page.code != null) "Yes, sign in" else "Sign in", { go() }, style = GButtonStyle.Primary, enabled = ready, loading = page.working, fullWidth = true, modifier = Modifier.padding(top = 6.dp))
+        // A browser would go the way over the internet.
+        if (page.code != null) Text("No sign-in there yet? Its owner taps Invite someone.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
+        else GButton("Open it in the browser instead", onOpenInBrowser, style = GButtonStyle.Tertiary, icon = Lucide.ExternalLink, fullWidth = true)
     }
 }
 

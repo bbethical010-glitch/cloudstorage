@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.components.TabTitle
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.style.TextAlign
 import com.pratham.cloudstorage.AuditEvent
@@ -169,7 +170,7 @@ fun TransfersScreenV2(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Activity", style = EnablitTypographyV2.headlineLarge, color = c.text, modifier = Modifier.semantics { heading() })
+        TabTitle("Activity")
 
         // An if/else, not an early `return@Column`: this Compose compiler mis-tracks an early return from an inline
         // layout lambda, and the empty list crashed the whole app (and the node with it) on opening this tab.

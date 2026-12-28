@@ -30,7 +30,6 @@ import com.pratham.cloudstorage.BuildConfig
 import com.pratham.cloudstorage.ControlPlane
 import com.pratham.cloudstorage.ControlState
 import com.pratham.cloudstorage.DebugEventLogger
-import com.pratham.cloudstorage.DiagnosticsContent
 import com.pratham.cloudstorage.FilesNotice
 import com.pratham.cloudstorage.MainActivity
 import com.pratham.cloudstorage.ProblemReporter
@@ -98,9 +97,9 @@ class ProblemReportShots(private val mode: ThemeMode) {
         ProblemReporter.ask(problem)
         picture("sheet")
         compose.onNodeWithContentDescription("What were you doing? (optional)").performTextInput("I was tidying up the drive.")
-        compose.onNodeWithText("See what's sent").performScrollTo().performClick()
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Your note: I was tidying up the drive.")).fetchSemanticsNodes().isNotEmpty() }
-        picture("sheet_contents")
+        // That the log goes along is said in one sentence. The log itself is ours to read, not theirs.
+        compose.onNodeWithText("Technical details from the app go along", substring = true).assertExists()
+        compose.onNodeWithText("TUNNEL_STATUS", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Send report").performScrollTo().performClick()
         compose.waitUntil(20_000) { compose.onAllNodes(hasText("Your report is saved", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         picture("sheet_saved")
@@ -176,9 +175,22 @@ class ProblemReportShots(private val mode: ThemeMode) {
     @Test fun storageGone() { show { StorageDisconnectedScreenV2({}, {}) }; picture("storage_gone") }
 
     @Test fun reportPage() {
-        show { DiagnosticsContent(listOf("12:01:03 APP_START", "12:01:05 TUNNEL_STATUS Connected"), "CONNECTED", "", false, {}, {}, {}, {}, {}) }
+        show { com.pratham.cloudstorage.ui_v2.screens.ReportPage({}, {}, ReportSamples.all) }
         picture("page")
     }
+    @Test fun aWrittenReport() {
+        show { com.pratham.cloudstorage.ui_v2.screens.ReportPage({}, {}, emptyList()) }
+        compose.onNodeWithContentDescription("What went wrong?").performTextInput("It was slow.\nThen it stopped."); picture("page_written")
+    }
+    /** The narrowest phones have room for the title, light or dark, search and Add. */
+    @Test fun filesOnANarrowPhone() { show { PhoneSamples.Files(com.pratham.cloudstorage.ui_v2.screens.FilesTab.All) }; picture("files_narrow") }
+    @Test fun yourReports() {
+        show { com.pratham.cloudstorage.ui_v2.screens.YourReportsPage({}, {}, ReportSamples.all, ReportSamples.NOW) }
+        picture("yours")
+        compose.onNodeWithText("The upload stopped", substring = true).performClick(); picture("yours_open")
+        compose.onNodeWithText("Copy number").assertExists()
+    }
+    @Test fun noReportsYet() { show { com.pratham.cloudstorage.ui_v2.screens.YourReportsPage({}, {}, emptyList(), ReportSamples.NOW) }; picture("yours_none") }
 }
 
 /** From an error in the real app to a report, without internet. */

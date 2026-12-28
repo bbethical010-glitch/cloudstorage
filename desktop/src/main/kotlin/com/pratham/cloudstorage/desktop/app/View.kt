@@ -6,6 +6,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.MadeReport
+import com.pratham.cloudstorage.SameWifi
+import com.pratham.cloudstorage.WifiIdentity
+import com.pratham.cloudstorage.nodeIdFromUserInput
 import com.pratham.cloudstorage.ProblemKind
 import com.pratham.cloudstorage.ListOrder
 import com.pratham.cloudstorage.SetupAgreement
@@ -79,7 +83,8 @@ sealed interface Ask {
     object Password : Ask
     /** What this computer is called for others. */
     object NameThis : Ask
-    object Look : Ask
+    /** The reports made so far. */
+    object MyReports : Ask
     object Advanced : Ask
     /** What the check-ins tell us, and deleting it. */
     object Shares : Ask
@@ -87,20 +92,17 @@ sealed interface Ask {
     object Withdraw : Ask
     object NewLink : Ask
     object RemoveData : Ask
-    object Log : Ask
     object About : Ask
     object Licences : Ask
     /** The download page is open in the browser; the rest happens outside this window. */
     object Updating : Ask
     data class Report(val problem: AppProblem, val draft: ReportDraft = ReportDraft()) : Ask
-    /** The whole report, to read before it goes. [of] is what one comes back to. */
-    data class ReportText(val of: Report, val text: String) : Ask
     data class ReportDone(val outcome: Reports.Outcome, val of: Report, val text: String) : Ask
     /** At the next start, about what nobody could report when it happened. */
     data class Crashed(val problem: AppProblem) : Ask
 }
 
-/** A report while it is written. It stays the same one, with the same words and number, while the person looks at what is sent, and when it has to be tried again. */
+/** A report while it is written. It stays the same one, with the same words and number, when it has to be tried again. */
 class ReportDraft {
     val id: String = java.util.UUID.randomUUID().toString().replace("-", "")
     var note by mutableStateOf("")
@@ -160,6 +162,14 @@ class View {
 
     var owner by mutableStateOf("")
     var link by mutableStateOf<String?>(null)
+    /** Others on the same Wi-Fi may find this computer. */
+    var findable by mutableStateOf(false)
+    /** Whether that works now: only while the cloud is on. */
+    var door by mutableStateOf(SameWifi.Door.SHUT)
+    /** What others compare before they sign in here for the first time. */
+    val ownCode get() = link?.let(::nodeIdFromUserInput)?.let(WifiIdentity::code)
+    /** The reports made here so far, the newest first. */
+    var reports by mutableStateOf<List<MadeReport>>(emptyList())
     /** What this computer is called for the people who may open it; null until its owner named it. */
     var deviceName by mutableStateOf<String?>(null)
     var drive by mutableStateOf(DriveCard(""))
@@ -288,6 +298,10 @@ interface Acts {
     /** Null is this computer. */
     fun openDevice(id: String?) {}
     fun findDevice(link: String) {}
+    /** One that was found on this Wi-Fi. */
+    fun meetDevice(id: String) {}
+    /** Whether others on the same Wi-Fi may find this computer. */
+    fun setFindable(on: Boolean) {}
     fun signInDevice(to: FarAsk.SignIn, name: String, password: String, called: String) {}
     fun signInAgain() {}
     fun nameDevice(device: DeviceCard, name: String) {}
@@ -329,11 +343,8 @@ interface Acts {
     fun help() {}
     fun privacy() {}
     fun terms() {}
-    fun previewReport(report: Ask.Report) {}
     fun sendReport(report: Ask.Report) {}
     /** Into the Downloads folder, to send it another way. */
-    fun saveLog(text: String) {}
-    fun clearLog() {}
     fun closeWindow() {}
     fun quit(sure: Boolean = false) {}
 }

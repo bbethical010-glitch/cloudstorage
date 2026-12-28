@@ -70,7 +70,7 @@ enum class NoticeKind { BLOCKED, REMOTE_PAUSED, UPDATE_REQUIRED, UPDATE_AVAILABL
 
 fun NoticeKind.problem(): ProblemCopy = when (this) {
     NoticeKind.BLOCKED -> ProblemCopy(CopyLevel.Stop, "This phone can't use Enablit online", "Your files stay safe on your drive. If you think this is a mistake, copy the details and tell us.", FixAction.COPY_DETAILS, WeatherState.Needs)
-    NoticeKind.REMOTE_PAUSED -> ProblemCopy(CopyLevel.Quiet, "Enablit online is taking a short break", "We're fixing something. Your files still work on your home Wi-Fi. It comes back by itself.", null, WeatherState.Local)
+    NoticeKind.REMOTE_PAUSED -> ProblemCopy(CopyLevel.Quiet, "Enablit online is taking a short break", "We're fixing something. Your files still work on the same Wi-Fi. It comes back by itself.", null, WeatherState.Local)
     NoticeKind.UPDATE_REQUIRED -> ProblemCopy(CopyLevel.Stop, "Time for a quick update", "This version of Enablit is too old to keep using. Your files stay where they are. Your cloud switches off for a moment while Enablit updates.", FixAction.UPDATE_APP, WeatherState.Needs)
     NoticeKind.UPDATE_AVAILABLE -> ProblemCopy(CopyLevel.Nudge, "A new version is ready", "Your cloud switches off for a moment while Enablit updates.", FixAction.UPDATE_APP, null)
     NoticeKind.MAINTENANCE -> ProblemCopy(CopyLevel.Quiet, "A note from Enablit", "", null, null)
