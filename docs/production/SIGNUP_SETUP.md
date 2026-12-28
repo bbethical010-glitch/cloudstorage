@@ -1,8 +1,8 @@
 # Sign-up page: setup
 
 Updated: 2026-12-28. **Status:** database (0009 and 0010), control API
-(`2cffafe9`, before it `2d0dbd15`) and dashboard (`4c5f94c7`, before it `36fc2aa4`) are live since 2026-12-28. Open: steps 1 and 3 to 5
-below, so sign-ups are still refused, and the website doesn't have the page yet. The owner's plan is in the private marketing notes.
+(`2cffafe9`, before it `2d0dbd15`) and dashboard (`4c5f94c7`, before it `36fc2aa4`) are live since 2026-12-28. The keys of the robot check
+are set and the website has the page. Open: step 5 below, then the mailer.
 
 **What it does.** People ask for their Enablit link at `/get/` on the website. They leave an email address or a WhatsApp number, or
 write on Instagram. The control API stores them in `signups`. The admin Worker sends the emails every five minutes through the
