@@ -61,6 +61,12 @@ fun ReportProblemLink(problem: AppProblem, modifier: Modifier = Modifier) {
     GTextLink(REPORT_LABEL, { ProblemReporter.ask(problem) }, modifier)
 }
 
+/**
+ * This phone's record wasn't deleted. One problem for everybody, wherever it is said: a report must not tell an adult who
+ * asked for it from a cloud for someone under 18 (docs/production/UNDER_18.md).
+ */
+internal val RECORD_NOT_DELETED = AppProblem("Couldn't delete this phone's record", "SERVICE_FORGET", screen = "What Enablit shares")
+
 /** An error said in a line of text, inside a form or a dialog where a card would be too much. */
 @Composable
 fun ProblemText(text: String, problem: AppProblem, modifier: Modifier = Modifier) {

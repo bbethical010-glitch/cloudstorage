@@ -71,6 +71,7 @@ class Reports(private val folder: Path, private val sendTo: String?) {
     fun sendWaiting(now: Long = System.currentTimeMillis()) {
         if (sendTo == null) return
         for (file in waiting()) {
+            if (!Files.exists(file)) continue // "Remove Enablit's data" came in between.
             if (now - Files.getLastModifiedTime(file).toMillis() > KEEP_MS) { forget(file); continue }
             val body = try { String(Files.readAllBytes(file)) } catch (failure: IOException) { DebugEventLogger.failure("REPORT_READ", failure); continue }
             if (post(body) == Answer.LATER) return else forget(file)

@@ -85,7 +85,7 @@ import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteType
 
 /** The setup steps from the approved flow (docs/design/redesign/v2/flow.html). */
-enum class SetupStep { Welcome, HowItWorks, Folder, Account, Awake, TurnOn, Laptop }
+enum class SetupStep { Welcome, HowItWorks, Age, Parent, Folder, Account, Awake, TurnOn, Laptop }
 
 /** Same rules as the old sheet: a name of 1–64 characters with no control characters. */
 internal fun setupNameError(name: String): String? {
@@ -101,8 +101,8 @@ internal fun setupNameValid(name: String) = name.trim().length in 1..64 && setup
 internal const val SETUP_MIN_PASSWORD = 8
 
 /**
- * Setup (G3d). Replaces the "complete setup" dialog with the approved six steps: welcome → folder → name and
- * password → keep it awake → turn it on → open it on your laptop. Same rules and the same callbacks as before
+ * Setup (G3d). Replaces the "complete setup" dialog with the approved steps: welcome → who it is for (and, for someone
+ * under 18, their parent or guardian) → folder → name and password → keep it awake → turn it on → open it on your laptop. Same rules and the same callbacks as before
  * (onSelectFolder, onSetPassword(username, password), onComplete); it also turns the cloud on and watches for the
  * first browser sign-in, using what the app already has.
  *
@@ -125,6 +125,8 @@ fun SetupFlowV2(
     onToggleNode: () -> Unit = {},
     onCopyLink: () -> Unit = {},
     onOpenNotificationSettings: () -> Unit = {},
+    /** Who the cloud is for. While that is open, nothing after it can be reached. */
+    age: AgeAnswers = AgeAnswers.ANSWERED,
     /** Review shots and tests only: open at a given step. */
     initialStep: SetupStep? = null,
 ) {
@@ -154,6 +156,8 @@ fun SetupFlowV2(
         step.previous(basicsOnly, folderUri)?.let { step = it }
     }
 
+    val begin = { step = if (age.open) SetupStep.Age else SetupStep.Folder }
+
     if (showBackgroundUse) {
         val close = { showBackgroundUse = false }
         Box(modifier.fillMaxSize().background(c.bg).navigationBarsPadding()) { BackgroundUsePage(onDone = close, onBack = close) }
@@ -172,8 +176,10 @@ fun SetupFlowV2(
     ) {
         StepDots(step)
         when (step) {
-            SetupStep.Welcome -> Welcome(onStart = { step = SetupStep.Folder }, onHow = { step = SetupStep.HowItWorks })
-            SetupStep.HowItWorks -> HowItWorks(onNext = { step = SetupStep.Folder })
+            SetupStep.Welcome -> Welcome(onStart = begin, onHow = { step = SetupStep.HowItWorks })
+            SetupStep.HowItWorks -> HowItWorks(onNext = begin)
+            SetupStep.Age -> AgeStep(age, onAdult = { step = SetupStep.Folder }, onUnder18 = { step = SetupStep.Parent })
+            SetupStep.Parent -> ParentStep(age, onBack = { step = SetupStep.Age }, onNext = { step = SetupStep.Folder })
             SetupStep.Folder -> FolderStep(
                 folderUri = folderUri,
                 onSelectFolder = onSelectFolder,
@@ -210,6 +216,8 @@ fun SetupFlowV2(
 private fun SetupStep.previous(basicsOnly: Boolean, folderUri: Uri?): SetupStep? = when (this) {
     SetupStep.Welcome -> null
     SetupStep.HowItWorks -> SetupStep.Welcome
+    SetupStep.Age -> SetupStep.Welcome
+    SetupStep.Parent -> SetupStep.Age
     SetupStep.Folder -> if (basicsOnly) null else SetupStep.Welcome
     SetupStep.Account -> if (basicsOnly && folderUri != null) null else SetupStep.Folder
     // The account exists once past this point; going back to it would ask again for nothing.
@@ -218,18 +226,18 @@ private fun SetupStep.previous(basicsOnly: Boolean, folderUri: Uri?): SetupStep?
     SetupStep.Laptop -> null
 }
 
-/** "Step 2 of 6": the six real steps; welcome and "how it works" are not counted. */
+/** "Step 2 of 7": the real steps; "how it works" is not counted, and the parent's part belongs to the question before it. */
 @Composable
 private fun StepDots(step: SetupStep) {
     val c = GraphiteTheme.colors
-    val counted = listOf(SetupStep.Folder, SetupStep.Account, SetupStep.Awake, SetupStep.TurnOn, SetupStep.Laptop)
-    val index = counted.indexOf(step)
+    val counted = listOf(SetupStep.Age, SetupStep.Folder, SetupStep.Account, SetupStep.Awake, SetupStep.TurnOn, SetupStep.Laptop)
+    val index = counted.indexOf(if (step == SetupStep.Parent) SetupStep.Age else step)
     if (index < 0) { Spacer(Modifier.height(8.dp)); return }
     Row(
-        Modifier.fillMaxWidth().semantics { contentDescription = "Step ${index + 2} of 6" },
+        Modifier.fillMaxWidth().semantics { contentDescription = "Step ${index + 2} of 7" },
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
     ) {
-        repeat(6) { i ->
+        repeat(7) { i ->
             val done = i <= index + 1
             Box(Modifier.size(width = if (i == index + 1) 20.dp else 8.dp, height = 8.dp).clip(CircleShape).background(if (done) c.primary else c.borderStrong))
         }

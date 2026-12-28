@@ -14,6 +14,7 @@ internal object NodeAutoStart {
     fun startIfWanted(context: Context, reason: String): Boolean {
         val prefs = context.getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE)
         if (ServerService.isServiceRunning || !prefs.getBoolean("node_was_running", false)) return false
+        if (!context.setupAgreement().mayRunCloud) return false
         val savedUri = prefs.getString("selected_uri", null)
         val shareCode = runCatching { NodeIdentity.getOrCreate(context).nodeId }.getOrNull()
         val decision = AndroidLifecyclePolicy.evaluateBootStart(

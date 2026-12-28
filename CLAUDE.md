@@ -65,6 +65,7 @@ library versions as `:app`. Both use the package `com.pratham.cloudstorage`.
 | `app/.../ui_v2/`, `Native*Screen.kt` | Native Compose UI |
 | `app/.../PhoneLibrary.kt`, `ui_v2/files/` | Recent, search, Favorites and Bin on the phone's own screens. One job per tab: [PHONE_LAYOUT](docs/production/PHONE_LAYOUT.md) |
 | `node-core/.../AuditLogger.kt` | The history of who did what, kept in a private file. It names files, so it never goes into a report |
+| `node-core/.../SetupAgreement.kt` | Who the cloud is for, and a parent's agreement ([UNDER_18](docs/production/UNDER_18.md)). It verifies nobody. The answer never goes into a check-in, log or report; nothing that names the device is sent before it |
 | `relay/.../RelayServer.kt` | Registration, signaling, TURN creds, proxying, static console |
 | `relay/.../RelayOperations.kt` | Env-driven limits and config |
 | `ui/src/mainV2.tsx` → `AppV2.tsx` → `src/app-v2/` | Active web console (hash routing) |

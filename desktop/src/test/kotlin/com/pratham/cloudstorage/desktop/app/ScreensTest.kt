@@ -27,6 +27,7 @@ import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.ListOrder
 import com.pratham.cloudstorage.OtherDevice
 import com.pratham.cloudstorage.ProblemKind
+import com.pratham.cloudstorage.SetupAgreement
 import com.pratham.cloudstorage.desktop.drives.DriveInfo
 import com.pratham.cloudstorage.desktop.host.NewVersion
 import com.pratham.cloudstorage.desktop.host.Version
@@ -66,6 +67,7 @@ class ScreensTest {
         found = listOf(this@ScreensTest.drive); pickedDrive = "a"; counts = { folders.toMap()[it] }
         homeFolders = Loaded.Here(folders.map { HomeFolder(it.first, it.second) })
         this.files = Loaded.Here(Listing(folders.map { CloudFile(it.first, it.first, true, 0, now) } + this@ScreensTest.files, 12))
+        agreement = SetupAgreement.State.ADULT
         happened = listOf(Happened(Lucide.Upload, 2, "Asha added 12 files", now, "In Photos"), Happened(Lucide.Eye, 1, "You opened Tax 2025.pdf", now, "In Work"), Happened(Lucide.User, 3, "Dev signed in", now, "From a browser or another device"),
             Happened(Lucide.Trash2, 0, "You deleted Old notes.txt", now), Happened(Lucide.FolderPlus, 4, "You made the folder Recipes", now - day), Happened(Lucide.Upload, 2, "You added Budget.xlsx", now - 5 * day))
         people = listOf(Person("1", "Maya", 0, true, true), Person("2", "Asha", 1, false, true), Person("3", "Dev", 0, false, true), Person("4", "Priya", 0, false, false))
@@ -90,7 +92,11 @@ class ScreensTest {
     private fun asked(ask: Ask, page: Page = Page.HOME) = view { this.page = page; this.ask = ask }
 
     private val screens: Map<String, View> get() = linkedMapOf(
-        "setup-welcome" to setup(SetupStep.WELCOME), "setup-plug" to setup(SetupStep.DRIVE) { found = emptyList() }, "setup-found" to setup(SetupStep.DRIVE),
+        "setup-welcome" to setup(SetupStep.WELCOME), "setup-age" to setup(SetupStep.AGE), "setup-parent" to setup(SetupStep.PARENT),
+        "age-asked-off" to off(Stage.Resting) { askAge = true; step = SetupStep.AGE }, "age-asked-on" to view { askAge = true; step = SetupStep.PARENT }, "age-asked-again" to off(Stage.Resting) { askAge = true; step = SetupStep.AGE; mayLeaveAge = true },
+        "ask-shares-under18" to asked(Ask.Shares, Page.MORE).apply { agreement = SetupAgreement.State.UNDER_18 }, "ask-shares-left" to asked(Ask.Shares, Page.MORE).apply { agreement = SetupAgreement.State.UNDER_18; recordLeft = true },
+        "ask-shares-withdrawn" to off(Stage.Resting) { agreement = SetupAgreement.State.WITHDRAWN; ask = Ask.Shares }, "ask-withdraw" to asked(Ask.Withdraw, Page.MORE).apply { agreement = SetupAgreement.State.UNDER_18 },
+        "setup-plug" to setup(SetupStep.DRIVE) { found = emptyList() }, "setup-found" to setup(SetupStep.DRIVE),
         "setup-several" to setup(SetupStep.DRIVE) { found = listOf(drive0(), DriveInfo("b", "SANDISK", "/y", "FAT32", 64_000_000_000, 41_000_000_000, true, "USB")) },
         "setup-folder" to setup(SetupStep.FOLDER) { setupProblem = Wrong("That’s your whole computer. Pick one folder in it.", problem) }, "setup-name" to setup(SetupStep.ACCOUNT),
         "off" to off(Stage.Resting), "off-ready" to off(Stage.Ready), "off-gone" to off(Stage.DriveAway), "off-removed" to off(Stage.DriveRemoved), "off-almost" to off(Stage.AlmostRemoved), "off-folder" to off(Stage.FolderGone),
@@ -261,7 +267,7 @@ class ScreensTest {
         onNodeWithText("See what’s sent").performClick(); waitForIdle()
         val shown = (view.ask as Ask.ReportText).text; onNodeWithText(shown).assertExists()
         onNodeWithText("Back").performClick(); waitForIdle(); onNodeWithText("Send").performClick(); waitForIdle()
-        sent!!.draft.run { assertEquals(listOf("The photos stay grey", false, shown), listOf(note, withComputer, id)) }
+        sent!!.draft.run { assertEquals(listOf("The photos stay grey", true, shown), listOf(note, withComputer, id)) }
     }
 
     /** The way to report is always in sight, and once: where the screen has a problem to say, its own report is there instead. */

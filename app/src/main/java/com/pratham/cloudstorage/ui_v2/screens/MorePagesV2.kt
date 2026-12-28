@@ -133,9 +133,9 @@ fun AppearancePage(themeMode: ThemeMode, onSetThemeMode: (ThemeMode) -> Unit, on
 }
 
 @Composable
-fun PrivacyPage(onBack: () -> Unit) = Page(MorePage.Privacy, onBack) {
+fun PrivacyPage(onBack: () -> Unit, age: AgeAnswers = AgeAnswers.ANSWERED) = Page(MorePage.Privacy, onBack) {
     val pages = rememberWebPages()
-    GCard { ControlPrivacyCardV2() }
+    GCard { ControlPrivacyCardV2(age) }
     GListCard {
         // Google Play asks for the policy inside the app as well as in the store.
         GListRow("Privacy policy", "Opens in your browser", icon = Lucide.ShieldCheck, onClick = { pages.open("privacy") })
@@ -177,7 +177,7 @@ fun AdvancedPage(relayBaseUrl: String, onUpdateRelayBaseUrl: (String) -> Unit, c
 }
 
 /** Opens a page of the website; [missing] is the one that couldn't be opened, on a phone without a browser. */
-private class WebPages(private val start: (Intent) -> Unit) {
+internal class WebPages(private val start: (Intent) -> Unit) {
     var missing by mutableStateOf<String?>(null)
         private set
     fun open(page: String) {
@@ -187,11 +187,11 @@ private class WebPages(private val start: (Intent) -> Unit) {
 }
 
 @Composable
-private fun rememberWebPages(): WebPages {
+internal fun rememberWebPages(): WebPages {
     val context = LocalContext.current
     return remember { WebPages(context::startActivity) }
 }
 
 @Composable
-private fun NoBrowser(page: String) =
+internal fun NoBrowser(page: String) =
     ProblemText("No browser found on this phone. The page is enablit.pages.dev/$page", AppProblem("No browser found", "NO_BROWSER"), Modifier.padding(vertical = 8.dp))

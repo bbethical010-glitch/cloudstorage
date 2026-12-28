@@ -19,6 +19,7 @@ import androidx.activity.viewModels
 import com.pratham.cloudstorage.ui_v2.components.graphite.GDialog
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
+import com.pratham.cloudstorage.ui_v2.screens.AgeAnswers
 import com.pratham.cloudstorage.ui_v2.screens.MainAppContainerV2
 import com.pratham.cloudstorage.ui_v2.screens.UpdateGateV2
 import com.pratham.cloudstorage.ui_v2.screens.UpdateOfferV2
@@ -173,6 +174,58 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Who the cloud is for (SetupAgreement). What was answered is kept on this phone and never logged. */
+    private val ageState = mutableStateOf(SetupAgreement.State.UNANSWERED)
+    private val ageAskedAgainState = mutableStateOf(false)
+    private val pushToAskState = mutableStateOf(false)
+
+    private fun showAgreement() {
+        ageState.value = setupAgreement().state
+        pushToAskState.value = ControlPlane.pushToAsk(this)
+    }
+
+    /** Writes an answer down, and then does what follows from it. False when it couldn't be written: the screen says so. */
+    private fun answered(turnOn: Boolean = false, answer: SetupAgreement.() -> Unit): Boolean {
+        // Only what kind of failure: where it happened would say which answer it was.
+        val kept = runCatching { setupAgreement().answer() }.onFailure { DebugEventLogger.log("SETUP_SAVE ${it.javaClass.simpleName}") }.isSuccess
+        showAgreement()
+        if (kept) {
+            followAgreement()
+            if (turnOn && ageAskedAgainState.value) { ageAskedAgainState.value = false; if (!isNodeRunningState.value) toggleNode() }
+        }
+        return kept
+    }
+
+    private fun followAgreement() {
+        lifecycleScope.launch {
+            if (!ControlPlane.agreementChanged(this@MainActivity)) reportOperationFailure(AndroidOperationV2.SERVICE_RECORD, "The service did not confirm the deletion.",
+                why = "Check your internet. Enablit tries again by itself, and you can too.")
+            showAgreement()
+        }
+    }
+
+    private fun ageAnswers() = AgeAnswers(
+        state = ageState.value, askedAgain = ageAskedAgainState.value,
+        onAdult = {
+            // What was counted while the cloud was for someone under 18 is not for the service.
+            if (setupAgreement().state != SetupAgreement.State.UNANSWERED) routeTraffic().forget()
+            answered(turnOn = true) { answerAdult() }
+        },
+        onUnder18 = { answered { answerUnder18(ControlPlane.recordMayExist(this@MainActivity)) } },
+        onParentAgrees = { answered(turnOn = true) { parentAgrees() } },
+        onWithdraw = ::withdrawAgreement,
+        onLeave = { if (ageAskedAgainState.value) ageAskedAgainState.value = false else moveTaskToBack(true) },
+    )
+
+    /** The cloud goes off first, whatever the service answers. The files stay on the drive. */
+    private fun withdrawAgreement(): Boolean = answered {
+        withdraw(ControlPlane.recordMayExist(this@MainActivity))
+        preferences.edit().putBoolean("node_was_running", false).apply()
+        // As for a password reset: whatever the screen says, a service that exists ends.
+        stopService(Intent(this@MainActivity, ServerService::class.java))
+        isNodeRunningState.value = false
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashRecorder.install(this)
@@ -185,6 +238,7 @@ class MainActivity : ComponentActivity() {
         // Control backend check-in every 6 h (no-op until local owner setup exists).
         ControlPlane.schedule(this)
         PushNotifications.ensureChannel(this)
+        showAgreement()
         consumeIncomingIntent(intent)
 
         val uriStr = preferences.getString(PREF_SELECTED_URI, null)
@@ -382,7 +436,9 @@ class MainActivity : ComponentActivity() {
                         deviceActions = otherDevices,
                         library = library,
                         phoneActions = phoneActions,
-                        history = history
+                        history = history,
+                        age = ageAnswers(),
+                        onPushAnswer = if (pushToAskState.value && hasAccount) ({ yes -> ControlPlane.answerPush(this@MainActivity, yes); pushToAskState.value = false }) else null
                     )
                     // The reset confirmation was lost in an earlier rebuild, so "Reset your password" did nothing.
                     // Same behaviour and warning as the original dialog; the reset itself is unchanged.
@@ -510,6 +566,9 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // Neither holds the screen up: the app shows at once with what it last knew.
         lifecycleScope.launch { ControlPlane.checkVersion(this@MainActivity) }
+        // Push follows what is allowed, and a record that has to go is asked for again. Neither is a check-in.
+        lifecycleScope.launch { ControlPlane.appOpened(this@MainActivity) }
+        showAgreement()
         appUpdater.onAppInFront(ControlPlane.updateRequired(this), updateLauncher)
         // In front of the user, so Android allows starting the service. No-op while it runs or after a stop by hand.
         // The service reports a moment later; until then the screen would say that the cloud is off and offer to turn it on.
@@ -643,6 +702,7 @@ class MainActivity : ComponentActivity() {
             startService(stopIntent)
             preferences.edit().putBoolean("node_was_running", false).apply()
         } else {
+            if (!setupAgreement().mayRunCloud) { ageAskedAgainState.value = true; return }
             if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
                 DebugEventLogger.log("UI_NODE_START_BLOCKED notifications_disabled")
                 reportOperationFailure(AndroidOperationV2.HOST_START, "Enable notifications before starting the local host.")
@@ -872,6 +932,7 @@ class MainActivity : ComponentActivity() {
         when (operationErrorState.value?.operation) {
             AndroidOperationV2.HOST_START,
             AndroidOperationV2.HOST_STOP -> toggleNode()
+            AndroidOperationV2.SERVICE_RECORD -> { operationErrorState.value = null; followAgreement() }
             else -> operationErrorState.value = null
         }
     }

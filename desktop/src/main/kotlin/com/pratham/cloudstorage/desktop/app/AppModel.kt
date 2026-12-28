@@ -13,6 +13,8 @@ import com.pratham.cloudstorage.Invitation
 import com.pratham.cloudstorage.KeyValueStore
 import com.pratham.cloudstorage.ListOrder
 import com.pratham.cloudstorage.NodeSecurity
+import com.pratham.cloudstorage.SetupAgreement
+import com.pratham.cloudstorage.desktop.host.RecordNotDeleted
 import com.pratham.cloudstorage.OtherCloudProblem
 import com.pratham.cloudstorage.ProblemKind
 import com.pratham.cloudstorage.StorageRefusal
@@ -110,7 +112,7 @@ class AppModel(
 ) : Acts {
     val view = View().apply { mac = ThisComputer.mac }
     private val scope = CoroutineScope(SupervisorJob() + ui)
-    private val reports = Reports(mode.folder.resolve("reports"), mode.reportsTo)
+    private val reports = Reports(mode.folder.resolve(ComputerData.REPORTS), mode.reportsTo)
     private val lastCrash = LastCrash(mode.folder.resolve(ComputerData.LAST_RUN))
 
     private var data: ComputerData? = null
@@ -121,6 +123,8 @@ class AppModel(
     private var updates: Updates? = null
     private val service = MutableStateFlow(Service.OPEN)
     private val settings: KeyValueStore? get() = data?.settings
+    /** What was answered about who the cloud is for. Kept on this computer, never logged. */
+    private val agreement: SetupAgreement? get() = settings?.let { SetupAgreement(it, clock) }
 
     /** The person wants it on. Stays true while something it needs is missing, so that it goes on by itself. */
     private var wanted = false
@@ -160,16 +164,18 @@ class AppModel(
                 view.stayAwake = settings!!.getBoolean(AWAKE, false); view.tells = settings!!.getBoolean(TELLS, true)
                 view.order = ListOrder.of(settings!!.getString(ORDER, null)); view.asPictures = settings!!.getBoolean(PICTURES, false)
                 view.owner = opened.third.orEmpty(); view.deviceName = DeviceName.of(data!!.accounts)
-                view.forgotten = checkIns!!.forgotten
+                view.forgotten = checkIns!!.forgotten; showAgreement()
                 showUpdate()
                 far.begin()
                 watch()
                 askAboutCrash()
                 if (opened.first && opened.second) {
                     view.phase = Phase.OFF
-                    if (atLogin) { wanted = true; turnOn() } else rest()
+                    // Set up before the question was asked, or left in the middle of it. The cloud doesn't wait for the answer.
+                    if (agreement!!.state.let { it == SetupAgreement.State.UNANSWERED || it == SetupAgreement.State.NEEDS_PARENT }) askAge()
+                    if (atLogin && agreement!!.mayRunCloud) { wanted = true; turnOn() } else rest()
                 } else {
-                    view.step = if (opened.second) SetupStep.ACCOUNT else SetupStep.WELCOME
+                    view.step = if (!opened.second) SetupStep.WELCOME else if (agreement!!.open) SetupStep.AGE else SetupStep.ACCOUNT
                     view.phase = Phase.SETUP
                     watchDrivesForSetup()
                 }
@@ -215,6 +221,7 @@ class AppModel(
             launch { while (isActive) {
                 delay(checkMs)
                 service.value = checkIns!!.service(); view.note = checkIns!!.note() // What nobody confirms any more lapses.
+                if (connected.value && agreement!!.deletePending) { checkingIn { deleteIfDue() }; showAgreement() }
                 if (view.phase == Phase.ON && connected.value) checkingIn { checkInIfDue() }
             } }
             launch { while (isActive) {
@@ -308,6 +315,8 @@ class AppModel(
     override fun turnOn() {
         val node = node ?: return
         if (waking?.isActive == true || view.phase != Phase.OFF) return
+        // A parent or guardian took their agreement back. Whoever wants the cloud again answers the question first.
+        if (agreement?.mayRunCloud == false) { wanted = false; turnOnThen = true; view.ask = null; askAge(); return }
         wanted = true; trouble = null; waitingForInternet = false
         view.restSettings = false
         // Going on by itself, it doesn't take away what somebody is typing while they look around.
@@ -394,7 +403,7 @@ class AppModel(
         DebugEventLogger.log("TELL"); try { window.tell(title, line) } catch (failure: Exception) { DebugEventLogger.failure("TELL", failure) }
     }
     private fun tellFace() = tells.face(view.face.takeIf { view.phase == Phase.ON }, view.drive.name)
-    private fun setUpAgain() { view.looking = false; wanted = false; waking = null; view.step = SetupStep.WELCOME; view.phase = Phase.SETUP; watchDrivesForSetup() }
+    private fun setUpAgain() { view.looking = false; view.askAge = false; wanted = false; waking = null; view.step = SetupStep.WELCOME; view.phase = Phase.SETUP; watchDrivesForSetup() }
 
     override fun turnOff(sure: Boolean) {
         val node = node ?: return
@@ -468,6 +477,54 @@ class AppModel(
                 delay(1_500)
             }
         }
+    }
+
+    private var turnOnThen = false
+    private fun showAgreement() { val now = agreement ?: return; view.agreement = now.state; view.recordLeft = now.deletePending; view.mayLeaveAge = !now.mayRunCloud }
+    private fun askAge() { showAgreement(); view.step = if (view.agreement == SetupAgreement.State.NEEDS_PARENT) SetupStep.PARENT else SetupStep.AGE; view.askAge = true }
+    override fun leaveAge() { view.askAge = false; turnOnThen = false }
+    override fun begin() = step(if (agreement?.open != false) SetupStep.AGE else SetupStep.DRIVE)
+
+    /** Writes an answer down, and then does what follows from it. An answer that can't be written is none: the same page stays. */
+    private fun answered(then: () -> Unit, answer: suspend SetupAgreement.() -> Unit) {
+        if (view.working) return
+        view.working = true
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { agreement!!.answer() }
+                showAgreement(); then(); followAgreement()
+            } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) {
+                // Only what kind it was: where it happened would say which answer it was.
+                DebugEventLogger.log("SETUP_SAVE ${reason(failure)}"); view.toast = Toast("That couldn’t be saved. Try again", problem("That couldn't be saved. Try again", "SETUP_SAVE ${reason(failure)}"))
+            }
+            finally { view.working = false }
+        }
+    }
+    private fun followAgreement() { scope.launch {
+        var gone = false
+        checkingIn { gone = agreementChanged() }
+        showAgreement()
+        if (!gone && view.recordLeft) say("The record of this computer wasn’t deleted yet. Enablit tries again by itself", "SERVICE_FORGET", RecordNotDeleted(), NOT_DELETED.replace("’", "'"))
+    } }
+    private fun agreed() {
+        view.askAge = false
+        if (view.phase == Phase.SETUP) { step(if (node?.drive?.value != null) SetupStep.ACCOUNT else SetupStep.DRIVE); return }
+        if (turnOnThen) { turnOnThen = false; turnOn() }
+    }
+    override fun answerAge(under18: Boolean) = answered({ if (under18) step(SetupStep.PARENT) else agreed() }) {
+        if (under18) answerUnder18(checkIns!!.recordMayExist())
+        else {
+            // What was counted while the cloud was for someone under 18 is not for the service.
+            if (state != SetupAgreement.State.UNANSWERED) data!!.traffic.forget()
+            answerAdult()
+        }
+    }
+    override fun parentAgrees() = answered(::agreed) { parentAgrees() }
+    /** The cloud goes off first, whatever the service answers. The files stay on the drive. */
+    override fun withdraw() = answered({ view.ask = null; turnOff(sure = true) }) { withdraw(checkIns!!.recordMayExist()) }
+    override fun deleteRecordLeft() = carryOut("SERVICE_FORGET", NOT_DELETED, "Deleted") {
+        if (!checkIns!!.deletePending()) throw RecordNotDeleted()
+        showAgreement()
     }
 
     override fun step(step: SetupStep) { view.setupProblem = null; view.step = step }
@@ -994,11 +1051,13 @@ class AppModel(
     }
 
     override fun newLink() = carryOut("NEW_LINK", "You didn’t get a new link", "You have a new link") {
-        checkIns!!.changingKey(scope) { node!!.changeLink() }; trouble = null; settle()
+        // Only the key of the link it has now can delete that record.
+        if (agreement!!.deletePending && !checkIns!!.deletePending()) throw RecordNotDeleted()
+        checkIns!!.changingKey(scope) { node!!.changeLink() }; showAgreement(); trouble = null; settle()
         view.link = withContext(Dispatchers.IO) { node!!.link() }
         if (view.phase == Phase.ON) scope.launch { checkingIn { checkInAtStart() } }
     }
-    override fun deleteRecord() = carryOut("SERVICE_FORGET", "Your record wasn’t deleted. Check your internet and try again", "Deleted") { checkIns!!.forget(); view.forgotten = true }
+    override fun deleteRecord() = carryOut("SERVICE_FORGET", NOT_DELETED, "Deleted") { checkIns!!.forget(); view.forgotten = true }
     override fun shareAgain() = carryOut("SERVICE_SHARE", "This couldn’t be saved", "Thank you") { checkIns!!.startAgain(); view.forgotten = false }
     override fun removeData() {
         if (view.working) return
@@ -1014,7 +1073,7 @@ class AppModel(
                 DebugEventLogger.clear()
                 far.forgotten()
                 view.ask = null; view.restSettings = false; view.looking = false; view.deviceName = null; view.link = null; view.atLogin = false; view.stayAwake = false; view.tells = true; view.look = ThemeMode.SYSTEM
-                view.happened = emptyList(); view.missions = emptySet(); view.owner = ""; view.driveHere = false; view.forgotten = false; trouble = null; justSetUp = false
+                view.happened = emptyList(); view.missions = emptySet(); view.owner = ""; view.driveHere = false; view.forgotten = false; view.askAge = false; turnOnThen = false; showAgreement(); trouble = null; justSetUp = false
                 view.step = SetupStep.WELCOME; view.phase = Phase.SETUP; watchDrivesForSetup()
             } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { view.ask = null; say("Not everything could be removed", "FORGET", failure) }
             finally {
@@ -1030,10 +1089,14 @@ class AppModel(
     override fun help() = system("HELP", "The help page didn’t open") { ThisComputer.browse(HELP) }
     override fun privacy() = system("PRIVACY", "The page didn’t open") { ThisComputer.browse(PRIVACY) }
 
+    override fun terms() = system("TERMS", "The page didn’t open") { ThisComputer.browse(TERMS) }
+
     // ---- Reports ----
 
-    private fun page() = when (view.phase) { Phase.ON -> view.page.name.lowercase(); Phase.SETUP -> "setup ${view.step.name.lowercase()}"; Phase.OFF -> if (view.looking) "${view.page.name.lowercase()}, cloud off" else if (view.restSettings) "settings" else "start"; else -> view.phase.name.lowercase() }
-    private fun problem(title: String, code: String) = AppProblem(title, code, happenedAt = System.currentTimeMillis(), screen = page())
+    /** Both pages about who the cloud is for have one name: a report never says the answer. */
+    private fun page() = if (view.step.let { it == SetupStep.AGE || it == SetupStep.PARENT } && (view.askAge || view.phase == Phase.SETUP)) "setup age" else when (view.phase) { Phase.ON -> view.page.name.lowercase(); Phase.SETUP -> "setup ${view.step.name.lowercase()}"; Phase.OFF -> if (view.looking) "${view.page.name.lowercase()}, cloud off" else if (view.restSettings) "settings" else "start"; else -> view.phase.name.lowercase() }
+    /** A record that wasn't deleted is always about the same page: where it was said would tell an adult's cloud from another. */
+    private fun problem(title: String, code: String) = AppProblem(title, code, happenedAt = System.currentTimeMillis(), screen = if (code.startsWith("SERVICE_FORGET")) "what enablit shares" else page())
     private fun reason(failure: Exception) = (failure as? CloudSaidNo)?.reason ?: failure::class.simpleName.orEmpty()
     private fun say(text: String, code: String, failure: Exception, title: String) { DebugEventLogger.failure(code, failure); view.toast = Toast(text, problem(title, "$code ${reason(failure)}")) }
     private fun say(text: String, code: String, failure: Exception) {
@@ -1048,7 +1111,7 @@ class AppModel(
     private fun composed(report: Ask.Report) = reports.compose(report.problem, report.draft.note, report.draft.withComputer, page(), report.draft.id)
     override fun previewReport(report: Ask.Report) { view.ask = Ask.ReportText(report, composed(report).readable()) }
     /** When the window can't be drawn. Not on the window's thread. */
-    fun reportNow(problem: AppProblem) { runCatching { reports.send(reports.compose(problem, "", true, page())) }.onFailure { DebugEventLogger.failure("REPORT", it) } }
+    fun reportNow(problem: AppProblem) { runCatching { reports.send(reports.compose(problem, "", false, page())) }.onFailure { DebugEventLogger.failure("REPORT", it) } }
     override fun sendReport(report: Ask.Report) {
         if (view.working) return
         view.working = true
@@ -1083,7 +1146,7 @@ class AppModel(
         while (!quiet()) delay(500)
         view.ask = Ask.Crashed(found)
     } }
-    private fun quiet() = window.onScreen && view.welcomed && view.ask == null && view.toast == null && view.update?.needed != true &&
+    private fun quiet() = window.onScreen && view.welcomed && view.ask == null && view.toast == null && !view.askAge && view.update?.needed != true &&
         (view.phase == Phase.SETUP || view.phase == Phase.ON || view.phase == Phase.OFF && view.stage !is Stage.Waking && view.stage != Stage.Awake)
 
     // ---- The window and the end ----
@@ -1130,6 +1193,9 @@ class AppModel(
         /** Fixed here on purpose: see [Updates]. */
         const val DOWNLOAD = "https://enablit.pages.dev/download/"
         const val PRIVACY = "https://enablit.pages.dev/privacy/"
+        /** The same words for everybody whose record wasn't deleted, see [RecordNotDeleted]. */
+        private const val NOT_DELETED = "Your record wasn’t deleted. Check your internet and try again"
+        const val TERMS = "https://enablit.pages.dev/terms/"
 
         private val ENDINGS: Map<Kind, List<String>> = run {
             val known = ("jpg jpeg png gif webp heic heif bmp svg tif tiff avif dng raw pdf doc docx odt rtf txt md pages xls xlsx ods csv ppt pptx odp key numbers epub").split(" ")

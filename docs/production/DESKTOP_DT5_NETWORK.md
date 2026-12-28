@@ -7,6 +7,7 @@ Tried on a Mac in practice mode, with the relay and the control service on the s
 
 - The phone's signed check-in (`ControlCheckin.kt` in `:node-core`), with `platform` (`macos`, `windows`), the system's name and version, and Enablit's version. **Never the computer's name.** No Android fields.
 - Only while the cloud is on: when it is turned on (at most every 10 minutes), then every 6 hours. After a failure, and while paused or blocked, every 30 minutes, by the clock on the wall, because a computer sleeps.
+- Since 2026-12-28 only an adult's cloud checks in, and only once that question is answered ([UNDER_18](UNDER_18.md)).
 - **Nothing waits for it.** Without an answer everything goes on; a pause that is no longer confirmed ends after 24 hours, as on the phone. On a computer a block's
   message and a note end then too; otherwise both would have stayed for ever once the record was deleted. The relay enforces the block either way.
 - **What Enablit shares** (More, Advanced) says this in two sentences and deletes the record, after which the computer checks in no more until "Share again". Getting a new link and removing Enablit's data

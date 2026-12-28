@@ -52,6 +52,7 @@ fun AndroidErrorKind.problem(): ProblemCopy = when (this) {
 fun AndroidOperationV2.failureTitle(): String = when (this) {
     AndroidOperationV2.HOST_START -> "Your cloud couldn't turn on"
     AndroidOperationV2.HOST_STOP -> "Your cloud couldn't turn off"
+    AndroidOperationV2.SERVICE_RECORD -> "Couldn't delete this phone's record"
     AndroidOperationV2.OWNER_SETUP -> "Couldn't save your name and password"
     AndroidOperationV2.FILE_LISTING -> "Couldn't open this folder"
     AndroidOperationV2.UPLOAD -> "Couldn't add that file"

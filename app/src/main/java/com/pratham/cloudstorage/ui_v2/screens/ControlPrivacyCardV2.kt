@@ -2,6 +2,7 @@ package com.pratham.cloudstorage.ui_v2.screens
 
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.ui_v2.components.ProblemText
+import com.pratham.cloudstorage.ui_v2.components.RECORD_NOT_DELETED
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -18,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.ControlPlane
+import com.pratham.cloudstorage.SetupAgreement
+import com.pratham.cloudstorage.setupAgreement
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
 import com.pratham.cloudstorage.ui_v2.components.graphite.GDialog
@@ -33,9 +36,11 @@ import java.util.Date
  * The phone code (node ID), app and Android version, whether
  * notifications are on, a Firebase push token while notifications are allowed; never file names, contents or
  * passwords. Phone model only if the person turns it on, and a problem report only if they send one.
+ * A cloud for someone under 18 shares none of it, and is not offered to: [NoCheckIns].
  */
 @Composable
-fun ControlPrivacyCardV2() {
+fun ControlPrivacyCardV2(age: AgeAnswers = AgeAnswers.ANSWERED) {
+    if (age.state != SetupAgreement.State.ADULT) return NoCheckIns(age)
     val c = GraphiteTheme.colors
     val context = LocalContext.current
     val share = remember { mutableStateOf(ControlPlane.shareDeviceDetails(context)) }
@@ -111,6 +116,11 @@ fun ControlPrivacyCardV2() {
             },
             description = "The maker and model help fix problems on specific phones. Off unless you turn it on."
         )
+        // Android 13 and newer have a switch of their own for this.
+        if (ControlPlane.pushIsAskedHere(context)) {
+            var push by remember { mutableStateOf(ControlPlane.pushAgreed(context)) }
+            GSwitchRow("Tell me when my cloud stops", push, { push = it; ControlPlane.answerPush(context, it) }, description = "Sends a push token, so that a notification can reach this phone.")
+        }
         val current = state
         Text(
             when {
@@ -123,7 +133,49 @@ fun ControlPrivacyCardV2() {
         )
         GButton("Delete this phone's record", { failed = false; asking = true }, style = GButtonStyle.QuietDestructive, modifier = Modifier.padding(top = 8.dp))
         if (failed) {
-            ProblemText("It couldn't be deleted now. Check your internet and try again.", AppProblem("Couldn't delete this phone's record", "SERVICE_FORGET"))
+            ProblemText("It couldn't be deleted now. Check your internet and try again.", RECORD_NOT_DELETED)
         }
+    }
+}
+
+/** For someone under 18, and after a parent or guardian took their agreement back. Nothing here turns check-ins on. */
+@Composable
+private fun NoCheckIns(age: AgeAnswers) {
+    val c = GraphiteTheme.colors
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val deleteFailed by ControlPlane.deleteFailed.collectAsState()
+    var asking by remember { mutableStateOf(false) }
+    var notSaved by remember { mutableStateOf(false) }
+    var trying by remember { mutableStateOf(false) }
+    // Read again after every answer and every try.
+    val recordLeft = remember(age.state, deleteFailed, trying) { context.setupAgreement().deletePending }
+    if (asking) GDialog(
+        title = "Take back your agreement?",
+        message = "This is for the parent or guardian. Your cloud turns off, and nobody can reach its files until a parent or guardian agrees again. " +
+            "Any record of this phone at our service is deleted. The files stay on the drive.",
+        confirmLabel = "Take it back", destructive = true,
+        onDismiss = { asking = false }, onConfirm = { asking = false; notSaved = !age.onWithdraw() },
+    )
+    val withdrawn = age.state == SetupAgreement.State.WITHDRAWN
+    Column {
+        Text("What Enablit shares", style = EnablitTypographyV2.titleSmall, color = c.text)
+        Text(
+            if (withdrawn) "The agreement was taken back, so your cloud is off and nothing is sent. Your files are still on the drive. When you turn the cloud on, Enablit asks again who will use it."
+            else "This phone doesn't check in with Enablit: no phone model, no push token and no data amounts are sent. While your cloud is on, our online service " +
+                "uses the phone's code and internet address to connect people to it. Opening the app also asks whether your version is still supported, without saying " +
+                "anything about you or this phone.\n\nWhen something goes wrong you can send a report. It goes only when you tap Send, shows you everything in it first, " +
+                "doesn't say whose phone it is from, and is deleted after 90 days.",
+            style = EnablitTypographyV2.bodySmall, color = c.text2
+        )
+        if (recordLeft) {
+            Text("The record from this phone's earlier check-ins still has to be deleted. Enablit keeps trying by itself.",
+                style = EnablitTypographyV2.bodySmall, color = c.text2, modifier = Modifier.padding(top = 8.dp))
+            if (deleteFailed) ProblemText("It couldn't be deleted yet. Check your internet.", RECORD_NOT_DELETED)
+            GButton("Try now", { trying = true; scope.launch { ControlPlane.agreementChanged(context); trying = false } }, style = GButtonStyle.Secondary,
+                loading = trying, modifier = Modifier.padding(top = 8.dp))
+        }
+        if (notSaved) ProblemText("That couldn't be saved. Try again.", AppProblem("Couldn't save your answer", "SETUP_SAVE"))
+        if (!withdrawn) GButton("Take back the agreement", { asking = true }, style = GButtonStyle.QuietDestructive, modifier = Modifier.padding(top = 8.dp))
     }
 }

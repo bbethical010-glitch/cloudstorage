@@ -215,7 +215,7 @@ object ProblemReporter {
     }
 
     /** Every error that is shown leaves a line in the log, also when nobody reports it. */
-    fun shown(problem: AppProblem) = DebugEventLogger.log("PROBLEM_SHOWN screen=$screen code=${problem.code}")
+    fun shown(problem: AppProblem) = DebugEventLogger.log("PROBLEM_SHOWN screen=${problem.screen ?: screen} code=${problem.code}")
 
     fun ask(problem: AppProblem) {
         if (current.value is Stage.Sending) return

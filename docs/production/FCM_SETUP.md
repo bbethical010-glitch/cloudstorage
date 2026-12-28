@@ -73,6 +73,7 @@ and delete the old key in Google Cloud.
   per phone until notifications are turned off, the phone is removed, or FCM reports the token invalid.
 - Play Data safety: declare **Device or other IDs** (the FCM token) as collected, used for app functionality,
   not shared and not sold.
+- Since 2026-12-28 Firebase makes no token by itself: only for an adult's cloud while notifications are allowed, and on Android 8 to 12 after a yes in the app ([UNDER_18](UNDER_18.md)).
 - Consent comes from the Android 13+ `POST_NOTIFICATIONS` permission, which the app already asks for. No token is
   sent while it's denied.
 

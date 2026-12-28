@@ -33,7 +33,8 @@ enum class AndroidOperationV2 {
     RELAY_ENDPOINT,
     PASSWORD_RESET,
     INVITE,
-    STORAGE_CHOICE
+    STORAGE_CHOICE,
+    SERVICE_RECORD
 }
 
 data class AndroidOperationErrorV2(

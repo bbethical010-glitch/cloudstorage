@@ -7,6 +7,7 @@ import com.pratham.cloudstorage.ControlCheckinProtocol
 import com.pratham.cloudstorage.ControlPolicy
 import com.pratham.cloudstorage.ControlState
 import com.pratham.cloudstorage.DebugEventLogger
+import com.pratham.cloudstorage.SetupAgreement
 import com.pratham.cloudstorage.desktop.secrets.ComputerData
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,8 +39,20 @@ class ComputerSystem(val platform: String, val name: String, val version: String
 }
 
 /**
+ * The service didn't say that the record is gone. Without the places in the code it came through: they differ between an
+ * adult who asked for it and a cloud for someone under 18, and the log, which goes into a report, must not tell the two apart.
+ */
+class RecordNotDeleted : IOException("Not deleted"), kotlinx.coroutines.CopyableThrowable<RecordNotDeleted> {
+    override fun fillInStackTrace(): Throwable = this
+    override fun createCopy(): RecordNotDeleted? = null
+}
+
+/**
  * The computer's check-ins with the control service: the same signed request as the phone's (`ControlCheckin.kt`), and
  * the same answers, but no Android version numbers, so that the phones' minimum version is never about a computer.
+ *
+ * Only an adult's cloud checks in: nothing that names this computer is sent before the question in setup is answered, nor
+ * ever from a cloud for someone under 18 ([SetupAgreement]).
  *
  * Nothing waits for it: a service that can't be reached changes nothing, and a pause that it no longer confirms lapses.
  * [serviceUrl] null (practising): nothing is sent.
@@ -51,6 +64,7 @@ class CheckIns(
     private val cloudIsOn: () -> Boolean,
 ) {
     private val states = MutableStateFlow(load())
+    private val agreement = SetupAgreement(data.settings, clock)
     val state: StateFlow<ControlState> = states.asStateFlow()
 
     /** One at a time: a check-in still on its way could otherwise bring back what [forget] just deleted. */
@@ -75,10 +89,13 @@ class CheckIns(
 
     /** Only while [requests] is held. */
     private fun checkInNow(reason: String, every: Long) {
-        if (serviceUrl == null || system == null || forgotten || !cloudIsOn()) return
+        // What still has to be deleted goes first, or the check-in would add to it.
+        if (!deletePendingNow(if (reason == "setup") 0L else SOON_MS) || serviceUrl == null || system == null || forgotten || !agreement.mayCheckIn || !cloudIsOn()) return
         val now = clock(); val last = states.value
         // A clock that was set back must not stop the check-ins until it has caught up.
         if (last.lastAttemptAt <= now && !ControlPolicy.shouldCheckIn(last, now, every)) return
+        // Before it goes: the answer may be lost, and then there is a record all the same.
+        data.settings.edit().putBoolean(RECORD, true).commit()
         val answer = post(signed("/v1/node/checkin", ControlCheckinProtocol.body(CheckinPayload(
             appVersionName = appVersion, notificationsEnabled = false, platform = system.platform, osName = system.name, osVersion = system.version, traffic = data.traffic.totals(),
         ))))
@@ -89,17 +106,54 @@ class CheckIns(
 
     /** Deletes what the service keeps about this computer and stops the check-ins, which would only create it again. */
     suspend fun forget() = withContext(Dispatchers.IO) { requests.withLock {
+        check(agreement.state != SetupAgreement.State.UNANSWERED) { "Nobody answered the question yet" }
+        deleteRecordNow()
+        if (!data.settings.edit().putBoolean(FORGOTTEN, true).commit()) throw IOException("commit")
+    } }
+
+    /** The service may hold something about this computer: it was sent something since the last time that was deleted. */
+    fun recordMayExist(): Boolean = serviceUrl != null && (data.settings.getBoolean(RECORD, false) || !forgotten && states.value.lastAttemptAt != 0L)
+
+    /** Only while [requests] is held. */
+    private fun deleteRecordNow() {
         if (serviceUrl != null) {
             val answer = post(signed("/v1/node/forget", ControlCheckinProtocol.FORGET_BODY))
             DebugEventLogger.log("CONTROL_FORGET status=${answer.status ?: "none"} error=${answer.error ?: "none"}")
-            if (answer.status != 200 || ControlCheckinProtocol.parse(answer.text)?.ok != true) throw IOException("Not deleted: ${answer.error ?: answer.status}")
+            if (answer.status != 200 || ControlCheckinProtocol.parse(answer.text)?.ok != true) throw RecordNotDeleted()
         }
-        if (!data.settings.edit().putBoolean(FORGOTTEN, true).commit()) throw IOException("commit")
+        if (!data.settings.edit().remove(RECORD).commit()) throw IOException("commit")
         data.traffic.forget()
+    }
+
+    /** Only while [requests] is held. True when nothing has to be deleted any more. */
+    private fun deletePendingNow(every: Long = 0L): Boolean {
+        if (!agreement.deletePending) return true
+        val now = clock()
+        if (now >= triedAt && now - triedAt < every) return false
+        triedAt = now
+        return try {
+            deleteRecordNow()
+            agreement.recordDeleted()
+            // Nothing confirms a pause, a block or a note here any more; the relay goes on enforcing them.
+            save(ControlState())
+            true
+        } catch (_: RecordNotDeleted) { false // The answer is in the log already.
+        } catch (failure: Exception) { DebugEventLogger.log("CONTROL_FORGET failed ${failure.javaClass.simpleName}"); false } // Not where: see [RecordNotDeleted].
+    }
+    @Volatile private var triedAt = 0L
+
+    /** After an answer in setup or a withdrawal. False when a record that has to go is still there: say so. It is tried again. */
+    suspend fun agreementChanged(): Boolean = withContext(Dispatchers.IO) { requests.withLock { checkInNow("setup", 0); !agreement.deletePending } }
+
+    /** Also while the cloud is off: what was promised to be deleted doesn't wait for it. True when nothing is left. */
+    suspend fun deleteIfDue(): Boolean = withContext(Dispatchers.IO) { requests.withLock {
+        deletePendingNow(SOON_MS)
     } }
+    suspend fun deletePending(): Boolean = withContext(Dispatchers.IO) { requests.withLock { deletePendingNow() } }
 
     /** One step, so that a check-in that is due can't come in between and be sent as well. */
     suspend fun startAgain() = withContext(Dispatchers.IO) { requests.withLock {
+        check(agreement.mayCheckIn) { "This cloud doesn't check in" }
         if (!data.settings.edit().putBoolean(FORGOTTEN, false).commit()) throw IOException("commit")
         checkInNow("turned_on_again", 0)
     } }
@@ -109,13 +163,14 @@ class CheckIns(
      * later, so that is asked for now, signed with the old key. Best effort: [change] neither waits for it nor fails with it.
      */
     suspend fun changingKey(later: CoroutineScope, change: suspend () -> Unit) = requests.withLock {
-        val goodbye = if (serviceUrl == null || states.value.lastCheckinAt == 0L) null else withContext(Dispatchers.IO) {
+        val goodbye = if (agreement.state == SetupAgreement.State.UNANSWERED || !recordMayExist() && !agreement.deletePending) null else withContext(Dispatchers.IO) {
             runCatching { signed("/v1/node/forget", ControlCheckinProtocol.FORGET_BODY) }.onFailure { DebugEventLogger.failure("CONTROL_GOODBYE", it) }.getOrNull()
         }
         try { change() } finally {
             if (goodbye != null) later.launch(Dispatchers.IO) { val answer = post(goodbye); DebugEventLogger.log("CONTROL_GOODBYE status=${answer.status ?: "none"}") }
             // The new address has no history yet. After "Remove Enablit's data" there is nothing left here at all.
             val left = load()
+            if (data.settings.contains(RECORD)) data.settings.edit().remove(RECORD).commit()
             if (left.lastAttemptAt != 0L) save(left.copy(lastCheckinAt = 0L, lastAttemptAt = 0L, lastError = null)) else states.value = left
         }
     }
@@ -161,6 +216,8 @@ class CheckIns(
 
     companion object {
         private const val FORGOTTEN = "control_forgotten"
+        /** Something was sent since the last time the record was deleted. */
+        private const val RECORD = "control_record"
         private const val TIMEOUT_MS = 15_000
         private const val MAX_ANSWER_BYTES = 16 * 1024
         internal const val EVERY_MS = 6 * 60 * 60_000L
