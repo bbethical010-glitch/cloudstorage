@@ -7,6 +7,8 @@ import { ThemeToggle } from './ThemeToggle';
 export const NAV = [
   { label: 'How it works', href: link('/how-it-works/'), page: 'how-it-works' },
   { label: 'Download', href: link('/download/'), page: 'download' },
+  // Until launch day, for people who are waiting for their link. Then "Download" is enough.
+  { label: 'Sign up', href: link('/get/'), page: 'get' },
   { label: 'About', href: link('/about/'), page: 'about' },
   { label: 'Help', href: link('/support/'), page: 'support' },
   { label: 'Report', href: link('/report/'), page: 'report' },

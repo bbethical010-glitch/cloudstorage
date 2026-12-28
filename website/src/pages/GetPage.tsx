@@ -47,7 +47,7 @@ function Teaser() {
   );
 }
 
-/** Where people ask for their link. Unlisted: the address is given out on Instagram and in messages. "Done" is only said when the service has it. */
+/** Where people ask for their link. In the menu as "Sign up", and given out on Instagram and in messages. "Done" is only said when the service has it. */
 export function GetPage() {
   const [mode, setMode] = useState<Mode>('collecting'); const [device, setDevice] = useState<Device | null>(null); const [way, setWay] = useState<Way>('email');
   const [email, setEmail] = useState(''); const [phone, setPhone] = useState('+91 '); const [state, setState] = useState<State>('idle');
