@@ -51,6 +51,7 @@ import com.journeyapps.barcodescanner.ScanOptions
 import com.pratham.cloudstorage.ui_v2.theme.EnablitThemeV2
 import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
 import com.pratham.cloudstorage.ui_v2.theme.ThemePreferences
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -138,6 +139,7 @@ class MainActivity : ComponentActivity() {
                     storageGrantValidState.value = isUriPermissionValid(uri)
                     operationErrorState.value = null
                     preferences.edit().putString(PREF_SELECTED_URI, uri.toString()).apply()
+                    lifecycleScope.launch(Dispatchers.IO) { PhoneDrive.look(applicationContext) }
                 }
             }
         }
@@ -305,6 +307,7 @@ class MainActivity : ComponentActivity() {
                 val filesState by filesViewModel.controller.state.collectAsState()
                 val transferSnapshot by TransferManager.snapshot.collectAsState()
                 val devices by otherDevices.model.state.collectAsState()
+                val driveGone by PhoneDrive.gone.collectAsState(PhoneDrive.isGone)
                 val authPrefs = remember { nodeAuthStore() }
                 val appPrefs = remember { getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
                 var hasAccount by hasAccountState
@@ -318,7 +321,8 @@ class MainActivity : ComponentActivity() {
                     storage = deriveStorageAccessUiState(
                         hasSelectedUri = selectedUriState.value != null,
                         storageGrantValid = storageGrantValidState.value,
-                        filesState = filesState
+                        filesState = filesState,
+                        driveGone = driveGone
                     ),
                     files = filesState,
                     transfers = transferSnapshot,
@@ -400,7 +404,10 @@ class MainActivity : ComponentActivity() {
                             } else scanDocument()
                         },
                         onNavigateFiles = { path -> filesViewModel.controller.refresh(path) },
-                        onRefreshFiles = { filesViewModel.controller.refresh() },
+                        onRefreshFiles = {
+                            lifecycleScope.launch(Dispatchers.IO) { PhoneDrive.look(applicationContext) }
+                            filesViewModel.controller.refresh()
+                        },
                         onCreateFolder = { name -> filesViewModel.controller.create(name) },
                         onRenameFile = { doc, newName -> filesViewModel.controller.rename(doc, newName) },
                         onDeleteFile = { doc -> filesViewModel.controller.delete(doc) },
@@ -471,6 +478,23 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { otherDevices.model.watchWifi() }
+                launch { PhoneDrive.watch(this@MainActivity) }
+                launch {
+                    var wasGone = false
+                    PhoneDrive.gone.collectLatest { gone ->
+                        if (wasGone && !gone) {
+                            filesViewModel.library.readAgain()
+                            // The drive's files can take a moment longer than the drive itself.
+                            for (wait in listOf(0L, 2_000L, 4_000L, 8_000L)) {
+                                delay(wait)
+                                filesViewModel.controller.refreshQuietly()
+                                delay(1_000)
+                                if (filesViewModel.controller.state.value.errorKind == null) break
+                            }
+                        }
+                        wasGone = gone
+                    }
+                }
                 launch {
                     ServerService.tunnelStatusFlow
                         .collect { status ->

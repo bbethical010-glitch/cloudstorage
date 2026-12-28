@@ -20,7 +20,9 @@ class SafHostStorage(private val context: Context, private val rootUri: Uri) : H
 
     override val rootId: String = rootUri.toString()
 
-    override fun available(): Boolean =
+    override val unavailableCode: String get() = if (PhoneDrive.here(rootId)) super.unavailableCode else "DRIVE_UNPLUGGED"
+
+    override fun available(): Boolean = PhoneDrive.here(rootId) &&
         context.getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE).getString("selected_uri", null) == rootId &&
             resolver.persistedUriPermissions.any { it.uri == rootUri && it.isReadPermission && it.isWritePermission }
 

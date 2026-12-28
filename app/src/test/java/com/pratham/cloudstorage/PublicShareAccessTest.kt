@@ -186,6 +186,36 @@ class PublicShareAccessTest {
         assertEquals(PublicShareAccess.Usage(0, 0), access.usage())
     }
 
+    @Test fun `a download that began may go on after unlocking ends but not after the link does`() {
+        val access = manager()
+        fun begin(token: String, password: String): PublicShareAccess.Access {
+            val grant = allowed(access.unlock(token, password))
+            return allowed(access.authorize(token, PublicShareAccess.Operation.DOWNLOAD, "Shared/docs/film.mp4", grant.accessToken))
+                .also { now += PublicShareAccess.GRANT_TTL_MS
+                    denied(PublicShareAccess.Error.SHARE_PASSWORD_REQUIRED, access.authorize(token, PublicShareAccess.Operation.DOWNLOAD, "Shared/docs/film.mp4", grant.accessToken)) }
+        }
+        val share = create(access, password = "synthetic share password", permission = PublicShareAccess.Permission.READ_WRITE)
+        val started = begin(share.token, "synthetic share password")
+        assertTrue(access.mayGoOn(started, "Shared/docs/film.mp4"))
+        for (other in listOf("Shared/docs/other.txt", "Shared/docs", "Shared", "Private/x", "../x")) assertFalse(other, access.mayGoOn(started, other))
+        // Being let in to look at the list, or to add a file, is not a download.
+        val grant = allowed(access.unlock(share.token, "synthetic share password"))
+        for (operation in listOf(PublicShareAccess.Operation.LIST, PublicShareAccess.Operation.UPLOAD))
+            assertFalse(access.mayGoOn(allowed(access.authorize(share.token, operation, "Shared/docs/film.mp4", grant.accessToken)), "Shared/docs/film.mp4"))
+
+        allowed(access.revoke(principal(), share.token))
+        assertFalse(access.mayGoOn(started, "Shared/docs/film.mp4"))
+
+        val second = create(access, password = "synthetic share password")
+        val ending = begin(second.token, "synthetic share password")
+        now = second.expiresAt
+        assertFalse(access.mayGoOn(ending, "Shared/docs/film.mp4"))
+
+        val third = begin(create(access, password = "synthetic share password").token, "synthetic share password")
+        generation = "another-owner"
+        assertFalse(access.mayGoOn(third, "Shared/docs/film.mp4"))
+    }
+
     @Test fun `share expiry cleans grants and manager list returns only own full token records`() {
         val access = manager()
         val mine = create(access, password = "test share password")

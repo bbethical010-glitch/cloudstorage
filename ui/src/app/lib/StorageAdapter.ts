@@ -145,6 +145,7 @@ export const StorageAdapter = {
       if (res.status === 503) {
         const body = await res.json().catch(() => null);
         if (body?.error === "BIN_UNAVAILABLE") throw new Error("Your cloud couldn’t move that to the Bin, so nothing was deleted. Try again.");
+        if (body?.error === "BIN_FULL") throw new Error("Your Bin is full, so nothing was deleted. Empty the Bin, then try again.");
         const drive = driveProblem(body?.error);
         if (drive) throw new Error(`${drive.message} Nothing was deleted.`);
         if (body?.error === "STORAGE_NOT_ANSWERING") throw new Error("Your drive isn’t answering, so nothing was deleted. Try again in a moment.");

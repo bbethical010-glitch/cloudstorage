@@ -139,12 +139,15 @@ fun Application.nodeServer(host: NodeHost) {
     startUpkeep(host)
 }
 
+private const val UPKEEP_MS = 6 * 60 * 60 * 1000L
+
 /** Keeps the file index fresh, and erases Bin items older than 30 days now and every six hours. */
 private fun startUpkeep(host: NodeHost) {
     host.scope.launch(Dispatchers.IO) {
         while (isActive) {
-            runCatching { host.bin.purgeExpired() }.onFailure { NodeLog.w("Bin", "Clean-up failed (${it::class.simpleName})") }
-            delay(6 * 60 * 60 * 1000L)
+            // A drive that isn't here can't say what is still on it.
+            if (host.storage.available()) runCatching { host.bin.purgeExpired() }.onFailure { NodeLog.w("Bin", "Clean-up failed (${it::class.simpleName})") }
+            delay(UPKEEP_MS)
         }
     }
     host.scope.launch {
@@ -199,12 +202,21 @@ private fun Route.nodeSharedRoutes(host: NodeHost) = with(host) {
     })
     verifiedUploads = VerifiedUploadStore(uploadJournal,
         offlineStorage, observer = uploadProgress::observe,
-        timing = { line -> NodeLog.i("VerifiedUploadStore", line) })
+        timing = { line -> NodeLog.i("VerifiedUploadStore", line) },
+        onForgotten = { id -> if (TransferManager.snapshot.value.active.any { it.id == "upload:$id" }) TransferManager.finish("upload:$id", TransferStatus.INTERRUPTED) })
+    scope.launch(Dispatchers.IO) {
+        while (isActive) {
+            runCatching { verifiedUploads.forgetAbandoned() }
+                .onSuccess { if (it > 0) NodeLog.i("VerifiedUploadStore", "Removed $it uploads that were left halfway") }
+                .onFailure { NodeLog.w("VerifiedUploadStore", "Clean-up failed (${it::class.simpleName})") }
+            delay(UPKEEP_MS)
+        }
+    }
     nodeVerifiedUploadRoutes(authStore,
         verifiedUploads,
         nodeId = nodeId,
         storageId = { offlineHash("${nodeId()}\n${owner()}\n${storage.rootId}".toByteArray()) },
-        rootAvailable = storage::available, fileMutex = fileMutex, onUploaded = { path, actor ->
+        rootAvailable = storage::available, unavailableCode = { storage.unavailableCode }, fileMutex = fileMutex, onUploaded = { path, actor ->
             AuditLogger.done(AuditAction.FILE_UPLOAD, path, actor)
             onUploaded(path, actor)
         })
@@ -219,7 +231,7 @@ private fun Route.nodeSharedRoutes(host: NodeHost) = with(host) {
                 else -> null
             }?.let { AuditLogger.done(it, path, actor) }
         })
-    nodeShareRoutes(authStore, shareAuthority, shareStorage,
+    nodeShareRoutes(authStore, shareAuthority, shareStorage, available = storage::available,
         // A link to the whole drive has an empty path, and an empty path means an invitation there.
         onShareCreated = { path, actor -> AuditLogger.done(AuditAction.SHARE_CREATED, path.ifEmpty { "/" }, actor) },
         onShareStopped = { actor -> AuditLogger.done(AuditAction.SHARE_REVOKED, "", actor) },

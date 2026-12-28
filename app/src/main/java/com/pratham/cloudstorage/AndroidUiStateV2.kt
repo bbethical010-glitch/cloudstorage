@@ -75,10 +75,12 @@ fun hostLifecycleUiState(status: NodeStatus, initialized: Boolean): HostLifecycl
 fun deriveStorageAccessUiState(
     hasSelectedUri: Boolean,
     storageGrantValid: Boolean,
-    filesState: NativeFilesState
+    filesState: NativeFilesState,
+    /** The chosen drive is known to be unplugged ([PhoneDrive]). */
+    driveGone: Boolean = false
 ): StorageAccessUiState = when {
     !hasSelectedUri -> StorageAccessUiState.NOT_CONFIGURED
-    !storageGrantValid -> StorageAccessUiState.DISCONNECTED
+    !storageGrantValid || driveGone -> StorageAccessUiState.DISCONNECTED
     filesState.errorKind == NativeFilesErrorKind.ACCESS_REVOKED -> StorageAccessUiState.DISCONNECTED
     filesState.errorKind == NativeFilesErrorKind.PROVIDER_UNAVAILABLE -> StorageAccessUiState.DISCONNECTED
     filesState.error != null -> StorageAccessUiState.READY

@@ -156,6 +156,7 @@ class OtherCloud(
             code == "NAME_NOT_ALLOWED_ON_DRIVE" -> OtherCloudProblem.Kind.NAME_NOT_ALLOWED
             code == "NAME_DIFFERS_ONLY_IN_CASE" || code == "UPLOAD_CONFLICT" -> OtherCloudProblem.Kind.NAME_TAKEN
             code in SILENT -> OtherCloudProblem.Kind.DRIVE_SILENT
+            code == "BIN_FULL" -> OtherCloudProblem.Kind.REFUSED
             code == TransferTracker.STOPPED || code == "UPLOAD_STOPPED" -> OtherCloudProblem.Kind.STOPPED_THERE
             code == "NODE_BLOCKED" -> OtherCloudProblem.Kind.BLOCKED
             // Known, but it did not answer in time: a change may have been made all the same.

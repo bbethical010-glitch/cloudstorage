@@ -272,6 +272,8 @@ class ServerService : Service() {
                 .collect { allowed -> applyRemoteAccessSwitch(allowed) }
         }
 
+        followDrive(rootUri)
+
         // Broadcast activity events to all connected browsers for real-time updates
         scope.launch {
             activityLog.events.collect { event ->
@@ -290,6 +292,28 @@ class ServerService : Service() {
         manager.createNotificationChannel(channel)
     }
 
+    /** Pulling the drive out doesn't turn the cloud off: it goes on by itself when the drive is back. */
+    private fun followDrive(rootUri: Uri) {
+        scope.launch { PhoneDrive.watch(this@ServerService) }
+        scope.launch {
+            PhoneDrive.gone.drop(1).collect { gone ->
+                updateNodeNotification()
+                if (gone) {
+                    TransferManager.interrupt(TransferSource.HOST_API)
+                    TransferManager.interrupt(TransferSource.HOST_WEBRTC)
+                } else {
+                    filesChangedFlow.update { it + 1 }
+                    // On its own: reading a large drive takes a while, and it may be pulled out again meanwhile.
+                    scope.launch {
+                        try { SearchIndexManager.shared(this@ServerService, rootUri).refreshIfOlderThan(0, 60_000) }
+                        catch (cancelled: CancellationException) { throw cancelled }
+                        catch (failure: Exception) { DebugEventLogger.failure("DRIVE_BACK_INDEX", failure) }
+                    }
+                }
+            }
+        }
+    }
+
     private fun startKtorServer(rootUri: Uri, ownerGeneration: String, onStarted: () -> Unit) {
         if (server != null) return
 
@@ -297,6 +321,7 @@ class ServerService : Service() {
         UploadNotificationManager.updateNodeStatus(NodeStatus.STARTING)
         scope.launch {
             try {
+            PhoneDrive.look(this@ServerService)
             val host = nodeHost(rootUri)
             val candidateServer = nodeEngine(LOCAL_BIND_HOST, DEFAULT_PORT) { nodeServer(host) }
 
@@ -606,10 +631,12 @@ class ServerService : Service() {
             android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
         val stop = android.app.PendingIntent.getService(this, 0, Intent(this, ServerService::class.java).setAction(ACTION_STOP_SERVER),
             android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+        val status = hostStatusText(isNodeRunning = true, isNodeStarting = false, tunnelStatusFlow.value.name)
+        val gone = PhoneDrive.isGone
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(notificationGlyph(hostStatusText(isNodeRunning = true, isNodeStarting = false, tunnelStatusFlow.value.name).reachability))
+            .setSmallIcon(if (gone) R.drawable.ic_stat_weather_nofolder else notificationGlyph(status.reachability))
             .setContentTitle("Enablit")
-            .setContentText(hostStatusText(isNodeRunning = true, isNodeStarting = false, tunnelStatusFlow.value.name).notification).setContentIntent(open)
+            .setContentText(if (gone) "Your drive isn't plugged in. Plug it back in to go on." else status.notification).setContentIntent(open)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Turn off", stop)
             .setOngoing(true).setOnlyAlertOnce(true).build()
         try { (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(1, notification) }

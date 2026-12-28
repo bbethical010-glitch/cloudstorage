@@ -313,6 +313,8 @@ class NativeFileRepository(
                 inside.forEach { done(if (it.document.directory) AuditAction.FOLDER_DELETE else AuditAction.FILE_DELETE, it, null) }
             }
         } catch (error: Exception) {
+            if (error.cause is BinFullException) // [mutate] wraps what went wrong.
+                throw NativeFileProblem("The Bin is full: $moved item(s) moved. Empty the Bin, then try again.", cause = error)
             throw NativeFileProblem("Moving to the Bin stopped: $moved item(s) moved. Refresh the folder before trying again.", cause = error)
         }
     }
