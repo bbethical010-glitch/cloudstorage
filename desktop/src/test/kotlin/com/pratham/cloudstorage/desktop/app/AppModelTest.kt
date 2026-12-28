@@ -5,6 +5,7 @@ import com.pratham.cloudstorage.VaultRole
 import com.google.gson.JsonParser
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.ProblemKind
+import com.pratham.cloudstorage.SetupAgreement
 import com.pratham.cloudstorage.AuditLogger
 import com.pratham.cloudstorage.DebugEventLogger
 import com.pratham.cloudstorage.desktop.ControlService
@@ -103,8 +104,10 @@ class AppModelTest {
         val until = System.nanoTime() + seconds * 1_000_000_000
         while (!on { view.done() }) { check(System.nanoTime() < until) { "Waited $seconds s for $what; phase ${view.phase}, stage ${view.stage}, face ${view.face}, ask ${view.ask}, toast ${view.toast}. The log ends:\n${DebugEventLogger.events.value.takeLast(12).joinToString("\n")}" }; Thread.sleep(25) }
     }
-    private fun AppModel.setUp() {
-        waitFor("the welcome") { phase == Phase.SETUP }; on { step(SetupStep.DRIVE) }
+    private fun AppModel.setUp(under18: Boolean = false) {
+        waitFor("the welcome") { phase == Phase.SETUP }; on { begin(); assertEquals(SetupStep.AGE, view.step); answerAge(under18) }
+        if (under18) { waitFor("the parent's part") { step == SetupStep.PARENT && !working }; on { parentAgrees() } }
+        waitFor("the answer") { step == SetupStep.DRIVE && !working }
         waitFor("the drive") { found.isNotEmpty() }; on { useDrive() }
         waitFor("the name") { step == SetupStep.ACCOUNT }; on { setUp("Maya", PASSWORD) }
         waitFor("the start screen") { phase == Phase.OFF }
@@ -474,12 +477,126 @@ class AppModelTest {
     @Test fun `a report is written down here only, without paths or names of files`() {
         val app = model("http://127.0.0.1:1"); app.setUp()
         DebugEventLogger.log("TEST opened /Users/maya/Secret plan.txt")
-        app.on { ask(Ask.Report(AppProblem("Couldn't open", "FILE_OPEN"))); sendReport((view.ask as Ask.Report).apply { draft.note = "It failed for C:\\Users\\maya\\tax.pdf"; draft.withComputer = false }) }
+        app.on { ask(Ask.Report(AppProblem("Couldn't open", "FILE_OPEN"))); sendReport((view.ask as Ask.Report).apply { draft.note = "It failed for C:\\Users\\maya\\tax.pdf"; assertFalse(draft.withComputer) }) }
         app.waitFor("thanks") { ask is Ask.ReportDone }; assertEquals(Reports.Outcome.SAVED, assertIs<Ask.ReportDone>(app.view.ask).outcome)
         val done = app.view.ask as Ask.ReportDone; assertTrue(done.of.draft.id.take(8) in done.text)
         val text = File(temporary.root, "practice/data/reports").listFiles()!!.single().readText(); val report = JsonParser.parseString(text).asJsonObject
         assertTrue(report["id"].asString.matches(Regex("[0-9a-f]{32}"))); assertEquals(done.of.draft.id, report["id"].asString); assertEquals("error", report["kind"].asString); assertFalse(report.has("device"))
         assertFalse("Secret" in text || "tax.pdf" in text || "maya" in text, text)
+    }
+
+    // ---- Who the cloud is for ----
+
+    private val settingsFile get() = File(temporary.root, "practice/data/cloud_storage_app.json")
+    /** As an Enablit from before the question left it. */
+    private fun forgetTheAnswer() {
+        val all = JsonParser.parseString(settingsFile.readText()).asJsonObject
+        val values = all.getAsJsonObject("values"); values.keySet().filter { it.startsWith("agreement_") }.also { assertTrue(it.isNotEmpty()) }.forEach(values::remove); settingsFile.writeText(all.toString())
+    }
+    private fun saysNothing(said: CharSequence) { for (word in listOf("under18", "under_18", "under 18", "adult", "parent", "guardian", "withdr", "agreement", "answerAge", SetupAgreement.TERMS_VERSION)) assertFalse(said.contains(word, ignoreCase = true), "\"$word\" in $said") }
+    /** What a report about a record that wasn't deleted says, without the time. */
+    private fun AppModel.notDeleted() = on { view.toast!!.problem!!.run { Triple(title, code, screen) } } to DebugEventLogger.events.value.filter { "FORGET" in it || "ERROR" in it }.map { it.substringAfter("] #").substringAfter(' ') }.toSet()
+
+    /** A child's record that can't be deleted has to look like an adult's: the log goes into the report. */
+    @Test fun `a record that wasn't deleted doesn't say whose it was`() {
+        val service = ControlService().also { closing += it::close }; val where = relay()
+        val first = model(where, control = service.url); first.setUp(); first.goOn(); first.waitFor("the check-in") { service.sent.size == 1 }
+        service.up = false; DebugEventLogger.clear(); first.on { ask(Ask.Shares); deleteRecord() }; first.waitFor("an adult's failure") { toast?.problem != null && !working }; val adult = first.notDeleted()
+        closing.removeAt(closing.lastIndex)(); forgetTheAnswer()
+
+        val app = model(where, control = service.url); app.waitFor("the question") { phase == Phase.OFF && askAge }
+        DebugEventLogger.clear(); app.on { answerAge(true) }; app.waitFor("a child's failure") { toast?.problem != null && !working }; assertEquals(adult, app.notDeleted())
+        app.on { view.toast = null; parentAgrees() }; app.waitFor("the same again") { toast?.problem != null && !working && !askAge }; assertEquals(adult, app.notDeleted())
+        app.on { view.toast = null; ask(Ask.Shares); deleteRecordLeft() }; app.waitFor("and again") { toast?.problem != null && !working }; assertEquals(adult, app.notDeleted())
+        app.on { view.toast = null; withdraw() }; app.waitFor("and once more") { toast?.problem != null && !working }; assertEquals(adult, app.notDeleted())
+        val said = StringBuilder(); app.on { ask(Ask.Report(view.toast!!.problem!!)); previewReport(view.ask as Ask.Report) }; said.append((app.view.ask as Ask.ReportText).text); saysNothing(said)
+    }
+    private fun ControlService.paths() = sent.map { it.path }
+
+    @Test fun `a cloud for someone under 18 sends no check-in, opens from anywhere and still learns of a needed update`() {
+        val service = ControlService().also { closing += it::close }; val where = relay()
+        val app = model(where, control = service.url, version = "1.9.0"); app.setUp(under18 = true); app.goOn()
+        assertEquals(SetupAgreement.State.UNDER_18, app.view.agreement); assertEquals(200, signIn(app.view.link!!, "maya", PASSWORD))
+        repeat(3) { later += 7 * 3_600_000; Thread.sleep(300) }
+        app.on { ask(Ask.Shares); shareAgain() }; app.waitFor("no") { !working }; Thread.sleep(200); assertEquals(0, service.sent.size) // Nor by asking for it.
+        service.versions = """{"desktop_latest_macos":"1.10.0","desktop_min_macos":"1.10.0","desktop_latest_windows":"1.10.0","desktop_min_windows":"1.10.0"}"""
+        later += 7 * 3_600_000; app.waitFor("that an update is needed") { update?.needed == true }; assertEquals(listOf("GET /v1/public/config []"), service.asked.distinct())
+
+        closing.removeAt(closing.lastIndex)()
+        val again = model(where, control = service.url, atLogin = true); again.waitFor("the cloud after a restart") { phase == Phase.ON }; assertFalse(again.view.askAge)
+        later += 7 * 3_600_000; Thread.sleep(400); assertEquals(0, service.sent.size)
+        again.on { newLink() }; again.waitFor("the new link") { !working && toast?.text == "You have a new link" }; Thread.sleep(300); assertEquals(0, service.sent.size) // Nothing there to say goodbye to.
+    }
+
+    @Test fun `an Enablit from before the question asks once, keeps the cloud on and is silent until then`() {
+        val service = ControlService().also { closing += it::close }; val where = relay()
+        val first = model(where, control = service.url); first.setUp(); first.goOn(); first.waitFor("the check-in") { service.sent.size == 1 }
+        closing.removeAt(closing.lastIndex)(); forgetTheAnswer()
+
+        val app = model(where, control = service.url, atLogin = true); app.waitFor("the cloud and the question") { phase == Phase.ON && askAge && step == SetupStep.AGE }
+        assertEquals(200, signIn(app.view.link!!, "maya", PASSWORD)); later += 7 * 3_600_000; Thread.sleep(400); assertEquals(1, service.sent.size)
+        assertFalse(app.view.mayLeaveAge)
+        app.on { answerAge(true) }; app.waitFor("the record to go") { step == SetupStep.PARENT && !recordLeft && !working && service.sent.size == 2 }; assertEquals("/v1/node/forget", service.paths().last())
+        closing.removeAt(closing.lastIndex)() // Closed before a parent came.
+        val next = model(where, control = service.url, atLogin = true); next.waitFor("the parent's part again") { phase == Phase.ON && askAge && step == SetupStep.PARENT }
+        next.on { parentAgrees() }; next.waitFor("the app") { !askAge && agreement == SetupAgreement.State.UNDER_18 && !working }
+        assertEquals(Phase.ON, next.view.phase); later += 7 * 3_600_000; Thread.sleep(400); assertEquals(2, service.sent.size)
+    }
+
+    @Test fun `an adult is asked once and then checks in as before`() {
+        val service = ControlService().also { closing += it::close }; val where = relay()
+        val first = model(where, control = service.url); first.setUp(); closing.removeAt(closing.lastIndex)(); forgetTheAnswer()
+        val app = model(where, control = service.url, atLogin = true); app.waitFor("the question") { phase == Phase.ON && askAge }; Thread.sleep(300); assertEquals(0, service.sent.size)
+        app.on { answerAge(false) }; app.waitFor("the check-in") { !askAge && service.sent.size == 1 }; assertEquals("/v1/node/checkin", service.paths().single())
+        closing.removeAt(closing.lastIndex)()
+        val again = model(where, control = service.url, atLogin = true); again.waitFor("the cloud") { phase == Phase.ON }; assertFalse(again.view.askAge)
+    }
+
+    @Test fun `a parent takes the agreement back, and the cloud stays off until one agrees again`() {
+        val service = ControlService().also { closing += it::close }; val where = relay()
+        val first = model(where, control = service.url); first.setUp(); first.goOn(); first.waitFor("the check-in") { service.sent.size == 1 }
+        closing.removeAt(closing.lastIndex)(); forgetTheAnswer(); service.up = false
+        val app = model(where, control = service.url, atLogin = true); app.waitFor("the question") { phase == Phase.ON && askAge }
+        app.on { answerAge(true) }; app.waitFor("that the record is still there") { recordLeft && toast?.problem?.code?.startsWith("SERVICE_FORGET") == true && !working }
+        app.on { view.toast = null; parentAgrees() }; app.waitFor("the app") { !askAge && !working }
+        app.on { ask(Ask.Shares); deleteRecordLeft() }; app.waitFor("why not") { toast?.problem != null && !working }; assertTrue(app.view.recordLeft)
+
+        app.on { view.toast = null; ask(Ask.Withdraw); withdraw() }; app.waitFor("rest") { phase == Phase.OFF && agreement == SetupAgreement.State.WITHDRAWN && !working && toast?.problem != null }
+        assertTrue(File(stick, "note.txt").exists()); assertEquals(1, service.sent.size)
+        service.up = true; later += 31 * 60_000; app.waitFor("it to be deleted by itself, with the cloud off") { !recordLeft }; assertEquals("/v1/node/forget", service.paths().last())
+        closing.removeAt(closing.lastIndex)()
+
+        val again = model(where, control = service.url, atLogin = true); again.waitFor("the start screen") { phase == Phase.OFF }; Thread.sleep(500); assertEquals(Phase.OFF, again.view.phase); assertFalse(again.view.askAge)
+        again.on { turnOn() }; assertTrue(again.view.askAge && again.view.mayLeaveAge); again.on { leaveAge() }; assertEquals(Phase.OFF, again.view.phase)
+        again.on { turnOn(); answerAge(true) }; again.waitFor("the parent's part") { step == SetupStep.PARENT && !working }; again.on { leaveAge(); turnOn() }; assertTrue(again.view.askAge); assertEquals(Phase.OFF, again.view.phase)
+        again.on { parentAgrees() }; again.waitFor("the cloud") { phase == Phase.ON && !askAge }; assertEquals(2, service.sent.size)
+    }
+
+    @Test fun `a cloud that sent nothing has nothing to delete when the agreement is taken back`() {
+        val service = ControlService().also { closing += it::close }
+        val app = model(relay(), control = service.url); app.setUp(under18 = true); app.goOn(); app.on { withdraw() }
+        app.waitFor("rest") { phase == Phase.OFF && agreement == SetupAgreement.State.WITHDRAWN && !working }; Thread.sleep(300); assertEquals(0, service.sent.size); assertNull(app.view.toast)
+    }
+
+    @Test fun `the answer is in no check-in, log or report, and both pages have one name there`() {
+        val service = ControlService().also { closing += it::close }; DebugEventLogger.clear()
+        val app = model(relay(), control = service.url); app.waitFor("the welcome") { phase == Phase.SETUP }; val folder = File(temporary.root, "practice/data/reports"); val said = StringBuilder()
+        fun page(): String { app.on { reportByHand(); previewReport(view.ask as Ask.Report) }; return (app.view.ask as Ask.ReportText).text.also { said.append(it); app.on { ask(null) } }.lines().single { it.startsWith("Page:") } }
+        app.on { begin() }; val age = page(); app.on { answerAge(true) }; app.waitFor("the parent") { step == SetupStep.PARENT && !working }; assertEquals(age, page())
+        app.on { parentAgrees() }; app.waitFor("the drive") { step == SetupStep.DRIVE && found.isNotEmpty() && !working }; app.on { useDrive() }; app.waitFor("the name") { step == SetupStep.ACCOUNT && !working }; app.on { setUp("Maya", PASSWORD) }; app.waitFor("off") { phase == Phase.OFF }
+        app.goOn(); page(); app.on { withdraw() }; app.waitFor("rest") { phase == Phase.OFF && !working }; page()
+        app.on { turnOn(); answerAge(false) }; app.waitFor("the cloud") { phase == Phase.ON }; app.waitFor("the check-in") { service.sent.isNotEmpty() }
+        service.sent.forEach { said.append(it.body) }; DebugEventLogger.events.value.forEach { said.append(it).append('\n') }
+        saysNothing(said)
+        assertFalse(folder.exists() && folder.list()!!.isNotEmpty())
+    }
+
+    /** They wait for internet, and with everything else gone they must not go out later. */
+    @Test fun `removing Enablit's data takes the reports that wait along`() {
+        val app = model("http://127.0.0.1:1"); app.setUp(); val folder = File(temporary.root, "practice/data/reports")
+        app.on { ask(Ask.Report(AppProblem("Couldn't open", "FILE_OPEN"))); sendReport(view.ask as Ask.Report) }; app.waitFor("thanks") { ask is Ask.ReportDone }; assertEquals(1, folder.listFiles()!!.size)
+        app.on { ask(Ask.RemoveData); removeData() }; app.waitFor("the welcome") { phase == Phase.SETUP && !working }; assertFalse(folder.exists())
+        assertEquals(SetupAgreement.State.UNANSWERED, app.view.agreement)
     }
 
     @Test fun `the log can be saved as a file to send another way, and emptied`() {

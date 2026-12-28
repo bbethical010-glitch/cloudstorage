@@ -113,6 +113,13 @@ class PermissionAndPrivacyPolicyTest {
         )
     }
 
+    /** Without this Firebase makes a push token as soon as the app starts, before anyone said who the cloud is for. */
+    @Test
+    fun testFirebaseMakesNoTokenByItself() {
+        val content = resolveProjectFile("src/main/AndroidManifest.xml").readText()
+        assertTrue(Regex("android:name=\"firebase_messaging_auto_init_enabled\"\\s+android:value=\"false\"").containsMatchIn(content))
+    }
+
     @Test
     fun testLauncherIconsAndBackupAttributesDeclaredInManifest() {
         val manifestFile = resolveProjectFile("src/main/AndroidManifest.xml")

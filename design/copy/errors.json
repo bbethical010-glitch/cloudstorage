@@ -115,6 +115,7 @@
   "operations": {
     "HOST_START": "Your cloud couldn't turn on",
     "HOST_STOP": "Your cloud couldn't turn off",
+    "SERVICE_RECORD": "Couldn't delete this phone's record",
     "OWNER_SETUP": "Couldn't save your name and password",
     "FILE_LISTING": "Couldn't open this folder",
     "UPLOAD": "Couldn't add that file",

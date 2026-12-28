@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.ProblemKind
 import com.pratham.cloudstorage.ListOrder
+import com.pratham.cloudstorage.SetupAgreement
 import com.pratham.cloudstorage.desktop.drives.DriveInfo
 import com.pratham.cloudstorage.desktop.host.NewVersion
 import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
@@ -20,7 +21,8 @@ enum class Phase {
     BROKEN, SETUP, OFF, ON
 }
 enum class Page { HOME, FILES, ACTIVITY, SHARING, MORE, BIN }
-enum class SetupStep { WELCOME, DRIVE, FOLDER, ACCOUNT }
+/** [AGE] and [PARENT]: who the cloud is for. In a report both have the same name, so that it never says the answer. */
+enum class SetupStep { WELCOME, AGE, PARENT, DRIVE, FOLDER, ACCOUNT }
 
 /** The drive as its card shows it. */
 data class DriveCard(val name: String, val free: Long? = null, val total: Long? = null, val canRemove: Boolean = false, val smallFilesOnly: Boolean = false, val folder: Boolean = false)
@@ -81,6 +83,8 @@ sealed interface Ask {
     object Advanced : Ask
     /** What the check-ins tell us, and deleting it. */
     object Shares : Ask
+    /** The parent or guardian takes their agreement back. */
+    object Withdraw : Ask
     object NewLink : Ask
     object RemoveData : Ask
     object Log : Ask
@@ -100,7 +104,7 @@ sealed interface Ask {
 class ReportDraft {
     val id: String = java.util.UUID.randomUUID().toString().replace("-", "")
     var note by mutableStateOf("")
-    var withComputer by mutableStateOf(true)
+    var withComputer by mutableStateOf(false)
 }
 
 /** What is wrong with what someone typed or picked. It can be reported like every other error: the app may be the one that is wrong. */
@@ -136,6 +140,14 @@ class View {
     var about by mutableStateOf(About(""))
     /** The owner had this computer's record deleted. */
     var forgotten by mutableStateOf(false)
+    /** Who the cloud is for, as it was answered in setup. */
+    var agreement by mutableStateOf(SetupAgreement.State.UNANSWERED)
+    /** That question lies over an app that is set up already; [step] is which of its two parts. The cloud stays as it is meanwhile. */
+    var askAge by mutableStateOf(false)
+    /** The cloud is off since a withdrawal: the question can be left, and the cloud stays off. */
+    var mayLeaveAge by mutableStateOf(false)
+    /** What the service has about this computer still has to be deleted. */
+    var recordLeft by mutableStateOf(false)
     var page by mutableStateOf(Page.HOME)
     /** Settings is open over the start screen. */
     var restSettings by mutableStateOf(false)
@@ -221,6 +233,13 @@ interface Acts {
     fun allowInSystem() {}
 
     fun step(step: SetupStep) {}
+    /** From the first page of setup: to the question who the cloud is for, unless that is answered. */
+    fun begin() {}
+    fun answerAge(under18: Boolean) {}
+    fun parentAgrees() {}
+    fun leaveAge() {}
+    fun withdraw() {}
+    fun deleteRecordLeft() {}
     fun pick(driveId: String) {}
     fun useDrive() {}
     fun pickFolder() {}
@@ -309,6 +328,7 @@ interface Acts {
     fun laterUpdate() {}
     fun help() {}
     fun privacy() {}
+    fun terms() {}
     fun previewReport(report: Ask.Report) {}
     fun sendReport(report: Ask.Report) {}
     /** Into the Downloads folder, to send it another way. */

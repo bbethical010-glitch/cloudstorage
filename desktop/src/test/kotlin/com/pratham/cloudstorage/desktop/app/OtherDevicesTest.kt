@@ -96,7 +96,7 @@ class OtherDevicesTest {
         laptop(relay)
         File(stick, "Photos").mkdirs(); File(stick, "note.txt").writeText("from the stick")
         val app = AppModel(AppMode.practice(File(temporary.root, "practice"), relay, null), window, ui.asCoroutineDispatcher(), { true }, readMs = 0, awakeMs = 50, watchMs = 200, version = "from source").also { closing += it::shutDown; it.on { open() } }
-        app.waitFor("the welcome") { phase == Phase.SETUP }; app.on { step(SetupStep.DRIVE) }; app.waitFor("the drive") { found.isNotEmpty() }; app.on { useDrive() }
+        app.waitFor("the welcome") { phase == Phase.SETUP }; app.on { begin(); answerAge(false) }; app.waitFor("the answer") { step == SetupStep.DRIVE }; app.waitFor("the drive") { found.isNotEmpty() }; app.on { useDrive() }
         app.waitFor("the name") { step == SetupStep.ACCOUNT }; app.on { setUp("Asha", "another long password") }; app.waitFor("the start screen") { phase == Phase.OFF }
         app.on { turnOn() }; app.waitFor("the cloud") { phase == Phase.ON }; app.on { go(Page.FILES) }
         return app

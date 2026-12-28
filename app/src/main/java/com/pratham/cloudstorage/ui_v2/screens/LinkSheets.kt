@@ -77,6 +77,9 @@ internal fun LinkSheet(link: String, shareCode: String, reachability: HostReacha
 
 private val inviteRoles = listOf(VaultRole.Viewer to "Viewer", VaultRole.Editor to "Contributor", VaultRole.Manager to "Manager")
 
+/** Said wherever someone gets a sign-in of their own. Visitors of a share link have none, and are asked nothing. */
+internal const val GUESTS_UNDER_18 = "If they're under 18, their parent or guardian has to agree."
+
 /** A name and what they can do; then the message to send, and the password to tell them. */
 @Composable
 internal fun InviteSheet(onDismiss: () -> Unit, onCreate: suspend (String, VaultRole) -> Invited) {
@@ -124,7 +127,7 @@ internal fun InviteSheet(onDismiss: () -> Unit, onCreate: suspend (String, Vault
             }
             GButton("Next", { working = true; scope.launch { try { result = onCreate(name.trim(), role) } finally { working = false } } },
                 style = GButtonStyle.Primary, enabled = name.isNotBlank() && !working, loading = working, fullWidth = true)
-            Text("They get a name and password of their own. You can change or remove them under Sharing.", style = EnablitTypographyV2.bodySmall, color = c.text2)
+            Text("They get a name and password of their own. You can change or remove them under Sharing. " + GUESTS_UNDER_18, style = EnablitTypographyV2.bodySmall, color = c.text2)
         }
     }
 }

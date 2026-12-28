@@ -77,7 +77,7 @@ class ComputerData private constructor(
     fun newAddress(stopHosting: () -> Unit): NodeIdentityMaterial { stopHosting(); return signer.rotate() }
 
     /**
-     * Forget this computer: its key, accounts, sessions, links, settings and unfinished uploads, and the other devices it opens. The files on the drive
+     * Forget this computer: its key, accounts, sessions, links, settings, unfinished uploads and problem reports that wait to be sent, and the other devices it opens. The files on the drive
      * are not touched. Each part is tried even if another fails, and [ForgetIncomplete] says so.
      */
     fun forget(stopHosting: () -> Unit) {
@@ -93,7 +93,7 @@ class ComputerData private constructor(
         part { savedFile.clear() }
         part { accountsFile.clear(); NodeSecurity.resetLocalOwner(accountsFile) }
         part { PrivateFiles.removeLeftovers(folder) }
-        for (name in listOf("uploads", "cache", "transfers", "history", "drives", "devices", LAST_RUN)) part { deleteTree(folder.resolve(name)) }
+        for (name in listOf("uploads", "cache", "transfers", "history", "drives", "devices", LAST_RUN, REPORTS)) part { deleteTree(folder.resolve(name)) }
         synchronized(this) { knownDevices = null }
         if (problems.isNotEmpty()) throw ForgetIncomplete(problems.distinctBy { it.message })
     }
@@ -103,6 +103,8 @@ class ComputerData private constructor(
     companion object {
         /** What is known about how the last run ended ([com.pratham.cloudstorage.desktop.app.LastCrash]). */
         const val LAST_RUN = "last-run"
+        /** Problem reports that wait for internet ([com.pratham.cloudstorage.desktop.app.Reports]). */
+        const val REPORTS = "reports"
 
         /** Opens the data of this computer account, or throws [AlreadyRunning]. Without a [devicesKey] no other device can be added. */
         fun open(folder: Path = defaultFolder(), devicesKey: ((Path) -> SecretSlot)? = null, key: (Path) -> SecretSlot = { systemSecret("node-key", it) }): ComputerData {

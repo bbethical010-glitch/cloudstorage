@@ -2,6 +2,7 @@ package com.pratham.cloudstorage.desktop.app
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -40,11 +44,11 @@ import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 @Composable
 fun SetupScreen(view: View, acts: Acts) {
     val c = GraphiteTheme.colors
-    val number = when (view.step) { SetupStep.WELCOME -> 0; SetupStep.DRIVE, SetupStep.FOLDER -> 1; SetupStep.ACCOUNT -> 2 }
+    val number = when (view.step) { SetupStep.WELCOME -> 0; SetupStep.AGE, SetupStep.PARENT -> 1; SetupStep.DRIVE, SetupStep.FOLDER -> 2; SetupStep.ACCOUNT -> 3 }
     Row(Modifier.fillMaxSize().background(c.bg)) {
         Column(Modifier.width(400.dp).fillMaxHeight().background(c.tintBlue).padding(34.dp, 30.dp), Arrangement.spacedBy(20.dp)) {
             Head("Enablit", 26f, Modifier.padding(bottom = 8.dp), FontWeight.Bold)
-            listOf("Choose your drive", "Choose a name and password", "Turn on your cloud").forEachIndexed { index, name ->
+            listOf("Say who will use it", "Choose your drive", "Choose a name and password", "Turn on your cloud").forEachIndexed { index, name ->
                 val done = index + 1 < number; val now = index + 1 == number
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     StepMark(done, now, "${index + 1}", 36.dp); Head(name, 18f, color = if (now) c.text else c.text2)
@@ -58,6 +62,8 @@ fun SetupScreen(view: View, acts: Acts) {
             Column(Modifier.widthIn(max = 620.dp).rises(view.step), Arrangement.spacedBy(18.dp)) {
                 when (view.step) {
                     SetupStep.WELCOME -> Welcome(acts)
+                    SetupStep.AGE -> AgeStep(view, acts)
+                    SetupStep.PARENT -> ParentStep(view, acts)
                     SetupStep.DRIVE -> DriveStep(view, acts)
                     SetupStep.FOLDER -> FolderStep(view, acts)
                     SetupStep.ACCOUNT -> AccountStep(view, acts)
@@ -78,9 +84,71 @@ private fun ColumnScope.Welcome(acts: Acts) {
     Title("Hi! Let’s put your drive online.")
     Lead("Plug a USB stick, hard drive or memory card into this computer. Then open it from any phone or computer, anywhere.")
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Btn("Let’s go", { acts.step(SetupStep.DRIVE) }, kind = BtnKind.PRIMARY, big = true); Btn("How does it work?", { acts.ask(Ask.How) }, kind = BtnKind.LINK)
+        Btn("Let’s go", acts::begin, kind = BtnKind.PRIMARY, big = true); Btn("How does it work?", { acts.ask(Ask.How) }, kind = BtnKind.LINK)
     }
     Say("Takes about 2 minutes", 14.5f)
+}
+
+/** The question who the cloud is for, over an app that was set up before it was asked. The cloud stays as it is, on or off. */
+@Composable
+fun AgeScreen(view: View, acts: Acts) {
+    val c = GraphiteTheme.colors
+    Column(Modifier.fillMaxSize().background(c.bg).verticalScroll(rememberScrollState()).padding(56.dp, 34.dp), Arrangement.spacedBy(18.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+        Column(Modifier.widthIn(max = 620.dp).rises(view.step), Arrangement.spacedBy(18.dp)) { if (view.step == SetupStep.PARENT) ParentStep(view, acts) else AgeStep(view, acts) }
+        Btn("Report a problem", acts::reportByHand, kind = BtnKind.LINK, size = 15f, pad = PaddingValues(0.dp, 4.dp))
+    }
+}
+
+private const val AGREE = "Agree to the Terms and go on"
+
+@Composable
+private fun ColumnScope.AgeStep(view: View, acts: Acts) {
+    // Nothing is chosen in advance.
+    var under18 by remember { mutableStateOf<Boolean?>(null) }
+    Title("Who will use this cloud?")
+    Rows(listOf(false to "I’m 18 or older", true to "Someone under 18").map { (child, words) ->
+        { ListRow(selected = under18 == child, role = Role.RadioButton, onClick = { under18 = child }) { Radio(under18 == child); Head(words, 18f) } }
+    })
+    Lead("Every few hours this computer checks in with Enablit: the code in its link, its Enablit and ${if (view.mac) "macOS" else "Windows"} version, and how much data was moved. It never sends your files or their names, and for someone under 18 it doesn’t check in at all.")
+    Legal(acts)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Someone under 18 doesn't agree to the Terms here: their parent or guardian does, on the next page.
+        Btn(if (under18 == true) "Go on with a parent or guardian" else AGREE, { under18?.let(acts::answerAge) }, kind = BtnKind.PRIMARY, big = true, enabled = under18 != null && !view.working)
+        if (view.mayLeaveAge) Btn("Not now", acts::leaveAge, kind = BtnKind.LINK)
+    }
+}
+
+/**
+ * The parent's or guardian's part. It takes their word: two boxes and a button. **It does not verify who they are**, as Rule 10
+ * of India's DPDP Rules 2025 describes it, so nothing may say that it does (docs/production/UNDER_18.md).
+ */
+@Composable
+private fun ColumnScope.ParentStep(view: View, acts: Acts) {
+    var isParent by remember { mutableStateOf(false) }; var allows by remember { mutableStateOf(false) }
+    Title("Ask your parent or guardian to do this part")
+    Rows(listOf({ Tick("I’m 18 or older, and I’m their parent or guardian", isParent) { isParent = it } }, { Tick("I allow them to use Enablit", allows) { allows = it } }))
+    Lead("This computer doesn’t check in with us. While the cloud is on, our online service still uses the code in its link and its internet address to connect people to it. You can take this back at any time under More, Advanced, What Enablit shares.")
+    Legal(acts)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Btn(AGREE, acts::parentAgrees, kind = BtnKind.PRIMARY, big = true, enabled = isParent && allows && !view.working)
+        Btn("Back", { acts.step(SetupStep.AGE) }, kind = BtnKind.LINK)
+    }
+}
+
+@Composable
+private fun Tick(words: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    val c = GraphiteTheme.colors
+    Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox, onValueChange = onChange).padding(18.dp, 14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        Box(Modifier.size(24.dp).clip(RoundedCornerShape(5.dp)).background(if (on) c.secondary else c.surface).border(2.dp, if (on) c.outline else c.controlBorder, RoundedCornerShape(5.dp)), Alignment.Center) {
+            if (on) androidx.compose.material3.Icon(Lucide.Check, null, Modifier.size(16.dp), c.onSecondary)
+        }
+        Head(words, 17f)
+    }
+}
+
+@Composable
+private fun Legal(acts: Acts) = Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+    Btn("Privacy Policy", acts::privacy, kind = BtnKind.LINK, size = 15f, pad = PaddingValues(0.dp)); Btn("Terms", acts::terms, kind = BtnKind.LINK, size = 15f, pad = PaddingValues(0.dp))
 }
 
 fun freeWords(drive: DriveInfo) = Words.size(drive.freeBytes) + " free" + if (drive.maxFileBytes != null) ". Files must be smaller than 4 GB." else ""

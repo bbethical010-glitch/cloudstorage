@@ -5,8 +5,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.pratham.cloudstorage.AndroidErrorKind
 import com.pratham.cloudstorage.AndroidOperationErrorV2
+import com.pratham.cloudstorage.AndroidOperationV2
 import com.pratham.cloudstorage.ui_v2.components.FixCallbacks
 import com.pratham.cloudstorage.ui_v2.components.ProblemCard
+import com.pratham.cloudstorage.ui_v2.components.RECORD_NOT_DELETED
 import com.pratham.cloudstorage.ui_v2.copy.failureTitle
 import com.pratham.cloudstorage.ui_v2.copy.problem
 
@@ -26,7 +28,7 @@ fun OperationErrorCardV2(
     val title = if (error.kind == AndroidErrorKind.UNKNOWN || error.why != null) error.operation.failureTitle() else copy.title
     ProblemCard(
         copy = copy,
-        problem = AppProblem(title, listOfNotNull(error.operation, error.kind, error.cause).joinToString(" ")),
+        problem = if (error.operation == AndroidOperationV2.SERVICE_RECORD) RECORD_NOT_DELETED else AppProblem(title, listOfNotNull(error.operation, error.kind, error.cause).joinToString(" ")),
         modifier = modifier,
         title = title,
         why = error.why ?: copy.why,

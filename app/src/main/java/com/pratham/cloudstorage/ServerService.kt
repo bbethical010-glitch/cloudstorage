@@ -137,6 +137,18 @@ class ServerService : Service() {
                     stopSelf(startId)
                     return START_NOT_STICKY
                 }
+                // Withdrawn by a parent or guardian: stays off until setup's question is answered again. The log says what it says for a missing account.
+                if (!setupAgreement().mayRunCloud) {
+                    DebugEventLogger.log("SERVICE_START_BLOCKED owner_not_ready")
+                    createNotificationChannel()
+                    startNodeForeground(NotificationCompat.Builder(this, CHANNEL_ID).setSmallIcon(R.drawable.ic_stat_weather_needs)
+                        .setContentTitle("Enablit").setContentText("Can't turn on yet. Finish setting up in the app first.").build())
+                    getSharedPreferences("cloud_storage_app", Context.MODE_PRIVATE).edit().putBoolean("node_was_running", false).apply()
+                    UploadNotificationManager.updateNodeStatus(NodeStatus.STOPPED)
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf(startId)
+                    return START_NOT_STICKY
+                }
                 val authPrefs = nodeAuthStore()
                 val ownerGeneration = NodeSecurity.ownerGeneration(authPrefs)
                 if (ownerGeneration == null) {

@@ -70,6 +70,7 @@ closed, crash. Still to do:
 
 The Mac and Windows app reports the same way (`desktop/.../app/Reports.kt`, [DT4 notes](DESKTOP_DT4_APP.md)): every error has the link, also above an open question; a report is written down first and
 waits up to a week for internet, ten at most. Paths on a computer are taken out like the phone's.
+The switch that adds the kind of computer starts off since 2026-12-28, as on the phone, and "Remove Enablit's data" deletes the reports that wait too ([UNDER_18](UNDER_18.md)).
 A computer's report says `macos` or `windows` in `platform` ([DT5](DESKTOP_DT5_NETWORK.md)); the system's version is part of the device's name. Started from source, reports stay on the computer.
 
 - **By hand, from anywhere:** "Report a problem" is always at the bottom left while the cloud is on, at the top right of the start screen, at the bottom left while setting up, and in More, Settings and

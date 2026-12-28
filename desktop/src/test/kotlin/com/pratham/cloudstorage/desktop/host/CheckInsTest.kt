@@ -21,6 +21,7 @@ class CheckInsTest {
         ControlService().use { service -> ComputerData.open(temporary.root.toPath().resolve("Enablit")) { TestSecret() }.use { data ->
             var later = 0L; val lock = Any()
             val checkIns = CheckIns(data, service.url, "1.0.0", ComputerSystem("macos", "macOS", "15"), { System.currentTimeMillis() + synchronized(lock) { later } }) { true }
+            com.pratham.cloudstorage.SetupAgreement(data.settings).answerAdult()
             runBlocking {
                 checkIns.checkInAtStart()
                 val looking = List(3) { launch(Dispatchers.IO) { while (isActive) checkIns.checkInIfDue() } }

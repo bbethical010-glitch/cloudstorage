@@ -281,6 +281,7 @@ private fun UserEditorV2(
         Text("What can they do?", style = EnablitTypographyV2.labelLarge, color = GraphiteTheme.colors.text, modifier = Modifier.padding(top = 4.dp))
         GSegmented(assignableRoles.map { it.roleName to it.displayName }, role, { if (!busy) role = it })
         Text(VaultRole.fromName(role).plainDescription(), style = EnablitTypographyV2.bodySmall, color = GraphiteTheme.colors.text2)
+        if (profile == null) Text(GUESTS_UNDER_18, style = EnablitTypographyV2.bodySmall, color = GraphiteTheme.colors.text2)
         error?.let { ProblemText(it.text, it.problem) }
     }
 }

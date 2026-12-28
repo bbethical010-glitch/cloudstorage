@@ -51,6 +51,7 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.pratham.cloudstorage.DebugEventLogger
 import com.pratham.cloudstorage.ListOrder
 import com.pratham.cloudstorage.ProblemKind
+import com.pratham.cloudstorage.SetupAgreement
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
@@ -148,7 +149,8 @@ fun Asked(view: View, acts: Acts) {
 
         Ask.Invite -> { var name by remember { mutableStateOf("") }; var right by remember { mutableStateOf(0) }; val next = { if (!busy) acts.invite(name, right) }
             Question("Invite someone", acts = acts, problem = view.askProblem, end = { Btn("Cancel", no); Yes("Next", !busy && name.isNotBlank(), next) }) {
-                Field("Their name", name, { name = it }, first(), limit = 64, onEnter = next); Head("What can they do?", 16f); Rights(right) { right = it } } }
+                Field("Their name", name, { name = it }, first(), limit = 64, onEnter = next); Head("What can they do?", 16f); Rights(right) { right = it }
+                Say("If they’re under 18, their parent or guardian has to agree.", 14.5f) } }
         is Ask.Invited -> Question("Send ${ask.name} the invitation", "It has your link and says what to do. ${ask.name} pastes it into Enablit, or opens the link in a browser.", acts,
             end = { Btn("Show code", { acts.ask(Ask.InviteCode(ask.name, ask.password)) }, kind = BtnKind.LINK); Gap(); Btn("Done", { acts.go(Page.SHARING) })
                 Btn("Copy invitation", { acts.copyInvitation(ask.name) }, kind = BtnKind.PRIMARY, icon = Lucide.Copy) }) {
@@ -185,7 +187,7 @@ fun Asked(view: View, acts: Acts) {
         Ask.Advanced -> Question("Advanced", acts = acts, end = { Btn("Close", no) }) { Rows(listOf(
             Triple("Get a new link", "The old one stops working") { acts.ask(Ask.NewLink) }, Triple("Technical log", "For our support team") { acts.ask(Ask.Log) },
             Triple("What Enablit shares", "And how to delete it") { acts.ask(Ask.Shares) },
-            Triple("Privacy and terms", "Opens in your browser") { acts.privacy() }, Triple("Remove Enablit’s data", "Your files stay on the drive") { acts.ask(Ask.RemoveData) },
+            Triple("Privacy policy", "Opens in your browser") { acts.privacy() }, Triple("Terms of use", "Opens in your browser") { acts.terms() }, Triple("Remove Enablit’s data", "Your files stay on the drive") { acts.ask(Ask.RemoveData) },
             Triple("About Enablit", if (view.about.ready != null) "A new version is ready" else "Version ${view.about.version}") { acts.ask(Ask.About) },
         ).map { (title, line, go) -> { ListRow(onClick = go) { TwoLines(title, line); Ic(Lucide.ChevronRight, 20.dp, quiet) } } }) }
         Ask.About -> view.about.let { about -> Question("About Enablit", "This is version ${about.version}." + (about.ready?.let { " Version ${it.version} is ready." } ?: if (about.newest == true) " It is the newest one." else ""), acts,
@@ -195,9 +197,11 @@ fun Asked(view: View, acts: Acts) {
             Question("Made with the work of others", acts = acts, close = { acts.ask(Ask.About) }, wide = true, end = { Btn("Copy", { acts.copy(text, "Copied") }, icon = Lucide.Copy); Yes("Close", onClick = no) }) { LogText(text) } }
         Ask.Updating -> Question("Get the new version", "The page in your browser shows how. When your download is there, quit Enablit here first. Your cloud is off until you open the new one.", acts,
             end = { Btn("Not now", no); Yes("Quit Enablit") { acts.quit() } })
-        Ask.Shares -> if (view.forgotten) Question("Your record is deleted", "This computer doesn’t check in any more. While your cloud is on, Enablit still uses the code in your link to find it, and looks for new versions.", acts, end = { Btn("Share again", acts::shareAgain, enabled = !busy); Yes("Close", onClick = no) })
+        Ask.Shares -> if (view.agreement != SetupAgreement.State.ADULT) NothingShared(view, acts, busy, no) else if (view.forgotten) Question("Your record is deleted", "This computer doesn’t check in any more. While your cloud is on, Enablit still uses the code in your link to find it, and looks for new versions.", acts, end = { Btn("Share again", acts::shareAgain, enabled = !busy); Yes("Close", onClick = no) })
             else Question("What Enablit shares", "Every few hours this computer tells us the code in your link, its Enablit version and its ${if (view.mac) "macOS" else "Windows"} version. It also says how much data went through our servers, as an amount only. That way we know what is in use, and can leave you a note.", acts, end = { Btn(if (busy) "Deleting…" else "Delete and stop", acts::deleteRecord, enabled = !busy); Yes("Close", onClick = no) }) {
                 Say("It never has your name, your password or anything about your files. Enablit also looks for new versions, which says nothing about this computer.", 15f) }
+        Ask.Withdraw -> Question("Take back your agreement?", "This is for the parent or guardian. Your cloud turns off, and nobody can reach its files until a parent or guardian agrees again. Any record of this computer at our service is deleted. The files stay on the drive.", acts,
+            end = { Btn("Cancel", no); Yes(if (busy) "Just a moment…" else "Take it back", !busy, acts::withdraw) })
         Ask.NewLink -> Question("Get a new link?", "Your link so far stops working, and so do links to files. Phones and browsers need the new one. Names and passwords stay the same.", acts, end = { Btn("Cancel", no); Yes(if (busy) "Just a moment…" else "Get a new link", !busy, acts::newLink) })
         Ask.RemoveData -> Question("Remove Enablit’s data?", "Your name, password, link and the people you invited are forgotten on this computer. You can’t get them back. Your files stay on the drive.", acts, end = { Btn("Cancel", no); Yes(if (busy) "Removing…" else "Remove", !busy, acts::removeData) })
         Ask.Log -> { val events by DebugEventLogger.events.collectAsState(); val text = events.joinToString("\n")
@@ -249,5 +253,20 @@ private fun ColumnScope.Code(link: String?) {
         // Whole pixels, or thin light lines would run through the code.
         val dot = kotlin.math.floor(size.width / dots.width); val from = (size.width - dot * dots.width) / 2
         for (x in 0 until dots.width) for (y in 0 until dots.height) if (dots[x, y]) drawRect(Color(0xFF222629), Offset(from + x * dot, from + y * dot), Size(dot, dot))
+    }
+}
+
+/** "What Enablit shares" for a cloud that doesn't check in: someone under 18 uses it, or a parent or guardian took their agreement back. Nothing here turns check-ins on. */
+@Composable
+private fun NothingShared(view: View, acts: Acts, busy: Boolean, no: () -> Unit) {
+    val withdrawn = view.agreement == SetupAgreement.State.WITHDRAWN
+    Question("What Enablit shares", if (withdrawn) "The agreement was taken back, so your cloud is off and nothing is sent. Your files are still on the drive. When you turn the cloud on, Enablit asks again who will use it."
+        else "This computer doesn’t check in with us, so no versions and no data amounts are sent. While your cloud is on, our online service uses the code in your link and your internet address to connect people to it.", acts, problem = view.askProblem,
+        end = { if (!withdrawn) Btn("Take back the agreement", { acts.ask(Ask.Withdraw) }, enabled = !busy); Yes("Close", onClick = no) }) {
+        if (view.recordLeft) {
+            Say("The record from this computer’s earlier check-ins still has to be deleted. Enablit keeps trying by itself.", 15f)
+            Btn(if (busy) "Trying…" else "Try now", acts::deleteRecordLeft, enabled = !busy)
+        }
+        Say("Enablit also looks for new versions, which says nothing about this computer. A problem report goes only when you press Send.", 15f)
     }
 }

@@ -1,5 +1,18 @@
 # Deferred Android Verification Ledger
 
+## 2026-12-28, people under 18 — DEFERRED_TESTS
+
+- **Why open:** no phone and no Windows PC was used, and Firebase and the live service can't be tried in the JVM tests. Needs an APK of `feature/under-18-setup`, a phone with Android 13 or newer, one with Android 8 to 12, a Mac and a Windows PC. See [UNDER_18](UNDER_18.md).
+- [ ] **U1 New phone, adult:** the question comes before the name; nothing is chosen; the links open the Privacy Policy and the Terms; the phone appears in the dashboard only after setup.
+- [ ] **U2 New phone, under 18:** the parent's part, then the cloud opens from another network. The phone never appears in the dashboard, also after a day and a restart.
+- [ ] **U3 Update over an installed app with the cloud on:** the cloud stays on, the question comes once. "Someone under 18": the phone's row in the dashboard goes.
+- [ ] **U4 Without internet in U3:** the app says that the record wasn't deleted, the report can be sent, and the row goes later by itself.
+- [ ] **U5 Firebase:** a fresh install makes no push token before an adult answers with notifications allowed; turning notifications off deletes it (a test message no longer arrives); under 18 there is none.
+- [ ] **U6 Android 8 to 12:** the app asks "Tell you when your cloud stops?", and a message arrives only after yes.
+- [ ] **U7 Taking the agreement back:** the cloud goes off, stays off after a restart of the phone, the files are on the drive, and turning it on asks again.
+- [ ] **U8 Computers, Mac and Windows:** U1 to U4 and U7 there, with the installed app, also when it starts with the computer; both links open in the browser.
+- [ ] **U9 Screen reader and large text:** TalkBack and VoiceOver read the two choices and the two boxes with their state; nothing is cut off at the largest text size.
+
 ## 2026-12-24, Android 16 as the target — DEFERRED_TESTS
 
 - **Why open:** no phone was connected, and the emulator image on the Mac is gone. Needs a phone with **Android 16** (the vivo I2221 has it), the APK of `feature/android-16-target`, and example files only. Never `connectedAndroidTest` on that phone. See [ANDROID_16](ANDROID_16.md).

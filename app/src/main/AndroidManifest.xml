@@ -89,6 +89,10 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@drawable/ic_stat_weather_needs" />
+        <!-- Firebase makes no token by itself. ControlPlane turns it on for an adult's cloud while notifications are allowed. -->
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
         <!-- No analytics: Firebase is used only for push delivery. -->
         <meta-data
             android:name="firebase_analytics_collection_deactivated"

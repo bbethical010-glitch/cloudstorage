@@ -6,6 +6,7 @@ import com.pratham.cloudstorage.ControlPlane
 import com.pratham.cloudstorage.NodeIdentity
 import com.pratham.cloudstorage.NodeSecurity
 import com.pratham.cloudstorage.nodeAuthStore
+import com.pratham.cloudstorage.setupAgreement
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.call
@@ -52,6 +53,8 @@ class ForgetThisPhoneTest {
     @Before fun start() {
         FakeAndroidKeyStore.install()
         NodeSecurity.establishLocalOwner(app.nodeAuthStore(), "owner", "synthetic owner password")
+        app.setupAgreement().answerAdult()
+        ControlPlane.push = FakePush()
         service.start()
         ControlPlane.serviceUrl = "http://127.0.0.1:${runBlocking { service.resolvedConnectors().first().port }}"
     }
@@ -59,6 +62,7 @@ class ForgetThisPhoneTest {
     @After fun stop() {
         service.stop(0, 0)
         ControlPlane.serviceUrl = BuildConfig.CONTROL_API_BASE_URL.trimEnd('/')
+        ControlPlane.push = FakePush()
     }
 
     private fun paths() = sent.map { it.path }

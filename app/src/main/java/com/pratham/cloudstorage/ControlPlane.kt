@@ -24,10 +24,38 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.TimeUnit
 
+/** Google's push service on this phone. Behind an interface, so that a test can prove that nobody asked it for a token. */
+internal interface PushService {
+    /** Lets Firebase make tokens by itself. The manifest has it off, so this is needed once; Firebase remembers it. */
+    fun on()
+    fun token(): String?
+    /** Stops that and deletes the token there is. False when it couldn't: it has to be tried again. */
+    fun off(): Boolean
+}
+
+private object FirebasePush : PushService {
+    private fun <T> wait(task: com.google.android.gms.tasks.Task<T>): T = com.google.android.gms.tasks.Tasks.await(task, 10, TimeUnit.SECONDS)
+    private val messaging get() = com.google.firebase.messaging.FirebaseMessaging.getInstance()
+
+    override fun on() { messaging.isAutoInitEnabled = true }
+    override fun token(): String? = wait(messaging.token)
+    override fun off(): Boolean = runCatching { messaging.isAutoInitEnabled = false; wait(messaging.deleteToken()) }
+        .onFailure { DebugEventLogger.failure("PUSH_OFF", it) }.isSuccess
+}
+
+/** What this phone's person said in setup, in a file of its own that no backup and no move to a new phone takes along. */
+fun Context.setupAgreement() = SetupAgreement(applicationContext.keyValueStore("setup_agreement"))
+
 /** Runs the check-in of `ControlCheckin.kt` on the phone: when, over which connection, and where the state is kept. */
 object ControlPlane {
     private const val PREFS = "control_plane"
     private const val WORK_NAME = "control_plane_checkin"
+    /** Something was sent since the last time the record was deleted. */
+    private const val RECORD = "record_may_exist"
+    private const val DELETE_AGAIN_MS = 10 * 60_000L
+    private const val PUSH_AGREED = "push_agreed"
+    private const val PUSH_IS_ON = "push_on"
+    private const val PUSH_IS_OFF = "push_off"
     internal const val TIMEOUT_MS = 15_000
 
     /** Android's own default names the phone's model, which is only shared with the owner's consent. */
@@ -36,6 +64,15 @@ object ControlPlane {
 
     /** Where the service is. Only tests change it. */
     internal var serviceUrl: String = BuildConfig.CONTROL_API_BASE_URL.trimEnd('/')
+
+    /** Only tests change it. */
+    internal var push: PushService = FirebasePush
+
+    /**
+     * Nothing that names this phone goes to the service before the question in setup is answered, nor ever from a cloud
+     * for someone under 18, nor after the owner had the record deleted. Every way to a check-in or a push token asks here.
+     */
+    private fun mayCheckIn(app: Context) = !forgotten(app) && app.setupAgreement().mayCheckIn
 
     private val stateLock = Any()
     private val stateFlowInternal = MutableStateFlow<ControlState?>(null)
@@ -51,7 +88,7 @@ object ControlPlane {
         ControlPolicy.remoteAccessAllowed(state(context), now)
 
     /** Device model and manufacturer are sent only with the owner's consent (off by default). */
-    fun shareDeviceDetails(context: Context): Boolean = prefs(context).getBoolean("share_device_details", false)
+    fun shareDeviceDetails(context: Context): Boolean = prefs(context).getBoolean("share_device_details", false) && context.setupAgreement().mayCheckIn
 
     fun setShareDeviceDetails(context: Context, share: Boolean) {
         prefs(context).edit().putBoolean("share_device_details", share).apply()
@@ -59,22 +96,48 @@ object ControlPlane {
 
     private val backgroundScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
-    /** FCM issued a new token: remember it and tell the backend straight away. */
+    private fun notificationsOn(app: Context) = NotificationManagerCompat.from(app).areNotificationsEnabled()
+
+    /** Android 13 and newer ask for notifications themselves. Before that nothing asks, so the app does, before there is a token. */
+    private val androidAsks get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    fun pushAgreed(context: Context): Boolean = androidAsks || prefs(context).getBoolean(PUSH_AGREED, false)
+
+    /** Whether the switch for messages belongs on this phone: where Android has its own, that one counts. */
+    fun pushIsAskedHere(context: Context): Boolean = !androidAsks && mayCheckIn(context.applicationContext) && notificationsOn(context.applicationContext)
+    fun pushToAsk(context: Context): Boolean = pushIsAskedHere(context) && !prefs(context).contains(PUSH_AGREED)
+
+    fun answerPush(context: Context, yes: Boolean) {
+        val app = context.applicationContext
+        prefs(app).edit().putBoolean(PUSH_AGREED, yes).apply()
+        backgroundScope.launch { checkIn(app, reason = "push_choice") }
+    }
+
+    private fun pushWanted(app: Context) = mayCheckIn(app) && notificationsOn(app) && pushAgreed(app)
+
+    /** FCM issued a new token: remember it and tell the backend straight away. One that nobody wants goes again. */
     fun onNewPushToken(context: Context, token: String) {
         val app = context.applicationContext
-        prefs(app).edit().putString("fcm_token", token).apply()
+        if (pushWanted(app)) prefs(app).edit().putString("fcm_token", token).apply()
+        else prefs(app).edit().remove(PUSH_IS_OFF).apply()
         backgroundScope.launch { checkIn(app, reason = "push_token") }
+    }
+
+    /** Lets Firebase make a token, or takes the one there is away. Only while [requests] is held. */
+    private fun followPush(app: Context) {
+        val prefs = prefs(app)
+        if (pushWanted(app)) {
+            if (!prefs.getBoolean(PUSH_IS_ON, false)) runCatching { push.on() }.onFailure { DebugEventLogger.failure("PUSH_ON", it) }
+                .onSuccess { prefs.edit().putBoolean(PUSH_IS_ON, true).remove(PUSH_IS_OFF).apply() }
+            return
+        }
+        // From before the question: what is there stays until it is answered.
+        if (app.setupAgreement().state == SetupAgreement.State.UNANSWERED && notificationsOn(app)) return
+        if (!prefs.getBoolean(PUSH_IS_OFF, false) && push.off()) prefs.edit().putBoolean(PUSH_IS_OFF, true).remove(PUSH_IS_ON).remove("fcm_token").apply()
     }
 
     /** Current FCM token, or null if Firebase isn't available (no Play services, no config). */
     private fun pushToken(context: Context): String? {
-        val fresh = runCatching {
-            com.google.android.gms.tasks.Tasks.await(
-                com.google.firebase.messaging.FirebaseMessaging.getInstance().token,
-                10,
-                TimeUnit.SECONDS
-            )
-        }.getOrNull()
+        val fresh = runCatching { push.token() }.getOrNull()
         if (!fresh.isNullOrBlank()) {
             prefs(context).edit().putString("fcm_token", fresh).apply()
             return fresh
@@ -93,8 +156,9 @@ object ControlPlane {
     }
 
     /**
-     * One check-in. Skipped until local owner setup exists, so phones that never finish setup are
-     * never registered, and skipped if the last attempt was under [minIntervalMs] ago.
+     * One check-in. Skipped unless [mayCheckIn], skipped until local owner setup exists, so phones that never finish setup are
+     * never registered, and skipped if the last attempt was under [minIntervalMs] ago. Whatever calls it, a record that
+     * still has to go is deleted first, and push follows what is allowed.
      */
     suspend fun checkIn(context: Context, reason: String, minIntervalMs: Long = 0L): ControlState = withContext(Dispatchers.IO) {
         requests.withLock { checkInNow(context.applicationContext, reason, minIntervalMs) }
@@ -103,22 +167,26 @@ object ControlPlane {
     private fun checkInNow(app: Context, reason: String, minIntervalMs: Long): ControlState {
         val now = System.currentTimeMillis()
         val current = state(app)
-        if (forgotten(app)) return current
+        followPush(app)
+        if (!deletePendingNow(app, if (reason == "setup") 0L else DELETE_AGAIN_MS) || !mayCheckIn(app)) return state(app)
         val nodePrefs = app.nodeAuthStore()
         if (!runCatching { NodeSecurity.hasAccount(nodePrefs) }.getOrDefault(false)) return current
         if (!ControlPolicy.shouldCheckIn(current, now, minIntervalMs)) return current
         if (serviceUrl.isBlank()) return current
 
         val share = shareDeviceDetails(app)
-        val notificationsOn = NotificationManagerCompat.from(app).areNotificationsEnabled()
+        // "Off" is also what makes the service delete a token it has.
+        val messages = notificationsOn(app) && pushAgreed(app)
+        // Before it goes: the answer may be lost, and then there is a record all the same.
+        prefs(app).edit().putBoolean(RECORD, true).commit()
         val payload = CheckinPayload(
             appVersionName = BuildConfig.VERSION_NAME,
             appVersionCode = BuildConfig.VERSION_CODE,
             androidSdk = Build.VERSION.SDK_INT,
             manufacturer = if (share) Build.MANUFACTURER?.take(40) else null,
             model = if (share) Build.MODEL?.take(60) else null,
-            notificationsEnabled = notificationsOn,
-            fcmToken = if (notificationsOn) pushToken(app) else null,
+            notificationsEnabled = messages,
+            fcmToken = if (messages) pushToken(app) else null,
             traffic = app.routeTraffic().totals()
         )
         val answer = signedPost(app, "/v1/node/checkin", ControlCheckinProtocol.body(payload))
@@ -146,16 +214,65 @@ object ControlPlane {
     suspend fun forget(context: Context): Boolean = withContext(Dispatchers.IO) {
         val app = context.applicationContext
         requests.withLock {
-            val answer = signedPost(app, "/v1/node/forget", ControlCheckinProtocol.FORGET_BODY)
-            val deleted = answer.status == 200 && ControlCheckinProtocol.parse(answer.text)?.ok == true
-            if (deleted) {
-                prefs(app).edit().putBoolean("forgotten", true).putBoolean("share_device_details", false).apply()
-                app.routeTraffic().forget()
+            if (app.setupAgreement().state == SetupAgreement.State.UNANSWERED) return@withLock false
+            deleteRecordNow(app).also { deleted ->
+                if (deleted) { prefs(app).edit().putBoolean("forgotten", true).apply(); followPush(app) }
             }
-            DebugEventLogger.log("CONTROL_FORGET status=${answer.status ?: "none"} error=${answer.error ?: "none"}")
-            deleted
         }
     }
+
+    /** The service may hold something about this phone: it was sent something since the last time that was deleted. */
+    fun recordMayExist(context: Context): Boolean =
+        prefs(context).getBoolean(RECORD, false) || (!forgotten(context) && state(context).lastAttemptAt != 0L)
+
+    /** Only while [requests] is held. True once the service confirmed that it holds nothing. */
+    private fun deleteRecordNow(app: Context): Boolean {
+        val answer = signedPost(app, "/v1/node/forget", ControlCheckinProtocol.FORGET_BODY)
+        val deleted = answer.status == 200 && ControlCheckinProtocol.parse(answer.text)?.ok == true
+        if (deleted) {
+            prefs(app).edit().putBoolean("share_device_details", false).remove(RECORD).apply()
+            app.routeTraffic().forget()
+        }
+        DebugEventLogger.log("CONTROL_FORGET status=${answer.status ?: "none"} error=${answer.error ?: "none"}")
+        return deleted
+    }
+
+    private val deleteFailedInternal = MutableStateFlow(false)
+    /** The last try to delete a record that has to go didn't work. It is tried again by itself. */
+    val deleteFailed: StateFlow<Boolean> = deleteFailedInternal.asStateFlow()
+
+    /** Only while [requests] is held. True when nothing has to be deleted any more. */
+    private fun deletePendingNow(app: Context, every: Long): Boolean {
+        val agreement = app.setupAgreement()
+        val now = SystemClock.elapsedRealtime()
+        if (agreement.deletePending) { if (triedAt?.let { now - it < every } == true) return false; triedAt = now }
+        val gone = !agreement.deletePending || ((serviceUrl.isBlank() || deleteRecordNow(app)) && runCatching {
+            agreement.recordDeleted()
+            // Nothing confirms a pause, a block or a note here any more; the relay goes on enforcing them. The oldest version still counts.
+            change(app) { ControlState(minAppVersionCode = it.minAppVersionCode) }
+        }.onFailure { DebugEventLogger.log("CONTROL_FORGET failed ${it.javaClass.simpleName}") }.isSuccess)
+        deleteFailedInternal.value = !gone
+        return gone
+    }
+
+    /** After an answer in setup or a withdrawal. False when a record that has to go is still there: say so. It is tried again. */
+    suspend fun agreementChanged(context: Context): Boolean {
+        checkIn(context, reason = "setup")
+        return !context.setupAgreement().deletePending
+    }
+
+    /**
+     * Whenever the app is opened: push follows what is allowed, and a record that has to go is asked for again, at most
+     * every [DELETE_AGAIN_MS]. The six-hour job does the same. No check-in: opening the app never was one.
+     */
+    suspend fun appOpened(context: Context): Unit = withContext(Dispatchers.IO) {
+        val app = context.applicationContext
+        requests.withLock {
+            followPush(app)
+            deletePendingNow(app, DELETE_AGAIN_MS)
+        }
+    }
+    @Volatile private var triedAt: Long? = null
 
     suspend fun startCheckInsAgain(context: Context): ControlState {
         prefs(context).edit().putBoolean("forgotten", false).apply()

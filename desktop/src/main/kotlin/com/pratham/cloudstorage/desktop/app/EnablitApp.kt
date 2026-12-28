@@ -61,6 +61,7 @@ fun EnablitApp(view: View, acts: Acts, journey: Journey? = null) = EnablitDeskto
     CompositionLocalProvider(LocalJourney provides way) {
         Box(Modifier.fillMaxSize().background(c.bg)) {
             if (view.update?.needed == true && view.phase in setOf(Phase.SETUP, Phase.OFF, Phase.ON)) UpdateNeeded(view, acts)
+            else if (view.askAge && (view.phase == Phase.OFF || view.phase == Phase.ON)) AgeScreen(view, acts)
             else when (view.phase) {
                 Phase.OPENING -> Unit
                 Phase.BROKEN -> Broken(view, acts)

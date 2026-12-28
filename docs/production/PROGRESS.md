@@ -4,6 +4,10 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-28 — People under 18, branch `feature/under-18-setup` (owner request).** Setup asks who the cloud is for, a parent or guardian agrees for someone under 18, and such a cloud sends no check-ins: [UNDER_18](UNDER_18.md). It does not verify the parent.
+  - **Now:** built and tested on a Mac, and committed for a pull request (the owner said yes on 2026-12-28). Not merged, no version was raised or published. Session [`session/20261228_002313/`](../../session/20261228_002313/).
+  - **Next:** the owner decides about merging; then U1 to U9 in the [ledger](DEVICE_TEST_LEDGER.md). The privacy page's text about under-18s may only change once this is in people's hands.
+  - **Evidence:** see the session notes. Not run: a phone, Windows, the live service.
 - **2026-12-27 — What the V2025 showed, branch `fix/phone-test-1227` (owner request).** Faults around the opening screen, a longer start-up animation in both apps, and a file that goes away while the computer app looks at it: [PHONE_LAYOUT](PHONE_LAYOUT.md).
   - **Now:** built and tested on a Mac, and tried on the V2025. No version was raised or published. Session [`session/20261227_175804/`](../../session/20261227_175804/).
   - **Next:** the message after a real stop by vivo (P1), and what is left of P2 to P5 and L2 to L6 in the [ledger](DEVICE_TEST_LEDGER.md).

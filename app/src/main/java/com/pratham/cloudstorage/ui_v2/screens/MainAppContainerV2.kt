@@ -123,6 +123,10 @@ fun MainAppContainerV2(
     phoneActions: PhoneFilesActions = PhoneFilesActions.NONE,
     /** What happened on this phone's drive, newest first. [recentEvents] only has what happened since the app started. */
     history: List<AuditEvent> = emptyList(),
+    /** Who the cloud is for. Setup asks it; an app that was set up before the question asks it once, over everything. */
+    age: AgeAnswers = AgeAnswers.ANSWERED,
+    /** Android 8 to 12 ask nobody about notifications, so the app does once, before there is a push token. Null: nothing to ask. */
+    onPushAnswer: ((Boolean) -> Unit)? = null,
 ) {
     // G3e: the mission tour replaces the old walkthrough. Missions tick on real events (cloud on, a browser
     // sign-in, an upload, a share link); people who finished the old tour get a one-time offer instead.
@@ -171,9 +175,10 @@ fun MainAppContainerV2(
     LaunchedEffect(currentTab, devices.devices.size) { if (currentTab == AppTabV2.Host) deviceActions.look() }
 
     // Use a scanned or linked phone code once setup is done: this phone's own code gets a plain note instead.
-    LaunchedEffect(pendingJoinNodeId, setupActive) {
+    val askingAge = !setupActive && age.overTheApp
+    LaunchedEffect(pendingJoinNodeId, setupActive, askingAge) {
         val code = pendingJoinNodeId ?: return@LaunchedEffect
-        if (setupActive) return@LaunchedEffect
+        if (setupActive || askingAge) return@LaunchedEffect
         if (code.equals(shareCode, ignoreCase = true)) {
             android.widget.Toast.makeText(joinContext, "That's this phone's own code. Scan the code shown on the other phone.", android.widget.Toast.LENGTH_LONG).show()
         } else {
@@ -206,7 +211,7 @@ fun MainAppContainerV2(
         covered = !bootDone,
     )
     val screenName = when {
-        inSetup -> "Setup"
+        inSetup || askingAge -> "Setup" // The same name, whoever the cloud is for.
         opening.up -> "Opening screen"
         viewingPath != null -> "File viewer"
         devices.signIn != null -> "Sign in to a device"
@@ -220,7 +225,7 @@ fun MainAppContainerV2(
     androidx.compose.runtime.CompositionLocalProvider(LocalOpening provides opening) { Box(modifier = Modifier.fillMaxSize()) {
         // Under the opening screen there is nothing to find, for a screen reader either. It is built in time to arrive.
         if (!opening.up || opening.awake || opening.way != Opening.Way.NONE) Scaffold(
-            modifier = if (opening.up) Modifier.clearAndSetSemantics { } else Modifier,
+            modifier = if (opening.up || askingAge) Modifier.clearAndSetSemantics { } else Modifier,
             containerColor = GraphiteTheme.colors.bg,
             bottomBar = {
                 GNavBar(
@@ -268,7 +273,7 @@ fun MainAppContainerV2(
                             MorePage.BackgroundUse -> BackgroundUsePage(onDone = closePage, onBack = closePage)
                             MorePage.Password -> PasswordPage(library.owner, onResetPassword, closePage)
                             MorePage.Appearance -> AppearancePage(themeMode, onSetThemeMode, closePage)
-                            MorePage.Privacy -> PrivacyPage(closePage)
+                            MorePage.Privacy -> PrivacyPage(closePage, age)
                             MorePage.Help -> HelpPage({ tour.start(); morePage = null; currentTab = AppTabV2.Host }, closePage)
                             MorePage.Advanced -> AdvancedPage(relayBaseUrl, onUpdateRelayBaseUrl, cpu, memory, speed, tunnelStatus, closePage)
                         }
@@ -392,7 +397,7 @@ fun MainAppContainerV2(
 
         // Setup covers everything: nothing may be found under it.
         val sky = uiState.weatherState(hostStatusText(isNodeRunning, isNodeStarting, tunnelStatus).reachability, deviceOnline)
-        if (!inSetup && (opening.up || opening.way == Opening.Way.ARRIVING)) OpeningScreenV2(
+        if (!inSetup && !askingAge && (opening.up || opening.way == Opening.Way.ARRIVING)) OpeningScreenV2(
             opening = opening,
             covered = !bootDone,
             weather = sky,
@@ -456,6 +461,7 @@ fun MainAppContainerV2(
                 onToggleNode = onToggleNode,
                 onCopyLink = onCopyCode,
                 onOpenNotificationSettings = onOpenNotificationSettings,
+                age = age,
             )
         }
 
@@ -478,6 +484,14 @@ fun MainAppContainerV2(
                 NodeUrlBuilder.buildWebConsoleUrl(remoteRelayAddress(relayBaseUrl), page.nodeId)?.let(onOpenInBrowser)
             })
         }
+
+        if (askingAge) AgeQuestionV2(age)
+        else if (onPushAnswer != null && bootDone && !inSetup) com.pratham.cloudstorage.ui_v2.components.graphite.GDialog(
+            title = "Tell you when your cloud stops?",
+            message = "Enablit can send this phone a notification when your cloud goes offline. For that it needs a push token, which Google Firebase makes for this phone. You can change this under More, Privacy.",
+            confirmLabel = "Yes, tell me", dismissLabel = "No, thanks", icon = Lucide.Bell,
+            onConfirm = { onPushAnswer(true) }, onDismiss = { onPushAnswer(false) },
+        )
 
         // Over setup too, which can also have something to say.
         com.pratham.cloudstorage.ui_v2.components.NoticesV2(
