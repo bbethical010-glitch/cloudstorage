@@ -65,7 +65,7 @@ Everything the site states about stores, contact and legal details is in `src/co
 
 Play Console and the app may already point at these, so they keep the same paths:
 `/privacy/`, `/terms/` (Terms of Service), `/deletion/`, `/support/`, `/join` (App Links fallback) and
-`/.well-known/assetlinks.json`. New: `/how-it-works/`, `/about/`, `/founder/`, `/report/`, `/conditions/` (Terms & Conditions), `/get/` (asking for a link; not listed in search or menus), `404.html`, and `/download/`, which Enablit for Mac and Windows opens when there is a
+`/.well-known/assetlinks.json`. New: `/how-it-works/`, `/about/`, `/founder/`, `/report/`, `/conditions/` (Terms & Conditions), `/get/` (asking for a link; "Sign up" in the menu), `404.html`, and `/download/`, which Enablit for Mac and Windows opens when there is a
 newer version: **never move it.**
 
 ## Publishing
