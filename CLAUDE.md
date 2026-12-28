@@ -48,6 +48,7 @@ library versions as `:app`. Both use the package `com.pratham.cloudstorage`.
 | `app/.../AndroidNodePorts.kt`, `NodeIdentity.kt` | The phone's side of node-core: SharedPreferences, logcat, tunnel host, Android Keystore |
 | `node-core/.../NodeAuthorization.kt`, `VaultRole` | Authorization and role gates for every route |
 | `app/.../Saf*Storage.kt`, `node-core/.../HostStorage.kt`, `AuthorizedStorageOperations.kt` | All file I/O: SAF/DocumentFile on the phone, behind the `HostStorage` port |
+| `node-core/.../SameWifi.kt`, `WifiDoor.kt`, `WifiIdentity.kt`, `Neighbours.kt` | Devices on the same Wi-Fi, without the relay ([SAME_WIFI](docs/production/SAME_WIFI.md)). `PhoneRadio` and `ComputerRadio` find them |
 | `node-core/.../RelayTunnelClient.kt` | Outbound WebSocket tunnel to the relay |
 | `desktop/.../drives/` | The computer's side of storage: the chosen external drive, by volume identity ([DT2](docs/production/DESKTOP_DT2_DRIVE_STORAGE.md)). All file access goes through `HostedDrive.place()` and `DriveStorage.locate()` |
 | `desktop/.../drives/Media.kt` | HEIC, videos and songs through FFmpeg (and `sips` on a Mac) as separate processes ([DESKTOP_FILES](docs/production/DESKTOP_FILES.md)). Eject ends them first |

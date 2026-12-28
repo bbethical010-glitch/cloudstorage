@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.components.TabTitle
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -124,6 +125,8 @@ fun HomeScreenV2(
     /** Opens the ways to another device. */
     onConnect: () -> Unit = {},
     onAllDevices: () -> Unit = {},
+    /** The row that leads to others on the same Wi-Fi. */
+    sameWifi: (@Composable () -> Unit)? = null,
     /** The core element's state (G2). Null falls back to what this screen's own parameters show. */
     weather: WeatherState? = null,
     /** Opens the page where the online address can be checked (the "Check the address" fix). */
@@ -172,7 +175,7 @@ fun HomeScreenV2(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Enablit", style = EnablitTypographyV2.headlineLarge, color = c.text, modifier = Modifier.semantics { heading() })
+        TabTitle("Enablit")
 
         WeatherNodeControl(
             weather = shownWeather,
@@ -186,7 +189,7 @@ fun HomeScreenV2(
 
         if (gone) {
             DriveGone(drive, onLookAgain, onSelectFolder)
-            DevicesOnHome(devices, onOpenDevice, onConnect, onAllDevices)
+            DevicesOnHome(devices, onOpenDevice, onConnect, onAllDevices, sameWifi)
         } else {
             // The weather itself says what is wrong here, so it is reported from here. The other states pass by themselves or have a card.
             if (folderUri != null && shownWeather == WeatherState.Needs) ReportProblemLink(AppProblem(shownWeather.line, "CLOUD_NOT_RUNNING"))
@@ -195,7 +198,7 @@ fun HomeScreenV2(
             if (cloudOn) GButton("Send your link", { showLink = true }, Modifier.padding(end = 3.dp, bottom = 3.dp), style = GButtonStyle.Primary, icon = Lucide.Share2, enabled = consoleUrl != null, fullWidth = true)
             else if (folderUri != null) Text("Your files open on this phone only. Turn it on to reach them from anywhere.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
 
-            DevicesOnHome(devices, onOpenDevice, onConnect, onAllDevices)
+            DevicesOnHome(devices, onOpenDevice, onConnect, onAllDevices, sameWifi)
 
             if (tour != null) MissionTourSection(
                 tour,

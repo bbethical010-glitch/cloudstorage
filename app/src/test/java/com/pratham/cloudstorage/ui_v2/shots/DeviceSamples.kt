@@ -27,6 +27,10 @@ internal object DeviceSamples {
         OtherDevicesState(listOf(gone, oldPhone), gone, NativeFilesState(root, null, error = "It may be off, asleep or not online. Open Enablit on it and turn its cloud on, then try again.", errorKind = NativeFilesErrorKind.DEVICE_OFFLINE))
     }
     val found = DeviceSignIn(laptop.nodeId, OtherDevice.Kind.COMPUTER, "Laptop", "", known = false, online = true)
+    val fromWifi = DeviceSignIn("D".repeat(64), OtherDevice.Kind.PHONE, "Phone DDDD", "", known = false, online = true, code = WifiIdentity.code("D".repeat(64)))
+    /** A Wi-Fi with one device that is known and one that is new. */
+    val around = state().copy(devices = listOf(laptop.copy(near = true), oldPhone.copy(online = null, unsure = true)), findable = true, door = SameWifi.Door.OPEN,
+        near = listOf(NearDevice(laptop.nodeId, OtherDevice.Kind.COMPUTER, "Laptop", true), NearDevice(fromWifi.nodeId, OtherDevice.Kind.PHONE, null, false)))
     val refused = found.copy(username = "owner", problem = DeviceProblem("That username or password isn't right", "Use the ones for that device, not the ones for this phone.", NativeFilesErrorKind.DEVICE_REFUSED, "DEVICE_WRONG_SIGN_IN"))
 
     @Composable

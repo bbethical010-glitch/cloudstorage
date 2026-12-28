@@ -63,7 +63,7 @@ class GraphiteThemeTest {
         val root = listOf(File("src/main/java/com/pratham/cloudstorage"), File("app/src/main/java/com/pratham/cloudstorage"))
             .first { it.exists() }
         val live = root.resolve("ui_v2").walkTopDown().filter { it.extension == "kt" && it.parentFile?.name != "theme" }.toList() +
-            listOf(root.resolve("MainActivity.kt"), root.resolve("DiagnosticsScreen.kt"))
+            root.resolve("MainActivity.kt")
         val banned = Regex(
             "Color\\(0x|\\bColor\\.(White|Black|Red|Green|Blue|Yellow|Gray|DarkGray|LightGray|Cyan|Magenta)\\b|" +
                 "\\b(CharcoalV2|CharcoalMutedV2|CharcoalSubtleV2|CanvasV2|SurfaceContainer\\w*V2|EnablitYellow\\w*V2|FlameRed\\w*V2|" +

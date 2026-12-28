@@ -18,7 +18,9 @@ import com.pratham.cloudstorage.OtherCloudProblem
 import com.pratham.cloudstorage.OtherDevice
 import com.pratham.cloudstorage.OtherDeviceStore
 import com.pratham.cloudstorage.ProblemWords
+import com.pratham.cloudstorage.SameWifi
 import com.pratham.cloudstorage.VaultPathPolicy
+import com.pratham.cloudstorage.WifiIdentity
 import com.pratham.cloudstorage.desktop.host.ComputerDirectEngine
 import com.pratham.cloudstorage.desktop.host.ComputerNode
 import com.pratham.cloudstorage.desktop.host.InDownloads
@@ -29,6 +31,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -38,9 +41,14 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.Paths
 
-/** Another device as the window shows it. [online] is null until it was asked. */
-data class DeviceCard(val id: String, val name: String, val kind: OtherDevice.Kind, val drive: String?, val user: String, val online: Boolean?, private val may: Set<String>) {
+/** Another device as the window shows it. [online] is null until it was asked, and when nobody could say: then it is [unsure]. [near]: on this Wi-Fi. */
+data class DeviceCard(val id: String, val name: String, val kind: OtherDevice.Kind, val drive: String?, val user: String, val online: Boolean?, private val may: Set<String>, val unsure: Boolean = false, val near: Boolean = false) {
     fun may(what: String) = what in may
+}
+
+/** A device found on this Wi-Fi. [known]: what this computer calls it already. */
+data class NearDevice(val id: String, val kind: OtherDevice.Kind, val known: String?, val signedIn: Boolean) {
+    val name get() = known ?: SameWifi.plainName(kind, id)
 }
 
 /** The files of the open device, or what is in the way of them. */
@@ -62,13 +70,16 @@ class FarView {
     /** Files in this folder that are on this computer already. */
     var saved by mutableStateOf<Set<String>>(emptySet())
     val device get() = devices.firstOrNull { it.id == open }
+    /** On this Wi-Fi now; null where this app can't look for them. */
+    var near by mutableStateOf<List<NearDevice>?>(null)
 }
 
 /** Questions about another device. Each knows its device and file, as another one may be open by the time it is answered. */
 sealed interface FarAsk : Ask {
     object Add : FarAsk
     data class SignIn(val id: String, val kind: OtherDevice.Kind, val name: String, val user: String, val known: Boolean, val online: Boolean,
-                      /** Whose device it is, when their invitation said so. */ val from: String? = null) : FarAsk
+                      /** Whose device it is, when their invitation said so. */ val from: String? = null,
+                      /** Of a new device from this Wi-Fi: what it has to show on its own screen too. */ val code: String? = null) : FarAsk
     data class DeviceMenu(val device: DeviceCard) : FarAsk
     data class NameDevice(val device: DeviceCard) : FarAsk
     data class Remove(val device: DeviceCard) : FarAsk
@@ -105,11 +116,13 @@ internal class OtherDevices(
     private val say: (text: String, code: String, failure: Exception, title: String) -> Unit,
     private val transfers: DeviceTransfers = DeviceTransfers(),
     /** The library for direct links; null where it doesn't work. Loaded when the first device is opened. */
-    private val library: () -> DirectCaller? = { ComputerDirectEngine.orNull() }
+    private val library: () -> DirectCaller? = { ComputerDirectEngine.orNull() },
+    private val wifi: SameWifi? = null
 ) {
     private val far = view.far
     private val store: OtherDeviceStore get() = data().devices
-    private val online = HashMap<String, Boolean>()
+    /** What was last heard of each device; null when nobody could say. */
+    private val online = HashMap<String, Boolean?>()
 
     private class Connection(val device: OtherDevice, val cloud: OtherCloud)
     private val connections = HashMap<String, Connection>()
@@ -126,7 +139,7 @@ internal class OtherDevices(
         val token = store.token(device) ?: throw FarProblem(OtherCloudProblem(OtherCloudProblem.Kind.SIGN_IN_AGAIN, "NO_SIGN_IN"), device.name)
         Connection(device, cloud(device.relay, id, token, way(device.relay, id))).also { connections[id] = it }
     }
-    private fun cloud(address: String, id: String, token: String?, way: DirectWay? = null) = try { OtherCloud(address, id, token, direct = way) }
+    private fun cloud(address: String, id: String, token: String?, way: DirectWay? = null) = try { OtherCloud(address, id, token, linked = way, near = { wifi?.neighbours?.get(id) }) }
         catch (error: IllegalArgumentException) { throw OtherCloudProblem(OtherCloudProblem.Kind.SERVICE_DOWN, "ADDRESS_NOT_USABLE", error) }
 
     /** Asks the device something, and learns from a no. */
@@ -143,17 +156,37 @@ internal class OtherDevices(
         scope.launch { show(); if (far.open == device.nodeId && far.files is FarFiles.Here) load(quietly = true) }
     }
 
-    private fun card(it: OtherDevice) = DeviceCard(it.nodeId, it.name, it.kind, it.storage, it.username, online[it.nodeId], it.permissions)
+    private fun card(it: OtherDevice) = DeviceCard(it.nodeId, it.name, it.kind, it.storage, it.username, online[it.nodeId], it.permissions, it.nodeId in online && online[it.nodeId] == null, wifi?.neighbours?.get(it.nodeId) != null)
     private fun show() {
         far.devices = store.all().map(::card)
+        far.near = wifi?.neighbours?.all?.value?.values?.map { near -> store.get(near.nodeId).let { NearDevice(near.nodeId, near.kind, it?.name, it?.sealed != null) } }?.sortedWith(compareBy({ it.known == null }, { it.name.lowercase() }))
+        // Only with a reason: macOS asks its owner whether an app may look around in their network.
+        if (far.devices.isNotEmpty() || view.ask == FarAsk.Add || view.findable) wifi?.look(true)
         if (far.open != null && far.device == null) far.open = null
     }
 
     suspend fun begin() { withContext(Dispatchers.IO) { store }; show(); look() }
+    /** Somebody wants to see who is here. */
+    fun lookAround() = show()
+    /** For as long as the app runs: who comes to this Wi-Fi and who leaves it. */
+    suspend fun watchWifi(seen: () -> Boolean) = coroutineScope {
+        val wifi = wifi ?: return@coroutineScope
+        launch {
+            var before = emptySet<String>()
+            wifi.neighbours.all.collect { now ->
+                show()
+                // One that couldn't be reached opens by itself; one that went is asked for online.
+                if (far.open in now.keys - before && (far.files as? FarFiles.Trouble)?.way == FarFiles.Way.UNREACHABLE) load(quietly = true)
+                if (now.keys != before) look()
+                before = now.keys
+            }
+        }
+        while (true) { delay(if (view.ask == FarAsk.Add) 3_000 else 10_000); if (seen()) withContext(Dispatchers.IO) { wifi.refresh() } }
+    }
     /** Everything about other devices was deleted. */
     fun forgotten() {
         val clouds = synchronized(connections) { connections.values.map { it.cloud }.also { connections.clear(); ways.values.forEach { it.close() }; ways.clear() } }
-        online.clear(); far.open = null; far.files = FarFiles.Loading; far.saved = emptySet(); show()
+        wifi?.look(false); wifi?.neighbours?.clear(); online.clear(); far.open = null; far.files = FarFiles.Loading; far.saved = emptySet(); show()
         signOut(clouds)
     }
     private fun signOut(clouds: List<OtherCloud>) = clouds.forEach { cloud ->
@@ -168,7 +201,8 @@ internal class OtherDevices(
 
     // ---- Adding, signing in, opening ----
 
-    private suspend fun isOnline(address: String, id: String): Boolean = withContext(Dispatchers.IO) { cloud(address, id, null).online() }
+    /** Not for long: the service may be asleep or gone, and "Looking…" for ever says nothing. */
+    private suspend fun isOnline(address: String, id: String, withinMs: Long = LOOK_MS): Boolean = withContext(Dispatchers.IO) { cloud(address, id, null).online(withinMs) }
 
     /** The device a pasted link leads to, or [Typed]. [own] is this computer's link. */
     private fun idIn(link: String, own: String?): Pair<String, OtherDevice.Kind> {
@@ -185,8 +219,14 @@ internal class OtherDevices(
         val (id, kind) = idIn(invited?.link ?: pasted.trim(), view.link)
         val known = store.get(id)
         if (known?.sealed != null) { if (view.ask == FarAsk.Add) { view.ask = null; choose(id) }; return null }
-        val there = try { isOnline(known?.relay ?: relay, id) } catch (problem: OtherCloudProblem) { throw FarProblem(problem, known?.name ?: "it") }
+        val there = try { isOnline(known?.relay ?: relay, id, FIND_MS) } catch (problem: OtherCloudProblem) { throw FarProblem(problem, known?.name ?: "it") }
         return FarAsk.SignIn(id, known?.kind ?: kind, known?.name ?: freeName(kind, invited?.from), invited?.name ?: known?.username.orEmpty(), known != null, there, invited?.from)
+    }
+    /** One from the list of this Wi-Fi. Null when its files open now. */
+    fun meet(id: String): FarAsk.SignIn? {
+        val known = store.get(id); val kind = wifi?.neighbours?.get(id)?.kind ?: known?.kind ?: OtherDevice.Kind.UNKNOWN
+        if (known?.sealed != null) { choose(id); return null }
+        return FarAsk.SignIn(id, kind, known?.name ?: store.free(SameWifi.plainName(kind, id)), known?.username.orEmpty(), known != null, true, code = if (known == null) WifiIdentity.code(id) else null)
     }
     fun signInAgain() { store.get(far.open ?: return)?.let { view.ask = FarAsk.SignIn(it.nodeId, it.kind, it.name, it.username, true, true) } }
 
@@ -269,7 +309,7 @@ internal class OtherDevices(
             // Its owner may have renamed it, or put another drive in it.
             if (on && device.sealed != null && heardAt[device.nodeId].let { it == null || System.nanoTime() - it > HEARD_NS }) describe(device.nodeId)
         }
-        catch (problem: OtherCloudProblem) { DebugEventLogger.log("OTHER_DEVICE_ONLINE ${problem.kind} ${problem.code}") }
+        catch (problem: OtherCloudProblem) { DebugEventLogger.log("OTHER_DEVICE_ONLINE ${problem.kind} ${problem.code}"); online[device.nodeId] = if (problem.kind == OtherCloudProblem.Kind.OFF) false else null; show() }
     } }
 
     /** While Home or Files is on the screen: who is online, and a device that couldn't be reached opens by itself once it is back. */
@@ -463,6 +503,9 @@ internal class OtherDevices(
     }
 }
 
+/** How long the online service gets to say whether a device is there: while its state is shown, and when somebody waits for it. */
+private const val LOOK_MS = 8_000L
+private const val FIND_MS = 15_000L
 private const val HEARD_NS = 5 * 60 * 1_000_000_000L
 
 /** Not an error: something typed that can't be taken, said where it was typed. */

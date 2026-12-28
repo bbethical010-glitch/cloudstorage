@@ -69,6 +69,10 @@ The protocol is the phone's own, moved to node-core as `DirectPeers`; each app o
 - **What the other device accepts:** with `PUT` only `/api/uploads/v1/<id>/chunk`, at most 5 MiB, eight at a time. Everything passes the same sign-in and role checks as over the relay; the link itself gives no rights.
 - **Large files:** over 64 MiB must start on the link, both ways, else the person reads "No direct connection to Laptop". For sending this is said before the file is read. After a break the rest may go over the relay.
 
+## On the same Wi-Fi
+
+The apps reach each other without WebRTC, signalling or internet while both are on one Wi-Fi: [SAME_WIFI](SAME_WIFI.md). It is tried first, then WebRTC, then the relay.
+
 ## What doesn't change route in the middle
 
 - **Folder zips** are made on the way and can't be continued. If the direct link breaks, the zip starts again: once more direct if it is

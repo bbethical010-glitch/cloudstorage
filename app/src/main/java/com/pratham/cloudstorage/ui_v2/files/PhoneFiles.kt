@@ -91,6 +91,9 @@ internal fun whenAdded(modified: Long?, now: Long = System.currentTimeMillis()):
 /** The folder something is in, or null in the drive's first folder. */
 internal val NativeFileEntry.inFolder: String? get() = path.segments.dropLast(1).lastOrNull()
 
+/** Makes a link to one file. Null where there is no cloud behind the screen. */
+val LocalShareFile = androidx.compose.runtime.compositionLocalOf<((NativeFileEntry) -> Unit)?> { null }
+
 /** What the menu of a file or folder on this phone is about. One per screen; [PhoneFileMenu] shows it. */
 class FileMenuState {
     internal var entry by mutableStateOf<NativeFileEntry?>(null)
@@ -116,8 +119,10 @@ fun PhoneFileMenu(
     when (menu.asking) {
         FileMenuState.Asking.Menu -> {
             val starred = entry.path.relative in favorites
+            val share = LocalShareFile.current
             val choices = buildList {
                 add(GChoice(Lucide.Star, if (starred) "Remove from favorites" else "Add to favorites") { actions.favorite(entry, !starred); menu.close() })
+                if (!document.directory && share != null) add(GChoice(Lucide.Link, "Share a link") { menu.close(); share(entry) })
                 if (!document.directory) add(GChoice(Lucide.ExternalLink, "Open in another app") { onOpenElsewhere(entry); menu.close() })
                 add(GChoice(Lucide.FolderInput, "Move to another folder") { menu.asking = FileMenuState.Asking.Move })
                 add(GChoice(Lucide.Pencil, "Rename") { menu.asking = FileMenuState.Asking.Rename })

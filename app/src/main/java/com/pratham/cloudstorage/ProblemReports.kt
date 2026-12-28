@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -45,7 +46,7 @@ internal data class ProblemReport(
 
     fun json(): String = gson.toJson(this)
 
-    /** The same content in readable form, for "See what's sent" and for copying. */
+    /** The same content in readable form, for copying one that couldn't be sent. */
     fun readable(): String = buildString {
         appendLine(title)
         appendLine("Reference: $id")
@@ -105,17 +106,26 @@ internal object ProblemReports {
 
     private fun folder(context: Context) = File(context.filesDir, "problem_reports")
 
+    /** What was reported from this phone, for "Your reports". Without the log. */
+    fun history(context: Context) = ReportHistory(File(context.filesDir, "reports_made.json"))
+    private val changed = MutableStateFlow(0L)
+    /** Grows whenever [history] says something else. */
+    val changes = changed.asStateFlow()
+    private fun became(context: Context, id: String, state: MadeReport.State) { history(context).became(id, state); changed.update { it + 1 } }
+    private val File.reportId get() = name.removeSuffix(".json")
+
     suspend fun submit(context: Context, report: ProblemReport): Outcome = withContext(Dispatchers.IO) {
         val app = context.applicationContext
+        history(app).put(MadeReport(report.id, report.title, report.happenedAt, report.note, MadeReport.State.WAITING)); changed.update { it + 1 }
         val file = runCatching { save(app, report) }.onFailure { DebugEventLogger.failure("REPORT_SAVE", it) }.getOrNull()
         // Scheduled before the first try, so the report also gets there if the app is closed during it.
         if (file != null) schedule(app)
         val answer = post(report.json())
         DebugEventLogger.log("REPORT_SEND answer=$answer")
         when {
-            answer == Answer.ARRIVED -> { file?.delete(); Outcome.SENT }
+            answer == Answer.ARRIVED -> { file?.delete(); became(app, report.id, MadeReport.State.SENT); Outcome.SENT }
             answer == Answer.LATER && file != null -> Outcome.SAVED
-            else -> { file?.delete(); Outcome.FAILED }
+            else -> { file?.delete(); became(app, report.id, MadeReport.State.NOT_SENT); Outcome.FAILED }
         }
     }
 
@@ -123,9 +133,13 @@ internal object ProblemReports {
     fun sendWaiting(context: Context, now: Long = System.currentTimeMillis()): Boolean {
         var done = true
         waiting(context).forEach { file ->
-            if (now - file.lastModified() > KEEP_MS) { file.delete(); return@forEach }
+            if (now - file.lastModified() > KEEP_MS) { file.delete(); became(context, file.reportId, MadeReport.State.NOT_SENT); return@forEach }
             val body = runCatching { file.readText() }.getOrNull() ?: return@forEach
-            if (post(body) == Answer.LATER) done = false else file.delete()
+            when (post(body)) {
+                Answer.LATER -> done = false
+                Answer.ARRIVED -> { file.delete(); became(context, file.reportId, MadeReport.State.SENT) }
+                Answer.REFUSED -> { file.delete(); became(context, file.reportId, MadeReport.State.NOT_SENT) }
+            }
         }
         return done
     }
@@ -135,7 +149,7 @@ internal object ProblemReports {
 
     private fun save(context: Context, report: ProblemReport): File {
         val folder = folder(context).apply { mkdirs() }
-        waiting(context).dropLast(KEEP_FILES - 1).forEach { it.delete() }
+        waiting(context).dropLast(KEEP_FILES - 1).forEach { it.delete(); became(context, it.reportId, MadeReport.State.NOT_SENT) }
         val part = File(folder, "${report.id}.part").apply { writeText(report.json()) }
         return File(folder, "${report.id}.json").also { check(part.renameTo(it)) { "rename failed" } }
     }
@@ -196,8 +210,8 @@ class ProblemReportWorker(appContext: Context, params: WorkerParameters) : Corou
 object ProblemReporter {
     internal sealed interface Stage {
         data class Writing(val problem: AppProblem, val id: String) : Stage
-        data class Sending(val problem: AppProblem) : Stage
-        data class Done(val outcome: ProblemReports.Outcome, val report: ProblemReport) : Stage
+        /** [byHand]: written on the page under More, which stays behind the sheet. */ data class Sending(val problem: AppProblem, val byHand: Boolean = false) : Stage
+        data class Done(val outcome: ProblemReports.Outcome, val report: ProblemReport, val byHand: Boolean = false) : Stage
     }
 
     /** The screen in front, in the words of the app. */
@@ -228,13 +242,24 @@ object ProblemReporter {
 
     internal fun send(context: Context, note: String, withDevice: Boolean) {
         val writing = current.value as? Stage.Writing ?: return
-        val sending = Stage.Sending(writing.problem)
+        start(context, writing, note, withDevice, byHand = false)
+    }
+
+    /** From the page "Report a problem", in one tap. The phone's model goes along only if the person lets the service know it. */
+    internal fun sendByHand(context: Context, note: String) {
+        if (current.value is Stage.Sending) return
+        ask(AppProblem("Written by hand", "MANUAL", ProblemKind.MANUAL))
+        start(context, current.value as? Stage.Writing ?: return, note, ControlPlane.shareDeviceDetails(context), byHand = true)
+    }
+
+    private fun start(context: Context, writing: Stage.Writing, note: String, withDevice: Boolean, byHand: Boolean) {
+        val sending = Stage.Sending(writing.problem, byHand)
         current.value = sending
         val app = context.applicationContext
         scope.launch {
             val report = ProblemReports.compose(app, writing.problem, note, withDevice, writing.id)
             val outcome = ProblemReports.submit(app, report)
-            current.compareAndSet(sending, Stage.Done(outcome, report))
+            current.compareAndSet(sending, Stage.Done(outcome, report, byHand))
         }
     }
 }

@@ -4,6 +4,10 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 
 ## Resume pointer
 
+- **2026-12-28 — Same Wi-Fi, Sharing, tabs, password and reports, branch `feature/same-wifi-and-tabs` (owner request, eight points).** Devices on one Wi-Fi find each other and exchange files without internet: [SAME_WIFI](SAME_WIFI.md). The phone makes links to single files, has its tabs in a new order, light and dark on every tab, and a page to change or renew the password: [PHONE_LAYOUT](PHONE_LAYOUT.md#sharing-light-and-dark-password-2026-12-28-branch-featuresame-wifi-and-tabs). Reports are simpler and listed: [PROBLEM_REPORTS](PROBLEM_REPORTS.md). "Looking…" for other devices ends.
+  - **Now:** built and tested on a Mac. Also fixes what was red on `main` after the under-18 merge, among it "Add someone" without a reachable Save on small phones. No version was raised or published. Session [`session/20261228_160000/`](../../session/20261228_160000/).
+  - **Next:** X1 to X9 in the [ledger](DEVICE_TEST_LEDGER.md), with two devices on one Wi-Fi.
+  - **Evidence:** see the session notes. Not run: two real devices, a phone, Windows with a person.
 - **2026-12-28 — People under 18, branch `feature/under-18-setup` (owner request).** Setup asks who the cloud is for, a parent or guardian agrees for someone under 18, and such a cloud sends no check-ins: [UNDER_18](UNDER_18.md). It does not verify the parent.
   - **Now:** built and tested on a Mac, and committed for a pull request (the owner said yes on 2026-12-28). Not merged, no version was raised or published. Session [`session/20261228_002313/`](../../session/20261228_002313/).
   - **Next:** the owner decides about merging; then U1 to U9 in the [ledger](DEVICE_TEST_LEDGER.md). The privacy page's text about under-18s may only change once this is in people's hands.

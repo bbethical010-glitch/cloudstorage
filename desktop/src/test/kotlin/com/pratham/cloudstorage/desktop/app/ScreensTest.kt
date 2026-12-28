@@ -25,7 +25,9 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.Density
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.ListOrder
+import com.pratham.cloudstorage.MadeReport
 import com.pratham.cloudstorage.OtherDevice
+import com.pratham.cloudstorage.SameWifi
 import com.pratham.cloudstorage.ProblemKind
 import com.pratham.cloudstorage.SetupAgreement
 import com.pratham.cloudstorage.desktop.drives.DriveInfo
@@ -146,13 +148,19 @@ class ScreensTest {
         "ask-licences" to asked(Ask.Licences, Page.MORE), "toast" to view { toast = Toast("The name didn’t change", problem) },
         "ask-how" to asked(Ask.How), "ask-code" to asked(Ask.Code), "ask-joined" to asked(Ask.PhoneIsIn), "ask-file" to asked(Ask.FileMenu(files[0]), Page.FILES), "ask-share" to asked(Ask.ShareFile(files[0]), Page.FILES), "ask-invite" to asked(Ask.Invite),
         "ask-invited" to asked(Ask.Invited("Priya", "blue-river-lamp-581")), "ask-person" to asked(Ask.ChangePerson(Person("2", "Asha", 1, false, true)), Page.SHARING), "ask-busy" to asked(Ask.DriveBusy(false)), "ask-pick" to asked(Ask.PickDrive),
-        "ask-name-this" to asked(Ask.NameThis, Page.MORE).apply { deviceName = "Maya’s study" }, "ask-password" to asked(Ask.Password, Page.MORE).apply { askProblem = Wrong("The password now isn’t right.", problem) }, "ask-new-password" to asked(Ask.NewPassword, Page.MORE), "ask-look" to asked(Ask.Look, Page.MORE), "ask-advanced" to asked(Ask.Advanced, Page.MORE), "ask-shares" to asked(Ask.Shares, Page.MORE), "ask-shares-not" to asked(Ask.Shares, Page.MORE).apply { forgotten = true }, "ask-report" to asked(Ask.Report(problem)),
-        "ask-log" to asked(Ask.Log), "ask-off" to asked(Ask.TurnOffMoving).apply { moving = this@ScreensTest.moving }, "ask-close" to asked(Ask.FirstClose), "ask-rename" to asked(Ask.Rename(files[0])), "ask-empty" to asked(Ask.EmptyBin(7), Page.BIN),
+        "ask-name-this" to asked(Ask.NameThis, Page.MORE).apply { deviceName = "Maya’s study" }, "ask-password" to asked(Ask.Password, Page.MORE).apply { askProblem = Wrong("The password now isn’t right.", problem) }, "ask-new-password" to asked(Ask.NewPassword, Page.MORE), "ask-advanced" to asked(Ask.Advanced, Page.MORE), "ask-shares" to asked(Ask.Shares, Page.MORE), "ask-shares-not" to asked(Ask.Shares, Page.MORE).apply { forgotten = true }, "ask-report" to asked(Ask.Report(problem)),
+        "ask-off" to asked(Ask.TurnOffMoving).apply { moving = this@ScreensTest.moving }, "ask-close" to asked(Ask.FirstClose), "ask-rename" to asked(Ask.Rename(files[0])), "ask-empty" to asked(Ask.EmptyBin(7), Page.BIN),
         "ask-data" to asked(Ask.RemoveData), "ask-sent" to done(Reports.Outcome.SENT), "ask-report-saved" to done(Reports.Outcome.SAVED), "ask-report-failed" to done(Reports.Outcome.FAILED),
-        "ask-report-text" to asked(Ask.ReportText(Ask.Report(problem), "Couldn't show\nReference: 1a2b3c4d\nCode: LOAD (error)")), "ask-report-hand" to asked(Ask.Report(AppProblem("Reported by the owner", "MANUAL", ProblemKind.MANUAL))),
+        "ask-reports" to asked(Ask.MyReports, Page.MORE).apply { reports = made }, "ask-reports-none" to asked(Ask.MyReports, Page.MORE), "more-reports" to view { page = Page.MORE; reports = made },
+        "wifi-sharing" to wifi { page = Page.SHARING }, "wifi-sharing-on" to wifi { page = Page.SHARING; findable = true; door = SameWifi.Door.OPEN }, "wifi-sharing-failed" to wifi { page = Page.SHARING; findable = true; door = SameWifi.Door.FAILED }, "wifi-sharing-off" to looking(Stage.Resting, Page.SHARING) { far.near = emptyList(); findable = true },
+        "wifi-ask" to wifi { page = Page.FILES; ask = FarAsk.Add; findable = true; door = SameWifi.Door.OPEN }, "wifi-ask-none" to wifi { ask = FarAsk.Add; far.near = emptyList() }, "wifi-ask-sign" to wifi { ask = FarAsk.SignIn("9".repeat(64), OtherDevice.Kind.PHONE, "Phone 42XD", "", false, true, code = "42XD 9PLA K3TR") },
+        "wifi-devices" to far(laptop.copy(near = true)) { far.devices = listOf(laptop.copy(near = true), dad.copy(online = null, unsure = true), dad.copy(id = "C", name = "New phone", online = null)) },
+        "ask-report-again" to asked(Ask.Report(AppProblem("Reported by the owner", "MANUAL", ProblemKind.MANUAL))).apply { reports = made }, "ask-report-hand" to asked(Ask.Report(AppProblem("Reported by the owner", "MANUAL", ProblemKind.MANUAL))),
         "ask-crashed" to asked(Ask.Crashed(AppProblem("Something went wrong", "CRASH", ProblemKind.CRASH))), "ask-crashed-hard" to off(Stage.Resting) { ask = Ask.Crashed(AppProblem("Enablit closed unexpectedly", "CRASH_NATIVE", ProblemKind.CRASH)) },
     )
     private fun drive0() = drive
+    private fun wifi(change: View.() -> Unit) = view { link = "https://easy-storage-relay.onrender.com/node/" + "5f1c0a77b2d94e6c".repeat(4); far.near = listOf(NearDevice("A", OtherDevice.Kind.COMPUTER, "Laptop", true), NearDevice("9".repeat(64), OtherDevice.Kind.PHONE, null, false)); change() }
+    private val made get() = listOf(MadeReport("1a2b3c4d5e6f", "Reported by the owner", now, "The photos stay grey", MadeReport.State.WAITING), MadeReport("2b3c4d5e6f1a", "Couldn't open", now - day, null, MadeReport.State.SENT), MadeReport("3c4d5e6f1a2b", "Couldn't move", now - 9 * day, null, MadeReport.State.NOT_SENT))
     private fun done(outcome: Reports.Outcome) = asked(Ask.ReportDone(outcome, Ask.Report(problem), "Couldn't show"))
     private fun files(kind: Kind, change: View.() -> Unit = {}) = view { page = Page.FILES; this.kind = kind; favorites = setOf(this@ScreensTest.files[0].path); if (kind != Kind.ALL) files = Loaded.Here(Listing(this@ScreensTest.files, 4)); change() }
     private val photos = listOf("Beach 014.jpg", "Sunset.jpg", "Portrait with a rather long name.png", "Lake.jpg", "Snow.webp", "Forest.jpg", "No picture.heic").mapIndexed { n, name -> CloudFile(name, "Trips/$name", false, 2_000_000L + n * 300_000, now - n * day) }
@@ -244,30 +252,39 @@ class ScreensTest {
         waitForIdle(); mainClock.autoAdvance = false // Or the message has gone by itself before the click.
         view.toast = Toast("The name didn’t change", problem); mainClock.advanceTimeBy(600)
         // Another question on top of the first, then the click where a person would see it.
-        view.ask = Ask.Look; mainClock.advanceTimeBy(600)
+        view.ask = Ask.About; mainClock.advanceTimeBy(600)
         onNodeWithText("Report this problem").performClick(); mainClock.advanceTimeBy(100)
         assertEquals(problem, reported)
     }
 
-    /** What someone typed survives a look at what is sent, and so do the switch and the number. */
+    /** For most people a log is only in the way: it goes along, and one sentence says so. */
     @OptIn(ExperimentalTestApi::class)
-    @Test fun `a report keeps its words while the person looks at what is sent`() = runDesktopComposeUiTest(1080, 666) {
+    @Test fun `a report goes with its words, and shows no log`() = runDesktopComposeUiTest(1080, 666) {
         val view = view(); var sent: Ask.Report? = null
         val acts = object : Acts by NoActs {
             override fun ask(what: Ask?) { view.ask = what }
             override fun problem(problem: AppProblem) = ask(Ask.Report(problem))
             override fun reportByHand() = problem(AppProblem("Reported by the owner", "MANUAL", ProblemKind.MANUAL))
-            override fun previewReport(report: Ask.Report) { view.ask = Ask.ReportText(report, report.draft.id) }
             override fun sendReport(report: Ask.Report) { sent = report }
         }
         setContent { CompositionLocalProvider(LocalReduceMotion provides true) { EnablitApp(view, acts) } }
         onNodeWithText("Report a problem").performClick(); waitForIdle()
         onNodeWithText("Send").performClick(); waitForIdle(); assertEquals(null, sent) // Not without a word.
         onNode(hasSetTextAction()).performTextInput("The photos stay grey"); onNodeWithText("Say which kind of computer this is").performClick(); waitForIdle()
-        onNodeWithText("See what’s sent").performClick(); waitForIdle()
-        val shown = (view.ask as Ask.ReportText).text; onNodeWithText(shown).assertExists()
-        onNodeWithText("Back").performClick(); waitForIdle(); onNodeWithText("Send").performClick(); waitForIdle()
-        sent!!.draft.run { assertEquals(listOf("The photos stay grey", true, shown), listOf(note, withComputer, id)) }
+        for (word in listOf("log", "See what")) assertTrue(onAllNodesWithText(word, substring = true).fetchSemanticsNodes().isEmpty(), word)
+        onNodeWithText("Send").performClick(); waitForIdle()
+        sent!!.draft.run { assertEquals(listOf<Any>("The photos stay grey", true), listOf(note, withComputer)) }
+    }
+
+    /** One click on every page, and back to following the computer when that shows the same. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun `light and dark are one click away on every page`() = runDesktopComposeUiTest(1080, 666) {
+        val view = view { look = ThemeMode.LIGHT; far.near = emptyList() }; val acts = object : Acts by NoActs { override fun chooseLook(mode: ThemeMode) { view.look = mode } }
+        setContent { CompositionLocalProvider(LocalReduceMotion provides true) { EnablitApp(view, acts) } }
+        for (page in Page.entries) {
+            view.page = page; waitForIdle(); onNodeWithContentDescription("Turn it dark").performClick(); waitForIdle(); val dark = view.look
+            onNodeWithContentDescription("Turn it light").performClick(); waitForIdle(); assertEquals(setOf(ThemeMode.SYSTEM) + if (dark == ThemeMode.SYSTEM) ThemeMode.LIGHT else ThemeMode.DARK, setOf(dark, view.look), page.name)
+        }
     }
 
     /** The way to report is always in sight, and once: where the screen has a problem to say, its own report is there instead. */

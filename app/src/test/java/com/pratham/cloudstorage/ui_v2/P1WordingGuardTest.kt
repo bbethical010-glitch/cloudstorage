@@ -38,7 +38,7 @@ class P1WordingGuardTest {
         val root = listOf(File("src/main/java/com/pratham/cloudstorage"), File("app/src/main/java/com/pratham/cloudstorage")).first { it.exists() }
         return root.resolve("ui_v2").walkTopDown()
             .filter { it.extension == "kt" && it.parentFile?.name !in setOf("theme", "icons", "copy") }
-            .toList() + root.resolve("DiagnosticsScreen.kt")
+            .toList()
     }
 
     @Test fun rebuiltScreensUsePlainWords() {

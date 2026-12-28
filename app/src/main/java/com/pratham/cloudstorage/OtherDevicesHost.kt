@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 /** Keeps [OtherDevicesModel] while the phone is turned, and what the person was about to do while Android asks them for files. */
 class OtherDevicesViewModel(app: Application) : AndroidViewModel(app) {
     val model = OtherDevicesModel(viewModelScope, OtherDeviceStore.of(app), app.cacheDir, DeviceTransfers.shared,
-        saved = SavedFiles(app.keyValueStore("saved_from_devices")), stillThere = { place, size -> DeviceTransfers.stillThere(app, place, size) }, own = app.nodeAuthStore(), relay = {
+        saved = SavedFiles(app.keyValueStore("saved_from_devices")), stillThere = { place, size -> DeviceTransfers.stillThere(app, place, size) }, own = app.nodeAuthStore(), wifi = PhoneWifi.of(app), settings = PhoneWifi.settings(app), relay = {
         remoteRelayAddress(app.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE).getString(MainActivity.PREF_RELAY_BASE_URL, null).orEmpty())
     })
     var adding: OtherDevicesModel.Target? = null
@@ -93,4 +93,7 @@ class OtherDevicesHost(private val activity: ComponentActivity) : OtherDevicesAc
     override fun move(document: NativeDocument, destination: CanonicalStoragePath) = model.move(document, destination)
     override fun delete(document: NativeDocument) = model.delete(document)
     override suspend fun folders(path: CanonicalStoragePath) = model.folders(path)
+    override fun meet(nodeId: String) = model.meet(nodeId)
+    override fun setFindable(on: Boolean) = model.setFindable(on)
+    override fun lookAround(on: Boolean) = model.lookAround(on)
 }

@@ -1,5 +1,31 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.clickable
+import com.pratham.cloudstorage.ui_v2.theme.fileTypeClassOf
+import com.pratham.cloudstorage.ui_v2.theme.GraphiteRadius
+import com.pratham.cloudstorage.ui_v2.components.graphite.hardShadow
+import com.pratham.cloudstorage.ui_v2.components.graphite.GLift
+import com.pratham.cloudstorage.ui_v2.components.graphite.GFileTypeIcon
+import com.pratham.cloudstorage.ui_v2.components.graphite.GErrorLevel
+import com.pratham.cloudstorage.ui_v2.components.graphite.GErrorCard
+import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonSize
+import com.pratham.cloudstorage.ui_v2.components.TabTitle
+import com.pratham.cloudstorage.FileLinksState
+import com.pratham.cloudstorage.FileLink
+import com.pratham.cloudstorage.AppProblem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -25,14 +51,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.Invited
 import com.pratham.cloudstorage.HostReachability
 import com.pratham.cloudstorage.VaultRole
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
-import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
 import com.pratham.cloudstorage.ui_v2.components.graphite.GCard
 import com.pratham.cloudstorage.ui_v2.components.graphite.GDivider
 import com.pratham.cloudstorage.ui_v2.components.graphite.GIconButton
@@ -59,8 +83,8 @@ private fun VaultRole.inShort() = when (this) {
 }
 
 /**
- * Sharing: who can open the files. Your own link, the people with a sign-in of their own, and the folder that needs none.
- * Inviting someone is the one thing to do here.
+ * Sharing: the three ways to let someone at the files, then who can open them now: your own link, the links to single
+ * files, the people with a sign-in of their own, and the folder that needs none.
  */
 @Composable
 fun SharedAccessControlScreenV2(
@@ -78,10 +102,20 @@ fun SharedAccessControlScreenV2(
     people: List<SharedWith>? = null,
     publicFolder: Boolean = false,
     onPublicFolder: (Boolean) -> Unit = {},
+    /** Links to single files. */
+    links: FileLinksState = FileLinksState(),
+    onLinks: () -> Unit = {},
+    onStopLink: (FileLink) -> Unit = {},
+    onShareFile: () -> Unit = {},
+    onSameWifi: () -> Unit = {},
+    nowMs: Long = System.currentTimeMillis(),
 ) {
     val c = GraphiteTheme.colors
     var showLink by remember { mutableStateOf(false) }
     var showInvite by remember { mutableStateOf(false) }
+    var showing by remember { mutableStateOf<FileLink?>(null) }
+    var allLinks by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(cloudOn) { onLinks() }
 
     Column(
         modifier = modifier
@@ -92,10 +126,11 @@ fun SharedAccessControlScreenV2(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Sharing", style = EnablitTypographyV2.headlineLarge, color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
-            GButton("Invite", { showInvite = true }, Modifier.padding(end = 3.dp), style = GButtonStyle.Primary, icon = Lucide.Plus)
-        }
+        TabTitle("Sharing")
+        Ways(listOf(
+            Way(Lucide.FileUp, "Share a file", c.tintMustard, onShareFile),
+            Way(Lucide.UserPlus, "Invite someone", c.tintBlue) { showInvite = true },
+            Way(Lucide.Wifi, "Same Wi-Fi", c.tintGreen, onSameWifi)))
 
         GListCard {
             GListRow(
@@ -111,9 +146,32 @@ fun SharedAccessControlScreenV2(
             )
         }
 
-        GSectionHeader("People", trailing = { GTextLink("Manage", onManageUsers) })
+        val shared = links.all.orEmpty()
+        if (links.unread) GErrorCard(GErrorLevel.Nudge, "Couldn't read your links", "The links to files you shared still work. Try again in a moment.", AppProblem("Couldn't read the links to files", "LINKS_READ"), fixLabel = "Try again", onFix = onLinks)
+        if (shared.isNotEmpty()) {
+            GSectionHeader("Shared with a link", trailing = if (shared.size > MOST_LINKS) ({ GTextLink(if (allLinks) "Show fewer" else "See all", { allLinks = !allLinks }) }) else null)
+            GListCard {
+                (if (allLinks) shared else shared.take(MOST_LINKS)).forEachIndexed { index, link ->
+                    if (index > 0) GDivider()
+                    val stopping = link.token in links.stopping
+                    GListRow(link.name, "Anyone with the link · ${linkLeft(link.expiresAt, nowMs)}", leading = { GFileTypeIcon(fileTypeClassOf(link.directory, null, link.name)) },
+                        onClick = { showing = link }, onClickLabel = "Send or copy the link",
+                        trailing = { GButton("Stop", { onStopLink(link) }, Modifier.padding(end = 12.dp).semantics { contentDescription = "Stop the link to ${link.name}" }, size = GButtonSize.Small, enabled = !stopping, loading = stopping) })
+                }
+            }
+        }
+
+        val nothingYet = people != null && people.isEmpty() && shared.isEmpty()
+        if (nothingYet) {
+            GSectionHeader("Which one do I need?")
+            GListCard {
+                GListRow("One file, for anyone", "You pick how long the link works", icon = Lucide.FileUp, onClick = onShareFile); GDivider()
+                GListRow("Family or a friend", "They get a name and password of their own", icon = Lucide.UserPlus, onClick = { showInvite = true }); GDivider()
+                GListRow("Someone in the same room", "No internet needed", icon = Lucide.Wifi, onClick = onSameWifi)
+            }
+        } else GSectionHeader("People", trailing = { GTextLink("Manage", onManageUsers) })
         if (people.isNullOrEmpty()) {
-            if (people != null) Text("Only you so far. Invite someone, and they get their own sign-in.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
+            if (people != null && !nothingYet) Text("Only you so far. Invite someone, and they get their own sign-in.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
         } else GListCard {
             people.take(MOST_PEOPLE).forEachIndexed { index, person ->
                 if (index > 0) GDivider()
@@ -132,17 +190,41 @@ fun SharedAccessControlScreenV2(
             )
         }
 
-        Text("To share just one file or folder, open its menu on your laptop and choose Share. You pick how long that link works.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
+        if (!cloudOn) Text("Everything here works while your cloud is on.", style = EnablitTypographyV2.bodyMedium, color = c.text2)
         Spacer(Modifier.height(4.dp))
     }
 
     if (showLink && consoleUrl != null) LinkSheet(consoleUrl, shareCode, if (cloudOn) reachability else HostReachability.OFFLINE, onCopyCode) { showLink = false }
+    showing?.let { link -> FileLinkSheet(link, "Shared with a link", { onStopLink(link) }) { showing = null } }
     if (showInvite) {
         InviteSheet({ showInvite = false }, onShareInvite)
     }
 }
 
 private const val MOST_PEOPLE = 5
+private const val MOST_LINKS = 3
+
+private class Way(val icon: ImageVector, val name: String, val tint: Color, val act: () -> Unit)
+
+/** The ways to share, side by side. With large text each has a line of its own. */
+@Composable
+private fun Ways(ways: List<Way>) {
+    val c = GraphiteTheme.colors
+    if (LocalDensity.current.fontScale > 1.3f) GListCard { ways.forEachIndexed { index, way -> if (index > 0) GDivider(); GListRow(way.name, null, leading = { GIconTile(way.icon, way.tint) }, onClick = way.act) } }
+    else Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val shape = RoundedCornerShape(GraphiteRadius.Card)
+        ways.forEach { way ->
+            Column(
+                Modifier.weight(1f).fillMaxHeight().hardShadow(c.hardShadow, GLift.Card, GraphiteRadius.Card).clip(shape).background(way.tint).border(GraphiteStroke.Emphasis, c.outline, shape)
+                    .clickable(role = Role.Button, onClick = way.act).heightIn(min = 96.dp).padding(horizontal = 6.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(way.icon, contentDescription = null, tint = c.text, modifier = Modifier.size(26.dp))
+                Text(way.name, style = EnablitTypographyV2.titleSmall, color = c.text, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
 
 @Composable
 private fun Face(name: String, index: Int) {

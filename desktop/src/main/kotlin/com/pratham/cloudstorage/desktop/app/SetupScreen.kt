@@ -82,7 +82,7 @@ private fun Lead(text: String) = Say(text, 17.5f, Modifier.widthIn(max = 490.dp)
 @Composable
 private fun ColumnScope.Welcome(acts: Acts) {
     Title("Hi! Let’s put your drive online.")
-    Lead("Plug a USB stick, hard drive or memory card into this computer. Then open it from any phone or computer, anywhere.")
+    Lead("Plug a USB stick, hard drive or memory card into this computer, wherever you are. While Enablit is on, you and the people you invite can open it from anywhere.")
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Btn("Let’s go", acts::begin, kind = BtnKind.PRIMARY, big = true); Btn("How does it work?", { acts.ask(Ask.How) }, kind = BtnKind.LINK)
     }

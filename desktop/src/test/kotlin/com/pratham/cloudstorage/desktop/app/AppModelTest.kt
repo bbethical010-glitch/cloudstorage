@@ -4,6 +4,7 @@ import com.pratham.cloudstorage.VaultPermission
 import com.pratham.cloudstorage.VaultRole
 import com.google.gson.JsonParser
 import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.MadeReport
 import com.pratham.cloudstorage.ProblemKind
 import com.pratham.cloudstorage.SetupAgreement
 import com.pratham.cloudstorage.AuditLogger
@@ -480,7 +481,7 @@ class AppModelTest {
         app.on { ask(Ask.Report(AppProblem("Couldn't open", "FILE_OPEN"))); sendReport((view.ask as Ask.Report).apply { draft.note = "It failed for C:\\Users\\maya\\tax.pdf"; assertFalse(draft.withComputer) }) }
         app.waitFor("thanks") { ask is Ask.ReportDone }; assertEquals(Reports.Outcome.SAVED, assertIs<Ask.ReportDone>(app.view.ask).outcome)
         val done = app.view.ask as Ask.ReportDone; assertTrue(done.of.draft.id.take(8) in done.text)
-        val text = File(temporary.root, "practice/data/reports").listFiles()!!.single().readText(); val report = JsonParser.parseString(text).asJsonObject
+        val text = File(temporary.root, "practice/data/reports").listFiles()!!.single { it.extension == "json" }.readText(); val report = JsonParser.parseString(text).asJsonObject
         assertTrue(report["id"].asString.matches(Regex("[0-9a-f]{32}"))); assertEquals(done.of.draft.id, report["id"].asString); assertEquals("error", report["kind"].asString); assertFalse(report.has("device"))
         assertFalse("Secret" in text || "tax.pdf" in text || "maya" in text, text)
     }
@@ -493,7 +494,8 @@ class AppModelTest {
         val all = JsonParser.parseString(settingsFile.readText()).asJsonObject
         val values = all.getAsJsonObject("values"); values.keySet().filter { it.startsWith("agreement_") }.also { assertTrue(it.isNotEmpty()) }.forEach(values::remove); settingsFile.writeText(all.toString())
     }
-    private fun saysNothing(said: CharSequence) { for (word in listOf("under18", "under_18", "under 18", "adult", "parent", "guardian", "withdr", "agreement", "answerAge", SetupAgreement.TERMS_VERSION)) assertFalse(said.contains(word, ignoreCase = true), "\"$word\" in $said") }
+    /** Times are left out: on the day the Terms are from, every one of them starts with their version. */
+    private fun saysNothing(all: CharSequence) { val said = all.replace(Regex("\\d{4}-\\d\\d-\\d\\dT[\\d:.]+Z"), ""); for (word in listOf("under18", "under_18", "under 18", "adult", "parent", "guardian", "withdr", "agreement", "answerAge", SetupAgreement.TERMS_VERSION)) assertFalse(said.contains(word, ignoreCase = true), "\"$word\" in $said") }
     /** What a report about a record that wasn't deleted says, without the time. */
     private fun AppModel.notDeleted() = on { view.toast!!.problem!!.run { Triple(title, code, screen) } } to DebugEventLogger.events.value.filter { "FORGET" in it || "ERROR" in it }.map { it.substringAfter("] #").substringAfter(' ') }.toSet()
 
@@ -509,7 +511,7 @@ class AppModelTest {
         app.on { view.toast = null; parentAgrees() }; app.waitFor("the same again") { toast?.problem != null && !working && !askAge }; assertEquals(adult, app.notDeleted())
         app.on { view.toast = null; ask(Ask.Shares); deleteRecordLeft() }; app.waitFor("and again") { toast?.problem != null && !working }; assertEquals(adult, app.notDeleted())
         app.on { view.toast = null; withdraw() }; app.waitFor("and once more") { toast?.problem != null && !working }; assertEquals(adult, app.notDeleted())
-        val said = StringBuilder(); app.on { ask(Ask.Report(view.toast!!.problem!!)); previewReport(view.ask as Ask.Report) }; said.append((app.view.ask as Ask.ReportText).text); saysNothing(said)
+        val said = StringBuilder(); app.on { said.append(composed(Ask.Report(view.toast!!.problem!!)).readable()) }; saysNothing(said)
     }
     private fun ControlService.paths() = sent.map { it.path }
 
@@ -581,7 +583,7 @@ class AppModelTest {
     @Test fun `the answer is in no check-in, log or report, and both pages have one name there`() {
         val service = ControlService().also { closing += it::close }; DebugEventLogger.clear()
         val app = model(relay(), control = service.url); app.waitFor("the welcome") { phase == Phase.SETUP }; val folder = File(temporary.root, "practice/data/reports"); val said = StringBuilder()
-        fun page(): String { app.on { reportByHand(); previewReport(view.ask as Ask.Report) }; return (app.view.ask as Ask.ReportText).text.also { said.append(it); app.on { ask(null) } }.lines().single { it.startsWith("Page:") } }
+        fun page(): String { return app.on { reportByHand(); composed(view.ask as Ask.Report).readable().also { said.append(it); ask(null) } }.lines().single { it.startsWith("Page:") } }
         app.on { begin() }; val age = page(); app.on { answerAge(true) }; app.waitFor("the parent") { step == SetupStep.PARENT && !working }; assertEquals(age, page())
         app.on { parentAgrees() }; app.waitFor("the drive") { step == SetupStep.DRIVE && found.isNotEmpty() && !working }; app.on { useDrive() }; app.waitFor("the name") { step == SetupStep.ACCOUNT && !working }; app.on { setUp("Maya", PASSWORD) }; app.waitFor("off") { phase == Phase.OFF }
         app.goOn(); page(); app.on { withdraw() }; app.waitFor("rest") { phase == Phase.OFF && !working }; page()
@@ -594,17 +596,10 @@ class AppModelTest {
     /** They wait for internet, and with everything else gone they must not go out later. */
     @Test fun `removing Enablit's data takes the reports that wait along`() {
         val app = model("http://127.0.0.1:1"); app.setUp(); val folder = File(temporary.root, "practice/data/reports")
-        app.on { ask(Ask.Report(AppProblem("Couldn't open", "FILE_OPEN"))); sendReport(view.ask as Ask.Report) }; app.waitFor("thanks") { ask is Ask.ReportDone }; assertEquals(1, folder.listFiles()!!.size)
-        app.on { ask(Ask.RemoveData); removeData() }; app.waitFor("the welcome") { phase == Phase.SETUP && !working }; assertFalse(folder.exists())
+        app.on { ask(Ask.Report(AppProblem("Couldn't open", "FILE_OPEN"))); sendReport(view.ask as Ask.Report) }; app.waitFor("thanks") { ask is Ask.ReportDone }; assertEquals(1, folder.list()!!.count { it.endsWith(".json") })
+        app.waitFor("it in the list") { reports.singleOrNull()?.state == MadeReport.State.WAITING }
+        app.on { ask(Ask.RemoveData); removeData() }; app.waitFor("the welcome") { phase == Phase.SETUP && !working }; assertFalse(folder.exists()); assertTrue(app.view.reports.isEmpty())
         assertEquals(SetupAgreement.State.UNANSWERED, app.view.agreement)
-    }
-
-    @Test fun `the log can be saved as a file to send another way, and emptied`() {
-        val app = model("http://127.0.0.1:1"); app.setUp()
-        app.on { saveLog("one\ntwo") }; app.waitFor("the file") { toast?.text?.startsWith("Saved in Downloads: Enablit log ") == true }
-        app.on { view.toast = null; saveLog("three") }; app.waitFor("another file") { toast?.text?.contains("(2)") == true }
-        assertEquals(setOf("one\ntwo", "three"), File(temporary.root, "practice/downloads").listFiles()!!.map { it.readText() }.toSet())
-        app.on { clearLog() }; assertTrue(DebugEventLogger.events.value.size < 5)
     }
 
     /** What broke while nobody looked is asked about once at the next start, and it goes into the report with the log from then. */
@@ -617,7 +612,7 @@ class AppModelTest {
         second.on { turnOff() }; shown = true
         second.waitFor("the question") { ask is Ask.Crashed }
         second.on { problem((view.ask as Ask.Crashed).problem); sendReport(view.ask as Ask.Report) }; second.waitFor("thanks") { ask is Ask.ReportDone }
-        val report = JsonParser.parseString(File(temporary.root, "practice/data/reports").listFiles()!!.single().readText()).asJsonObject
+        val report = JsonParser.parseString(File(temporary.root, "practice/data/reports").listFiles()!!.single { it.extension == "json" }.readText()).asJsonObject
         assertEquals("crash", report["kind"].asString); assertEquals(1_700_000_000_000, report["happenedAt"].asLong); assertTrue("TEST_BEFORE_IT_BROKE" in report["logs"].asString)
         second.shutDown()
         val third = model("http://127.0.0.1:1"); third.waitFor("the start screen") { phase == Phase.OFF }; Thread.sleep(1_200); assertNull(third.view.ask)

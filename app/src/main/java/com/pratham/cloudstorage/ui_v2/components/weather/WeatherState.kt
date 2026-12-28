@@ -10,7 +10,7 @@ enum class WeatherState(val title: String, val line: String, val hint: String) {
     On("On", "Your cloud is on", "Tap to turn it off"),
     Busy("Moving files", "Moving files", "Your files are on their way"),
     Waiting("Reconnecting", "Getting back online…", "Your files are safe. Nothing to do."),
-    Local("Home Wi-Fi only", "Only on your Wi-Fi", "Enablit online is taking a short break"),
+    Local("This Wi-Fi only", "Only on your Wi-Fi", "Enablit online is taking a short break"),
     NoFolder("Folder missing", "Can't find your drive", "Plug it back in"),
     Offline("No internet", "Waiting for internet", "Turn on Wi-Fi or mobile data"),
     Needs("Needs you", "Needs your help", "One quick fix below"),

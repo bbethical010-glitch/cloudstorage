@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +70,11 @@ fun lookOf(face: Face): FaceLook = when (face) {
     Face.OFF -> FaceLook(WeatherState.Off, "Cloud is off", 1)
 }
 
+/** Turns the window light or dark, in one click from every page. */
+internal val LocalLightDark = compositionLocalOf<() -> Unit> { {} }
+@Composable
+internal fun LightDark(view: View) { val dark = isDark(view.look); IconBtn(if (dark) Lucide.Sun else Lucide.Moon, if (dark) "Turn it light" else "Turn it dark", LocalLightDark.current) }
+
 /** The phone's five places, and under them the things people need at any moment. */
 @Composable
 fun Frame(view: View, acts: Acts, page: @Composable () -> Unit) {
@@ -77,7 +83,7 @@ fun Frame(view: View, acts: Acts, page: @Composable () -> Unit) {
     Row(Modifier.fillMaxSize()) {
         Row(Modifier.width(218.dp).fillMaxHeight().part(Part.SIDE).background(c.surface)) {
             Column(Modifier.weight(1f).padding(14.dp, 20.dp, 14.dp, 12.dp), Arrangement.spacedBy(5.dp)) {
-                Row(Modifier.padding(8.dp, 0.dp, 8.dp, 14.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) { Weather(look.weather, 34.dp, still = true); Head("Enablit", 23f, weight = FontWeight.Bold) }
+                Row(Modifier.padding(8.dp, 0.dp, 0.dp, 14.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) { Weather(look.weather, 34.dp, still = true); Head("Enablit", 23f, Modifier.weight(1f), FontWeight.Bold); LightDark(view) }
                 val places = listOf(Triple(Page.HOME, "Home", Lucide.House), Triple(Page.FILES, "Files", Lucide.Folder), Triple(Page.ACTIVITY, "Activity", Lucide.ArrowUpDown),
                     Triple(Page.SHARING, "Sharing", Lucide.Link), Triple(Page.MORE, "More", Lucide.Ellipsis))
                 places.forEachIndexed { n, (place, name, icon) -> Place(name, icon, place == view.page || place == Page.FILES && view.page == Page.BIN, Modifier.part(Part.SIDE_BUTTON, n)) { acts.go(place) } }
@@ -159,10 +165,10 @@ fun PartHead(title: String, modifier: Modifier = Modifier, end: @Composable RowS
     Row(modifier.fillMaxWidth().heightIn(min = 43.dp).padding(bottom = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Head(title, 19f, Modifier.weight(1f), maxLines = 1); end() }
 
 @Composable
-fun LinkBox(text: String, modifier: Modifier = Modifier, dim: Boolean = false) {
+fun LinkBox(text: String, modifier: Modifier = Modifier, dim: Boolean = false, icon: ImageVector = Lucide.Link) {
     val c = GraphiteTheme.colors; val shape = RoundedCornerShape(6.dp)
     Row(modifier.heightIn(min = 45.dp).alpha(if (dim) .45f else 1f).clip(shape).background(c.surface2).border(outlined(), shape).padding(14.dp, 10.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
-        Ic(Lucide.Link, 17.dp); Say(text, 15.5f, color = c.text, maxLines = 1)
+        Ic(icon, 17.dp); Say(text, 15.5f, color = c.text, maxLines = 1)
     }
 }
 fun shown(link: String?): String = link.orEmpty().removePrefix("https://").removePrefix("http://")

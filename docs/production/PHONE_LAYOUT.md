@@ -7,13 +7,15 @@ Owner request: a clear order on every screen, and useful features where sections
 - A list row says what it is and what is known about it. Settings and explanations live on their own page, one tap away.
 - Nothing is claimed that isn't known: a drive without a readable size gets no "free" and no "plugged in".
 
+The tabs from left to right, since 2026-12-28 (owner): **Activity, Files, Home, Sharing, More**. The app opens on Home, in the middle.
+
 | Tab | Its job | Holds |
 |---|---|---|
 | Home | Is my cloud on, is my drive fine, what is new | the weather card (tap = on/off), one notice, the drive with its room, Send your link, other devices with Connect to a device, four newest files, Get started in the first days |
 | Files | Find and change files | All, Recent, Favorites, Bin; search over the whole drive; Add (Scan a page, New folder); another device's files |
 | Activity | What happened | Moving now, Didn't finish, the history by day |
-| Sharing | Who gets in | your link, People, Public folder, Invite |
-| More | What is set once | other devices, Keep it running, password, appearance, privacy, help, report, Advanced (address, memory, speed) |
+| Sharing | Who gets in | Share a file, Invite someone, Same Wi-Fi; your link, links to files with Stop, People, Public folder. While nobody is there yet: "Which one do I need?" |
+| More | What is set once | other devices, Keep it running, password, privacy, help, report, your reports, Advanced (address, memory, speed) |
 
 ## How it works
 - **`PhoneLibrary`** gives the screens Recent, search, Favorites, the Bin and the drive's name and room. It works with the cloud off. It uses the same index (`SearchIndexManager.shared`), favorites and Bin as the browsers, as the owner.
@@ -30,11 +32,26 @@ Owner request: a clear order on every screen, and useful features where sections
 - Recent, Favorites, Bin and search over the whole drive are for this phone's drive, not for another device.
 - The history keeps the newest 1,000 events. A folder of 3,000 files is 3,000 events, so it pushes out what is older and reads "1000 files".
 - A scanned page is a picture, not a PDF.
-- A link to a single file is still made on the laptop.
+- The phone makes links to single files for reading. Links to folders, with a password or for adding files are made on a computer.
 
 ## Next, one at a time
-7. Share a file from the phone, see and stop links; 8. others send you files without seeing yours: both change who may do what, so ask first.
+7. Done on 2026-12-28, see below. 8. Others send you files without seeing yours: both change who may do what, so ask first.
 9. Add files from this phone, and photo backup. 10. A check before unplugging (never promise "eject").
+
+## Sharing, light and dark, password (2026-12-28, branch `feature/same-wifi-and-tabs`)
+
+Owner request, eight points; [mockup](../design/redesign/v2/same-wifi-sharing.html) approved the same day.
+
+- **Links to single files** (`FileLinks`): "Share a file" on Sharing, or "Share a link" in a file's menu. One hour, one day or seven days. The app
+  asks its own cloud at `/api/shares` with an owner's session that is only in memory, so one set of rules and one list serve the phone and the browsers. Links work while the cloud is on.
+- **Same Wi-Fi:** [SAME_WIFI](SAME_WIFI.md).
+- **Light and dark** is the moon or sun in the first line of every tab (`LightDarkButton`); the Appearance page is gone. A tap that ends up like
+  the phone's own look follows the phone again (`otherLook`). On the computer it is in the sidebar beside "Enablit".
+- **You and your password** (`PasswordPage`, `PasswordChange`, `OwnerPassword`): change it with the old one, or unlock the phone with its fingerprint, face or PIN and
+  set a new one. Android's own screen asks; the app only hears yes or no, and forgets it when the page or the app is left. The cloud is off for a moment and comes back. Files, people and the
+  link stay. Everyone signs in again and links to single files end, because the owner's generation changes. The public folder is switched off, and the page says so.
+  "Start over" is the old reset: a new name and password, and nobody else.
+- A phone without a screen lock asks nothing: whoever holds it can start over anyway.
 
 ## When the phone turns the cloud off
 

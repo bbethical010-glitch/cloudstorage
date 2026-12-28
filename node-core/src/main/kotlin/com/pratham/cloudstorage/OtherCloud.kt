@@ -85,7 +85,7 @@ interface FileToSend {
 
 /**
  * Another Enablit device, a phone or a computer, reached as the web console reaches it: through the online service, with
- * a sign-in of its own. The other device decides what this sign-in may do; nothing here widens it.
+ * a sign-in of its own; or straight over the Wi-Fi while both are on the same one. The other device decides what this sign-in may do; nothing here widens it.
  *
  * Only the sign-in goes to [relay], the service it was made with, and never anywhere that service might point to.
  * Asking to read is repeated while the service wakes up. A change is asked for once: when no answer comes, the folder is
@@ -100,9 +100,14 @@ class OtherCloud(
     private val patienceMs: Long = 40_000,
     private val pollMs: Long = 1_500,
     /** The way for files that doesn't lead through the online service, where this app has one. */
-    private val direct: DirectWay? = null,
+    private val linked: DirectWay? = null,
+    /** The device itself while it is on the same Wi-Fi: then it is asked there first, and the online service isn't needed. */
+    private val near: () -> Neighbour? = { null },
 ) {
     private val base: HttpUrl
+    private val nearWay = NearWay(near)
+    /** How files go now. The same Wi-Fi is a direct way too, and the shortest. */
+    private val direct: DirectWay? get() = if (nearWay.ready) nearWay else linked
     /** Changes are never sent twice, not even by the network library. */
     private val once = client.newBuilder().retryOnConnectionFailure(false).build()
 
@@ -113,6 +118,9 @@ class OtherCloud(
     }
 
     // ── Asking ───────────────────────────────────────────
+
+    /** Over the Wi-Fi when the device is there. What never left goes to the online service instead. */
+    private fun call(with: OkHttpClient, request: Request): Call = near()?.let { NearCall(it, request) { with.newCall(request) } } ?: with.newCall(request)
 
     private fun url(path: String, vararg query: Pair<String, String>): HttpUrl = base.newBuilder().addPathSegments(path.trimStart('/'))
         .apply { query.forEach { (name, value) -> addQueryParameter(name, value) } }.build()
@@ -173,20 +181,20 @@ class OtherCloud(
     }
 
     /** Asks to read something, again while the service is waking up: that is a page of its host, not an answer of ours. */
-    private fun ask(url: HttpUrl): Answer {
+    private fun ask(url: HttpUrl, patienceMs: Long = this.patienceMs, with: OkHttpClient = client): Answer {
         val until = System.nanoTime() + patienceMs * 1_000_000
         while (true) {
-            val answer = try { client.newCall(request(url).build()).execute().use(::read) } catch (error: IOException) { throw failure(error, change = false) }
+            val answer = try { call(with, request(url).build()).execute().use(::read) } catch (error: IOException) { throw failure(error, change = false) }
             val waking = answer.status in listOf(502, 503) && answer.json == null
             if (!waking || System.nanoTime() >= until) return answer
             Thread.sleep(2_000)
         }
     }
 
-    private fun get(url: HttpUrl): JsonObject = ask(url).let { if (it.ok) it.json ?: throw unreadable() else throw failure(it, change = false) }
+    private fun get(url: HttpUrl, patienceMs: Long = this.patienceMs, with: OkHttpClient = client): JsonObject = ask(url, patienceMs, with).let { if (it.ok) it.json ?: throw unreadable() else throw failure(it, change = false) }
 
     private fun change(request: Request.Builder): Answer {
-        val answer = try { once.newCall(request.build()).execute().use(::read) } catch (error: IOException) { throw failure(error, change = true) }
+        val answer = try { call(once, request.build()).execute().use(::read) } catch (error: IOException) { throw failure(error, change = true) }
         return if (answer.ok) answer else throw failure(answer, change = true)
     }
 
@@ -194,13 +202,20 @@ class OtherCloud(
 
     // ── Signing in ───────────────────────────────────────
 
-    /** Whether the device is online now. Needs no sign-in. */
-    fun online(): Boolean = get(url("api/node/${nodeId.uppercase()}/status"))["online"]?.asBoolean == true
+    /**
+     * Whether the device is online now. Needs no sign-in. [withinMs]: the longest that the online service gets to say so, also
+     * while it wakes up. Without an answer this is a problem and not a no: nobody knows then.
+     */
+    fun online(withinMs: Long? = null): Boolean {
+        if (near()?.answers() == true) return true
+        val url = url("api/node/${nodeId.uppercase()}/status")
+        return (if (withinMs == null) get(url) else get(url, withinMs, client.newBuilder().callTimeout(withinMs, java.util.concurrent.TimeUnit.MILLISECONDS).build()))["online"]?.asBoolean == true
+    }
 
     fun signIn(username: String, password: String): OtherCloudSignIn {
         if (!online()) throw OtherCloudProblem(OtherCloudProblem.Kind.OFF, "NODE_OFFLINE")
         val body = JsonObject().apply { addProperty("username", username); addProperty("password", password) }
-        val answer = try { once.newCall(request(url("api/auth/verify")).post(body.toString().toRequestBody(JSON)).build()).execute().use(::read) }
+        val answer = try { call(once, request(url("api/auth/verify")).post(body.toString().toRequestBody(JSON)).build()).execute().use(::read) }
             catch (error: IOException) { throw failure(error, change = false) }
         if (!answer.ok) throw when (answer.status) {
             401 -> OtherCloudProblem(OtherCloudProblem.Kind.WRONG_SIGN_IN, "AUTH_FAILED_401")
@@ -296,6 +311,7 @@ class OtherCloud(
      * early is INCOMPLETE. [counted]: the other device lists it among its transfers; not for files only looked at.
      */
     suspend fun download(path: CanonicalStoragePath, size: Long, out: OutputStream, counted: Boolean, progress: (Long) -> Unit = {}): Long {
+        val direct = direct
         if (direct != null && counted) {
             val large = size > RELAY_MOST
             if (direct.wait(if (large) LARGE_WAIT_MS else WAIT_MS, insist = large)) straight(direct, path, large, out, progress)?.let { return it }
@@ -510,6 +526,7 @@ class OtherCloud(
     suspend fun upload(file: FileToSend, folder: CanonicalStoragePath, progress: (sent: Long, total: Long) -> Unit = { _, _ -> }, checking: () -> Unit = {}): String {
         // Too large to go another way: said before a long file is read twice.
         suspend fun straightOnly(size: Long) {
+            val direct = direct
             if (direct == null || size <= RELAY_MOST) return
             direct.wait(LARGE_WAIT_MS, insist = true)
             // Over a slow link the other app's word that it takes parts may come a moment later.
@@ -593,6 +610,7 @@ class OtherCloud(
 
     /** The one thing that may be sent again: a piece says which one it is, and arrives once however often it is sent. */
     private suspend fun sendPiece(piece: Request.Builder, bytes: ByteArray): JsonObject {
+        val direct = direct
         if (direct?.takesParts == true) try {
             val (status, text) = piece.build().let { direct.put(it.url.encodedPath, it.url.encodedQuery.orEmpty(), it.headers.toMap() + ("Content-Type" to "application/octet-stream"), bytes) }
             val answer = Answer(status, text)
@@ -644,7 +662,7 @@ class OtherCloud(
 
     /** One request that stops at once when nobody waits for it any more. [read] runs while the answer comes in. */
     private suspend fun <T> exchange(with: OkHttpClient, request: Request, read: (Response) -> T): T = suspendCancellableCoroutine { waiting ->
-        val call = with.newCall(request)
+        val call = call(with, request)
         waiting.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) { waiting.resumeWithException(if (request.method == "GET") failure(e, change = false) else e) }

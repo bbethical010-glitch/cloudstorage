@@ -1933,3 +1933,17 @@ The owner's two remarks after using that build, changed and seen on the V2025 th
   first frame, and a tap in that moment counts and turns the cloud on as soon as it can. Colour PASS; the early tap by test.
 - Found while trying it: a late tap, meant for the opening screen, opened "Connect to a device" on Home, which was still
   coming in. Home now takes taps only once it can be seen. PASS: three quick taps turned the cloud on and opened nothing.
+
+## Same Wi-Fi, Sharing, password and reports (branch `feature/same-wifi-and-tabs`, 2026-12-28): DEFERRED_TESTS
+
+| Check | Expected |
+|---|---|
+| X1. Phone and computer on one Wi-Fi, both clouds on, both switches on | Each shows the other within seconds. The codes are the same on both screens |
+| X2. Connect from X1, sign in, open and save a large file | Fast, and the relay's count doesn't grow |
+| X3. The same with the router's internet unplugged | Still works. The phone doesn't go over mobile data |
+| X4. Switch "Others can find this phone" off, or turn the cloud off | It goes from the other's list, and the way there is closed |
+| X5. Leave the Wi-Fi in the middle of a file | It goes on over the internet |
+| X6. First use on macOS and Windows | The system's question about the network appears; after a no the page explains why nobody is found |
+| X7. Share a file from the phone, open its link in a browser elsewhere, stop it | Opens; after Stop it says that the link has ended |
+| X8. Forgot my password: fingerprint, PIN, and cancelling | Only a real unlock opens the new password; the cloud comes back by itself; a laptop has to sign in again |
+| X9. Report a problem in flight mode, then online | "Waiting for internet", then "Sent" in Your reports; the log is on the dashboard |

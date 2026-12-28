@@ -896,6 +896,14 @@ object Lucide {
             "M8 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z" to false
         ))
     }
+    val UserPlus: ImageVector by lazy {
+        icon("user-plus", listOf(
+            "M16 21v-2a4 4 0 0 0 -4 -4H6a4 4 0 0 0 -4 4v2" to false,
+            "M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z" to false,
+            "M19 8L19 14" to false,
+            "M22 11L16 11" to false
+        ))
+    }
     val Users: ImageVector by lazy {
         icon("users", listOf(
             "M16 21v-2a4 4 0 0 0 -4 -4H6a4 4 0 0 0 -4 4v2" to false,
@@ -908,6 +916,14 @@ object Lucide {
         icon("video", listOf(
             "m16 13 5.223 3.482a.5 .5 0 0 0 .777 -.416V7.87a.5 .5 0 0 0 -.752 -.432L16 10.5" to false,
             "M4 6H14A2 2 0 0 1 16 8V16A2 2 0 0 1 14 18H4A2 2 0 0 1 2 16V8A2 2 0 0 1 4 6Z" to false
+        ))
+    }
+    val Wifi: ImageVector by lazy {
+        icon("wifi", listOf(
+            "M12 20h.01" to false,
+            "M2 8.82a15 15 0 0 1 20 0" to false,
+            "M5 12.859a10 10 0 0 1 14 0" to false,
+            "M8.5 16.429a5 5 0 0 1 7 0" to false
         ))
     }
     val WifiOff: ImageVector by lazy {
@@ -934,7 +950,7 @@ object Lucide {
     }
 
     /** Every generated icon by Lucide name (gallery and tests). */
-    val all: Map<String, ImageVector> get() = mapOf("arrow-down" to ArrowDown, "arrow-down-up" to ArrowDownUp, "arrow-left" to ArrowLeft, "arrow-left-right" to ArrowLeftRight, "arrow-right" to ArrowRight, "arrow-up" to ArrowUp, "arrow-up-down" to ArrowUpDown, "audio-lines" to AudioLines, "badge-check" to BadgeCheck, "ban" to Ban, "battery-charging" to BatteryCharging, "battery-warning" to BatteryWarning, "bell" to Bell, "bug" to Bug, "calendar" to Calendar, "camera" to Camera, "check" to Check, "chevron-down" to ChevronDown, "chevron-left" to ChevronLeft, "chevron-right" to ChevronRight, "chevron-up" to ChevronUp, "circle-alert" to CircleAlert, "circle-arrow-up" to CircleArrowUp, "circle-check" to CircleCheck, "circle-help" to CircleHelp, "circle-pause" to CirclePause, "circle-plus" to CirclePlus, "circle-x" to CircleX, "clock" to Clock, "clock-alert" to ClockAlert, "cloud" to Cloud, "cloud-off" to CloudOff, "cloud-upload" to CloudUpload, "copy" to Copy, "corner-down-right" to CornerDownRight, "database" to Database, "download" to Download, "ellipsis" to Ellipsis, "ellipsis-vertical" to EllipsisVertical, "external-link" to ExternalLink, "eye" to Eye, "eye-off" to EyeOff, "file" to File, "file-archive" to FileArchive, "file-code" to FileCode, "file-pen-line" to FilePenLine, "file-text" to FileText, "file-type" to FileType, "file-up" to FileUp, "file-video" to FileVideo, "file-warning" to FileWarning, "film" to Film, "flame" to Flame, "folder" to Folder, "folder-archive" to FolderArchive, "folder-input" to FolderInput, "folder-open" to FolderOpen, "folder-plus" to FolderPlus, "folder-symlink" to FolderSymlink, "folder-x" to FolderX, "gauge" to Gauge, "globe" to Globe, "hard-drive" to HardDrive, "hash" to Hash, "hourglass" to Hourglass, "house" to House, "image" to Image, "image-plus" to ImagePlus, "images" to Images, "info" to Info, "key" to Key, "key-round" to KeyRound, "laptop" to Laptop, "layout-grid" to LayoutGrid, "link" to Link, "link-2-off" to Link2Off, "list" to List, "list-checks" to ListChecks, "list-filter" to ListFilter, "loader-circle" to LoaderCircle, "lock" to Lock, "lock-keyhole" to LockKeyhole, "lock-open" to LockOpen, "map" to Map, "megaphone" to Megaphone, "message-square-warning" to MessageSquareWarning, "minus" to Minus, "monitor" to Monitor, "moon" to Moon, "music" to Music, "pause" to Pause, "pencil" to Pencil, "pin" to Pin, "play" to Play, "plus" to Plus, "power" to Power, "power-off" to PowerOff, "qr-code" to QrCode, "radio-tower" to RadioTower, "refresh-cw" to RefreshCw, "rotate-ccw" to RotateCcw, "rotate-ccw-key" to RotateCcwKey, "scan-qr-code" to ScanQrCode, "search" to Search, "server" to Server, "settings" to Settings, "share-2" to Share2, "shield" to Shield, "shield-check" to ShieldCheck, "sliders-horizontal" to SlidersHorizontal, "smartphone" to Smartphone, "smartphone-nfc" to SmartphoneNfc, "sparkles" to Sparkles, "square-check" to SquareCheck, "star" to Star, "sun" to Sun, "timer-off" to TimerOff, "trash-2" to Trash2, "triangle-alert" to TriangleAlert, "unplug" to Unplug, "upload" to Upload, "user" to User, "users" to Users, "video" to Video, "wifi-off" to WifiOff, "x" to X, "zap" to Zap)
+    val all: Map<String, ImageVector> get() = mapOf("arrow-down" to ArrowDown, "arrow-down-up" to ArrowDownUp, "arrow-left" to ArrowLeft, "arrow-left-right" to ArrowLeftRight, "arrow-right" to ArrowRight, "arrow-up" to ArrowUp, "arrow-up-down" to ArrowUpDown, "audio-lines" to AudioLines, "badge-check" to BadgeCheck, "ban" to Ban, "battery-charging" to BatteryCharging, "battery-warning" to BatteryWarning, "bell" to Bell, "bug" to Bug, "calendar" to Calendar, "camera" to Camera, "check" to Check, "chevron-down" to ChevronDown, "chevron-left" to ChevronLeft, "chevron-right" to ChevronRight, "chevron-up" to ChevronUp, "circle-alert" to CircleAlert, "circle-arrow-up" to CircleArrowUp, "circle-check" to CircleCheck, "circle-help" to CircleHelp, "circle-pause" to CirclePause, "circle-plus" to CirclePlus, "circle-x" to CircleX, "clock" to Clock, "clock-alert" to ClockAlert, "cloud" to Cloud, "cloud-off" to CloudOff, "cloud-upload" to CloudUpload, "copy" to Copy, "corner-down-right" to CornerDownRight, "database" to Database, "download" to Download, "ellipsis" to Ellipsis, "ellipsis-vertical" to EllipsisVertical, "external-link" to ExternalLink, "eye" to Eye, "eye-off" to EyeOff, "file" to File, "file-archive" to FileArchive, "file-code" to FileCode, "file-pen-line" to FilePenLine, "file-text" to FileText, "file-type" to FileType, "file-up" to FileUp, "file-video" to FileVideo, "file-warning" to FileWarning, "film" to Film, "flame" to Flame, "folder" to Folder, "folder-archive" to FolderArchive, "folder-input" to FolderInput, "folder-open" to FolderOpen, "folder-plus" to FolderPlus, "folder-symlink" to FolderSymlink, "folder-x" to FolderX, "gauge" to Gauge, "globe" to Globe, "hard-drive" to HardDrive, "hash" to Hash, "hourglass" to Hourglass, "house" to House, "image" to Image, "image-plus" to ImagePlus, "images" to Images, "info" to Info, "key" to Key, "key-round" to KeyRound, "laptop" to Laptop, "layout-grid" to LayoutGrid, "link" to Link, "link-2-off" to Link2Off, "list" to List, "list-checks" to ListChecks, "list-filter" to ListFilter, "loader-circle" to LoaderCircle, "lock" to Lock, "lock-keyhole" to LockKeyhole, "lock-open" to LockOpen, "map" to Map, "megaphone" to Megaphone, "message-square-warning" to MessageSquareWarning, "minus" to Minus, "monitor" to Monitor, "moon" to Moon, "music" to Music, "pause" to Pause, "pencil" to Pencil, "pin" to Pin, "play" to Play, "plus" to Plus, "power" to Power, "power-off" to PowerOff, "qr-code" to QrCode, "radio-tower" to RadioTower, "refresh-cw" to RefreshCw, "rotate-ccw" to RotateCcw, "rotate-ccw-key" to RotateCcwKey, "scan-qr-code" to ScanQrCode, "search" to Search, "server" to Server, "settings" to Settings, "share-2" to Share2, "shield" to Shield, "shield-check" to ShieldCheck, "sliders-horizontal" to SlidersHorizontal, "smartphone" to Smartphone, "smartphone-nfc" to SmartphoneNfc, "sparkles" to Sparkles, "square-check" to SquareCheck, "star" to Star, "sun" to Sun, "timer-off" to TimerOff, "trash-2" to Trash2, "triangle-alert" to TriangleAlert, "unplug" to Unplug, "upload" to Upload, "user" to User, "user-plus" to UserPlus, "users" to Users, "video" to Video, "wifi" to Wifi, "wifi-off" to WifiOff, "x" to X, "zap" to Zap)
 }
 
 private fun icon(name: String, paths: List<Pair<String, Boolean>>): ImageVector =

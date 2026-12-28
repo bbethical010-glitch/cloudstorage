@@ -73,6 +73,16 @@ class NodeSigner(private val vault: NodeKeyVault) {
         )
     }
 
+    /**
+     * Says that the key other devices on the same Wi-Fi meet ([WifiIdentity]) is this node's, until [until] (seconds).
+     * [keySha256Hex] is that key's fingerprint and nothing else is accepted, so this can't be used to sign arbitrary bytes.
+     */
+    fun signWifiKey(keySha256Hex: String, until: Long): AgentAuthMaterial {
+        require(keySha256Hex.matches(Regex("[0-9a-f]{64}"))) { "Not a fingerprint" }
+        val identity = identity()
+        return AgentAuthMaterial("wifi_key", keySha256Hex, identity.nodeId, identity.publicKey, sign(identity, wifiKeyText(identity.nodeId, keySha256Hex, until)))
+    }
+
     private fun sign(identity: NodeIdentityMaterial, bytes: ByteArray): String =
         Base64.getUrlEncoder().withoutPadding().encodeToString(Signature.getInstance("SHA256withECDSA").apply {
             initSign(identity.privateKey)
@@ -88,6 +98,9 @@ class NodeSigner(private val vault: NodeKeyVault) {
             "expiresAt=${challenge.expiresAt}").toByteArray(Charsets.UTF_8)
 
     companion object {
+        internal fun wifiKeyText(nodeId: String, keySha256Hex: String, until: Long): ByteArray =
+            "enablit-wifi-v1\nnodeId=$nodeId\nkey=$keySha256Hex\nuntil=$until".toByteArray(Charsets.UTF_8)
+
         fun deriveNodeId(publicKey: ByteArray): String = MessageDigest.getInstance("SHA-256")
             .digest(publicKey)
             .joinToString("") { "%02X".format(java.util.Locale.US, it) }

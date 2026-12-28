@@ -263,7 +263,9 @@ class UnderEighteenTest {
         restart(); forgetStatus = 200
         agreement.withdraw(ControlPlane.recordMayExist(app)); ControlPlane.agreementChanged(app); NodeAutoStart.startIfWanted(app, "boot"); all.append(report())
         sent.forEach { all.append(it.body) }; DebugEventLogger.events.value.forEach { all.append(it) }
+        // Times are left out: on the day the Terms are from, every one of them starts with their version.
+        val said = all.replace(Regex("\\d{4}-\\d\\d-\\d\\dT[\\d:.]+Z"), "")
         for (word in listOf("under18", "under_18", "under 18", "adult", "parent", "guardian", "withdr", "agreement", SetupAgreement.TERMS_VERSION))
-            assertFalse("\"$word\" in $all", all.contains(word, ignoreCase = true))
+            assertFalse("\"$word\" in $said", said.contains(word, ignoreCase = true))
     }
 }

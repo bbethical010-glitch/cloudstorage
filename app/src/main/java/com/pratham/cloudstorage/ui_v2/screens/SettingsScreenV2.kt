@@ -1,5 +1,6 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
+import com.pratham.cloudstorage.ui_v2.components.TabTitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,12 +19,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.pratham.cloudstorage.BuildConfig
 import com.pratham.cloudstorage.DeviceRow
-import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
 import com.pratham.cloudstorage.ui_v2.components.graphite.GDivider
 import com.pratham.cloudstorage.ui_v2.components.graphite.GListCard
 import com.pratham.cloudstorage.ui_v2.components.graphite.GListRow
@@ -35,10 +34,12 @@ import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
 
 /** The pages behind More. [label] names them in problem reports too. */
 enum class MorePage(val label: String) {
-    People("People"), KeepRunning("Keep it running"), Password("You and your password"), Appearance("Appearance"),
-    Privacy("Privacy"), Help("Get help"), Report("Report a problem"), Advanced("Advanced"),
+    People("People"), KeepRunning("Keep it running"), Password("You and your password"),
+    Privacy("Privacy"), Help("Get help"), Report("Report a problem"), Reports("Your reports"), Advanced("Advanced"),
     /** Not in the list of More: opened from Home and from [KeepRunning]. */
-    BackgroundUse("Keep your cloud on")
+    BackgroundUse("Keep your cloud on"),
+    /** Opened from Home, Sharing and Your other devices. */
+    SameWifi("Same Wi-Fi")
 }
 
 /** More: everything that is set once, one row each. What a row is about opens on its own page. */
@@ -49,7 +50,8 @@ fun SettingsScreenV2(
     modifier: Modifier = Modifier,
     devices: List<DeviceRow> = emptyList(),
     owner: String? = null,
-    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    /** What became of the reports made here, or null without any. */
+    reports: String? = null,
     /** What this phone is called for the people who may open it. */
     phoneName: String? = null,
     onNamePhone: (String) -> Unit = {},
@@ -68,7 +70,7 @@ fun SettingsScreenV2(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("More", style = EnablitTypographyV2.headlineLarge, color = c.text, modifier = Modifier.semantics { heading() })
+        TabTitle("More")
 
         GListCard {
             val on = devices.filter { it.online == true }
@@ -85,8 +87,7 @@ fun SettingsScreenV2(
         GSectionHeader("Settings")
         Rows(onOpen, listOf(
             Entry(Lucide.BatteryCharging, MorePage.KeepRunning, if (toFix) "One setting to fix" else "Battery, notifications, speed"),
-            Entry(Lucide.User, MorePage.Password, owner?.let { "Signed in as $it" } ?: "Forgot it, or want a new one"),
-            Entry(Lucide.Sun, MorePage.Appearance, when (themeMode) { ThemeMode.SYSTEM -> "Same as the phone"; ThemeMode.LIGHT -> "Always light"; ThemeMode.DARK -> "Always dark" }),
+            Entry(Lucide.User, MorePage.Password, owner?.let { "Signed in as $it" } ?: "Change it, or set a new one"),
             Entry(Lucide.ShieldCheck, MorePage.Privacy, "What Enablit shares, policy, terms"),
         ))
 
@@ -94,6 +95,7 @@ fun SettingsScreenV2(
         Rows(onOpen, listOf(
             Entry(Lucide.CircleHelp, MorePage.Help, "Questions, and the tour again"),
             Entry(Lucide.Bug, MorePage.Report, "Tell us what went wrong"),
+            Entry(Lucide.FileText, MorePage.Reports, reports ?: "None so far"),
             Entry(Lucide.Settings, MorePage.Advanced, "Online address and phone details"),
         ))
 

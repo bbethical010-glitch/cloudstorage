@@ -1,5 +1,8 @@
 package com.pratham.cloudstorage
 
+import kotlinx.coroutines.NonCancellable
+import com.pratham.cloudstorage.ui_v2.screens.PasswordChanged
+import com.pratham.cloudstorage.ui_v2.screens.PasswordActions
 import android.Manifest
 import android.app.Activity
 import android.content.ClipData
@@ -347,6 +350,7 @@ class MainActivity : ComponentActivity() {
                     },
                 ) {
                     val library by filesViewModel.library.state.collectAsState()
+                    val links by filesViewModel.links.state.collectAsState()
                     val history by AuditLogger.history.collectAsState()
                     val phoneActions = remember { filesViewModel.actions(::showInAnotherApp) }
                     MainAppContainerV2(
@@ -405,13 +409,13 @@ class MainActivity : ComponentActivity() {
                         onClearTransferHistory = { TransferManager.clearHistory() },
                         onToggleGuestAccess = { toggleGuestAccess(it) },
                         onSetMemoryMode = { setMemoryMode(it) },
-                        themeMode = themeModeState.value,
                         onSetThemeMode = { mode ->
                             ThemePreferences.write(this@MainActivity, mode)
                             themeModeState.value = mode
                         },
                         onUpdateRelayBaseUrl = { updateRelayBaseUrl(it) },
                         onResetPassword = { resetNodePassword() },
+                        password = PasswordActions(passwordUnlockedState.value, ::unlockForPassword, { passwordUnlockedState.value = false }, ::changePassword),
                         onOpenBatterySettings = { openBatterySettings() },
                         onOpenNotificationSettings = { openNotificationSettings() },
                         onSetOwnerPassword = { username, pass ->
@@ -436,6 +440,8 @@ class MainActivity : ComponentActivity() {
                         deviceActions = otherDevices,
                         library = library,
                         phoneActions = phoneActions,
+                        links = links,
+                        linkActions = filesViewModel.links,
                         history = history,
                         age = ageAnswers(),
                         onPushAnswer = if (pushToAskState.value && hasAccount) ({ yes -> ControlPlane.answerPush(this@MainActivity, yes); pushToAskState.value = false }) else null
@@ -444,11 +450,10 @@ class MainActivity : ComponentActivity() {
                     // Same behaviour and warning as the original dialog; the reset itself is unchanged.
                     if (ownerResetConfirmationState.value) {
                         GDialog(
-                            title = "Reset your password?",
-                            message = "This turns your cloud off, signs everyone out and cancels every invite. Then you set a " +
-                                "new name and password on this phone. Your files, your folder and your link stay as they are. " +
-                                "A password can't be reset from a browser.",
-                            confirmLabel = "Reset and sign everyone out",
+                            title = "Start over?",
+                            message = "This turns your cloud off, signs everyone out and removes the people you invited. Then you set a " +
+                                "new name and password on this phone. Your files, your folder and your link stay as they are.",
+                            confirmLabel = "Start over",
                             onConfirm = { confirmOwnerReset() },
                             onDismiss = { ownerResetConfirmationState.value = false },
                             destructive = true,
@@ -465,6 +470,7 @@ class MainActivity : ComponentActivity() {
     private fun startMetricsMonitoring() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { otherDevices.model.watchWifi() }
                 launch {
                     ServerService.tunnelStatusFlow
                         .collect { status ->
@@ -599,6 +605,12 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         consumeIncomingIntent(intent)
+    }
+
+    /** Out of sight, the phone may change hands. Asking for its lock comes through here too, before the answer. */
+    override fun onStop() {
+        super.onStop()
+        passwordUnlockedState.value = false
     }
 
     override fun onDestroy() {
@@ -871,6 +883,37 @@ class MainActivity : ComponentActivity() {
     private fun settingsDidNotOpen(error: Exception) {
         DebugEventLogger.failure("OPEN_SETTINGS", error)
         filesViewModel.controller.tell(false, "Can't open the phone's settings", "Open them yourself: Settings, Apps, Enablit.", "OPEN_SETTINGS ${error.javaClass.simpleName}")
+    }
+
+    /** Whoever holds this phone has just unlocked it, and may set a new password without the old one. Gone with the page. */
+    private val passwordUnlockedState = mutableStateOf(false)
+    private val unlockLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        DebugEventLogger.log("PASSWORD_UNLOCK ok=${result.resultCode == Activity.RESULT_OK}")
+        if (result.resultCode == Activity.RESULT_OK) passwordUnlockedState.value = true
+    }
+
+    /** Android's own screen asks for the fingerprint, face or PIN; Enablit only hears whether it was right. */
+    @Suppress("DEPRECATION") // The newer way needs a permission of its own.
+    private fun unlockForPassword() {
+        val ask = getSystemService(android.app.KeyguardManager::class.java)?.takeIf { it.isDeviceSecure }
+            ?.createConfirmDeviceCredentialIntent("Set a new password", "To be sure that it's you")
+        // Without a screen lock whoever holds the phone can do everything on it already, starting over too.
+        if (ask == null) { DebugEventLogger.log("PASSWORD_UNLOCK no screen lock"); passwordUnlockedState.value = true; return }
+        try { unlockLauncher.launch(ask) } catch (error: Exception) {
+            reportOperationFailure(AndroidOperationV2.PASSWORD_RESET, "The screen lock could not be asked for.", why = "This phone didn't show its screen lock. Try again.", error = error)
+        }
+    }
+
+    /** Goes through to the end, also when the page is left. */
+    private suspend fun changePassword(now: String?, next: String): PasswordChanged = withContext(NonCancellable) {
+        PasswordChange.run(this@MainActivity, now, next, passwordUnlockedState.value) { started ->
+            NodeToggleFeedback.whenItStartsItself(started, UploadNotificationManager.nodeStatus.value)?.let(::showPendingNodeStatus)
+        }.also {
+            if (it !is PasswordChanged.Yes) return@also
+            passwordUnlockedState.value = false
+            ownerSetupRequiredState.value = !NodeSecurity.canServe(nodeAuthStore())
+            guestAccessEnabledState.value = nodeAuthStore().getBoolean("guest_access_enabled", false)
+        }
     }
 
     private fun resetNodePassword() {

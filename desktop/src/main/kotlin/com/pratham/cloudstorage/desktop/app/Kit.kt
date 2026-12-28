@@ -115,12 +115,12 @@ enum class BtnKind { PLAIN, PRIMARY, LINK }
 
 @Composable
 fun Btn(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, kind: BtnKind = BtnKind.PLAIN, icon: ImageVector? = null, big: Boolean = false,
-        enabled: Boolean = true, size: Float = if (big) 18.5f else 16f, pad: PaddingValues? = null, wide: Boolean = false, color: Color? = null) {
+        enabled: Boolean = true, size: Float = if (big) 18.5f else 16f, pad: PaddingValues? = null, wide: Boolean = false, color: Color? = null, /** For people who can't see it, when the word alone says too little. */ says: String? = null) {
     val c = GraphiteTheme.colors
     val source = remember { MutableInteractionSource() }
     val hover by source.collectIsHoveredAsState(); val pressed by source.collectIsPressedAsState()
     if (kind == BtnKind.LINK) {
-        Row(modifier.focusLine(source, 6.dp).press(source, enabled, onClick = onClick).alpha(if (enabled) 1f else .45f).padding(pad ?: PaddingValues(8.dp, 8.dp))) {
+        Row(modifier.focusLine(source, 6.dp).press(source, enabled, onClick = onClick).then(if (says != null) Modifier.semantics { contentDescription = says } else Modifier).alpha(if (enabled) 1f else .45f).padding(pad ?: PaddingValues(8.dp, 8.dp))) {
             Say(text, if (size == 16f) 15.5f else size, color = color ?: if (hover) c.text else c.info, weight = FontWeight.Medium, underline = true, maxLines = 1)
         }
         return

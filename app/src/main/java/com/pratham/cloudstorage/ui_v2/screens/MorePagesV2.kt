@@ -38,11 +38,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.pratham.cloudstorage.AppProblem
 import com.pratham.cloudstorage.AutoLaunchGuidance
 import com.pratham.cloudstorage.BackgroundUse
-import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
 import com.pratham.cloudstorage.ui_v2.components.ProblemText
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButton
 import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonSize
-import com.pratham.cloudstorage.ui_v2.components.graphite.GButtonStyle
 import com.pratham.cloudstorage.ui_v2.components.graphite.GCard
 import com.pratham.cloudstorage.ui_v2.components.graphite.GDivider
 import com.pratham.cloudstorage.ui_v2.components.graphite.GIconTile
@@ -117,19 +115,6 @@ private fun rememberNotificationsOn(): Boolean {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     return on
-}
-
-@Composable
-fun PasswordPage(owner: String?, onResetPassword: () -> Unit, onBack: () -> Unit) = Page(MorePage.Password, onBack) {
-    if (owner != null) GListCard { GListRow(owner, "You. This name and your password open your files.", icon = Lucide.User) }
-    Words("Forgot your password, or think someone else knows it? Resetting signs everyone out and asks you for a new name and password on this phone.")
-    GButton("Reset your password", onResetPassword, style = GButtonStyle.QuietDestructive, icon = Lucide.RotateCcwKey)
-}
-
-@Composable
-fun AppearancePage(themeMode: ThemeMode, onSetThemeMode: (ThemeMode) -> Unit, onBack: () -> Unit) = Page(MorePage.Appearance, onBack) {
-    Words("Use the phone's setting, or always light or dark.")
-    GSegmented(listOf(ThemeMode.SYSTEM to "Phone setting", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark"), themeMode, onSetThemeMode)
 }
 
 @Composable

@@ -91,6 +91,52 @@ class OtherDevicesModelTest {
         assertEquals(2, again.state.value.files?.folder?.entries?.size)
     }
 
+    @Test fun aServiceThatDoesntAnswerIsNotWaitedForAndSaidSo() {
+        add(laptop, "Laptop")
+        val silent = java.net.ServerSocket(0) // Takes the call and says nothing.
+        val again = OtherDevicesModel(scope, store, cache, DeviceTransfers(tracker, scope), { clouds.address }, notices = AtomicLong(), open = { _, id, token -> OtherCloud("http://127.0.0.1:${silent.localPort}", id, token, patienceMs = 0) })
+        try {
+            val from = System.nanoTime(); again.look()
+            repeat(600) { if (!again.state.value.devices.single().unsure) Thread.sleep(25) }
+            again.state.value.devices.single().let { assertTrue(it.unsure); assertNull(it.online) }
+            assertTrue("${(System.nanoTime() - from) / 1_000_000} ms", System.nanoTime() - from < 14_000_000_000)
+        } finally { silent.close() }
+    }
+
+    @Test fun aDeviceOnThisWifiIsMetAndComparedOnce() {
+        val radio = object : WifiRadio {
+            var heard: ((String, Map<String, ByteArray?>, java.net.InetAddress, Int) -> Unit)? = null
+            override fun announce(name: String, port: Int, fields: Map<String, String>) = Unit
+            override fun silence() = Unit
+            override fun listen(heard: (String, Map<String, ByteArray?>, java.net.InetAddress, Int) -> Unit, left: (String) -> Unit) { this.heard = heard }
+            override fun stopListening() { heard = null }
+        }
+        val signer = NodeSigner(object : NodeKeyVault {
+            private val key = java.security.KeyPairGenerator.getInstance("EC").apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair().let { NodeKey(it.public.encoded, it.private) }
+            override fun getOrCreate() = key
+            override fun delete() = Unit
+        })
+        val other = signer.identity().nodeId
+        val door = WifiDoor(signer, java.net.URI(clouds.address).port)
+        val settings = RuntimeEnvironment.getApplication().getSharedPreferences("wifi_test", 0).asKeyValueStore()
+        val wifi = SameWifi(radio, OtherDevice.Kind.PHONE, { signer }) { null }
+        val here = OtherDevicesModel(scope, store, cache, DeviceTransfers(tracker, scope), { clouds.address }, notices = AtomicLong(), wifi = wifi, settings = settings)
+        val watching = scope.launch { here.watchWifi() }
+        try {
+            here.lookAround(true)
+            repeat(200) { if (radio.heard == null) Thread.sleep(20) }
+            wifi.neighbours.heard(other, OtherDevice.Kind.COMPUTER, java.net.InetAddress.getByName("127.0.0.1"), door.port)
+            repeat(200) { if (here.state.value.near.isEmpty()) Thread.sleep(20) }
+            here.state.value.near.single().let { assertEquals(other, it.nodeId); assertFalse(it.signedIn); assertNull(it.known) }
+            here.meet(other)
+            repeat(200) { if (here.state.value.signIn == null) Thread.sleep(20) }
+            assertEquals(WifiIdentity.code(other), here.state.value.signIn!!.code)
+            here.leaveSignIn()
+            here.setFindable(true); repeat(200) { if (!here.state.value.findable) Thread.sleep(20) }
+            assertTrue(here.state.value.findable && settings.getBoolean(SameWifi.SETTING, false))
+        } finally { watching.cancel(); door.close(); wifi.close() }
+    }
+
     @Test fun twoDevicesWithTheSamePathStayApart() = runBlocking {
         add(laptop, "Laptop"); val first = now.place!!; val notes = entry("notes.txt")
         add(phone, "Old phone", OtherDevice.Kind.PHONE); val second = now.place!!; val others = entry("notes.txt")

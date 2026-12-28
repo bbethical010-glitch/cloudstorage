@@ -46,6 +46,8 @@ internal object PhoneSamples {
         owner = "Sam")
     val low = library.copy(drive = DriveInfo("SanDisk pen drive", true, null, 128_000_000_000, 3_000_000_000))
     val people = listOf(SharedWith("Alice", VaultRole.Viewer), SharedWith("Bob", VaultRole.Editor))
+    val links = com.pratham.cloudstorage.FileLinksState(listOf("Holiday/Trip plan.pdf" to 5 * HOUR, "Photos/beach.jpg" to 71 * HOUR, "Holiday/Holiday.mov" to 160 * HOUR, "Work/Resume.pdf" to 161 * HOUR)
+        .mapIndexed { n, (path, left) -> com.pratham.cloudstorage.FileLink("token$n", path, false, now + left, "https://enablit.onrender.com/#/share/token$n") })
     private fun event(action: AuditAction, actor: String, path: String, ago: Long) = AuditEvent(actor = actor, action = action, path = path, sizeBytes = null, durationMs = null, status = AuditStatus.SUCCESS, timestamp = now - ago)
     val events = listOf(event(AuditAction.FILE_UPLOAD, "Sam", "Photos/beach.jpg", 5 * 60_000L), event(AuditAction.FILE_DOWNLOAD, "Alice", "Holiday/Trip plan.pdf", 20 * 60_000L),
         event(AuditAction.LOGIN_SUCCESS, "Bob", "", 30 * 60_000L), event(AuditAction.SHARE_CREATED, "Sam", "Holiday", 25 * HOUR), event(AuditAction.FILE_DELETE, "Sam", "Photos/IMG_2041.jpg", 26 * HOUR))

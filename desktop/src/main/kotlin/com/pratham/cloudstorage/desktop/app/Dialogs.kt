@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,13 +49,13 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
-import com.pratham.cloudstorage.DebugEventLogger
+import com.pratham.cloudstorage.MadeReport
+import com.pratham.cloudstorage.PasswordStrength
 import com.pratham.cloudstorage.ListOrder
 import com.pratham.cloudstorage.ProblemKind
 import com.pratham.cloudstorage.SetupAgreement
 import com.pratham.cloudstorage.ui_v2.icons.Lucide
 import com.pratham.cloudstorage.ui_v2.theme.GraphiteTheme
-import com.pratham.cloudstorage.ui_v2.theme.ThemeMode
 
 
 /** Over everything, in the window: it takes the keyboard until it is answered, and Escape is "no". */
@@ -104,7 +105,7 @@ fun Asked(view: View, acts: Acts) {
         Ask.How -> Question("How Enablit works", acts = acts, end = { Yes("Got it", onClick = no) }) { Rows(listOf(
             { ListRow { Tile(Lucide.HardDrive); TwoLines("Your files stay on your drive", "Enablit doesn’t keep a copy anywhere else.") } },
             { ListRow { Tile(Lucide.Link, c.tintBlue); TwoLines("You get a private link", "Only people with a name and password can open it.") } },
-            { ListRow { Tile(Lucide.ExternalLink, c.tintGreen); TwoLines("Open it anywhere", "While this computer is on, online and has the drive plugged in.") } })) }
+            { ListRow { Tile(Lucide.ExternalLink, c.tintGreen); TwoLines("Open it anywhere", "At home or on the way, while this computer is on, online and has the drive plugged in.") } })) }
 
         Ask.TurnOffMoving -> Question(if (view.ownMoving.sumOf { it.files } == 1) "A file is still moving" else "Files are still moving", "If you turn your cloud off now, ${stops(view.ownMoving)}." + if (view.ownMoving.size < view.moving.size) " The ones from or to other devices go on." else "", acts, end = { Btn("Turn off anyway", { acts.turnOff(true) }); Yes("Keep going", onClick = no) })
         Ask.QuitMoving -> Question(if (view.movingFiles == 1) "A file is still moving" else "Files are still moving", "If you quit now, ${stops(view.moving)}" + if (view.phase == Phase.ON) " and your drive goes offline." else ".", acts, end = { Btn("Quit anyway", { acts.quit(true) }); Yes("Keep going", onClick = no) })
@@ -173,19 +174,17 @@ fun Asked(view: View, acts: Acts) {
             end = { Btn("Keep ${if (ask.count == 1) "it" else "them"}", no); Yes("Empty the Bin", !busy, acts::emptyBin) })
 
         Ask.Password -> { var now by remember { mutableStateOf("") }; var next by remember { mutableStateOf("") }; val go = { if (!busy && now.isNotEmpty() && next.isNotEmpty()) acts.changePassword(now, next) }
-            Question("Change your password", "Your phone and other browsers will ask for the new one.", acts, problem = view.askProblem, end = { Btn("Cancel", no); Yes(if (busy) "Changing…" else "Change it", !busy && now.isNotEmpty() && next.isNotEmpty(), go) }) {
-                Field("Password now", now, { now = it }, first(), hidden = true, limit = 1024); Field("New password", next, { next = it }, Modifier.fillMaxWidth(), hidden = true, limit = 1024, onEnter = go); Say("At least 8 characters.", 14.5f)
+            Question("Change your password", "You sign in as “${view.owner}”. Your phone and other browsers will ask for the new one. Links to single files stop working.", acts, problem = view.askProblem, end = { Btn("Cancel", no); Yes(if (busy) "Changing…" else "Change it", !busy && now.isNotEmpty() && next.isNotEmpty(), go) }) {
+                Secret("Password now", now, { now = it }, first()); Secret("New password", next, { next = it }, Modifier.fillMaxWidth(), go); Strength(next, view.owner)
                 Btn("I forgot the one I have now", { acts.ask(Ask.NewPassword) }, kind = BtnKind.LINK, size = 15f, pad = PaddingValues(0.dp)) } }
         Ask.NameThis -> Typing("Name this computer", "People who open your files see this name", view.deviceName.orEmpty(), "Save", view, acts, acts::nameThis)
         Ask.NewPassword -> { var next by remember { mutableStateOf("") }; var again by remember { mutableStateOf("") }; val ready = !busy && next.isNotEmpty() && again.isNotEmpty(); val go = { if (ready) acts.newPassword(next, again) }
             Question("Set a new password", "You sign in as “${view.owner}”. Your files, your link and the people you invited stay as they are.", acts, problem = view.askProblem, end = { Btn("Cancel", no); Yes(if (busy) "Waiting…" else "Set it", ready, go) }) {
-                Field("New password", next, { next = it }, first(), hidden = true, limit = 1024); Field("The same again", again, { again = it }, Modifier.fillMaxWidth(), hidden = true, limit = 1024, onEnter = go)
-                Say("At least 8 characters. Everyone is signed out and signs in again: you with this one, the others with their own.", 14.5f)
+                Secret("New password", next, { next = it }, first()); Strength(next, view.owner); Secret("The same again", again, { again = it }, Modifier.fillMaxWidth(), go)
+                Say("Everyone is signed out and signs in again: you with this one, the others with their own. Links to single files stop working.", 14.5f)
                 Say(if (view.mac) "Your Mac then asks for Touch ID or the Mac’s own password, to be sure that it’s you. Enablit never sees it." else "Windows then asks for your PIN or Windows password, to be sure that it’s you. Enablit doesn’t keep it.", 14.5f) } }
-        Ask.Look -> Question("Light or dark", acts = acts, end = { Yes("Done", onClick = no) }) { val modes = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
-            Pick(listOf("Same as my computer", "Always light", "Always dark"), modes.indexOf(view.look)) { acts.chooseLook(modes[it]) } }
         Ask.Advanced -> Question("Advanced", acts = acts, end = { Btn("Close", no) }) { Rows(listOf(
-            Triple("Get a new link", "The old one stops working") { acts.ask(Ask.NewLink) }, Triple("Technical log", "For our support team") { acts.ask(Ask.Log) },
+            Triple("Get a new link", "The old one stops working") { acts.ask(Ask.NewLink) },
             Triple("What Enablit shares", "And how to delete it") { acts.ask(Ask.Shares) },
             Triple("Privacy policy", "Opens in your browser") { acts.privacy() }, Triple("Terms of use", "Opens in your browser") { acts.terms() }, Triple("Remove Enablit’s data", "Your files stay on the drive") { acts.ask(Ask.RemoveData) },
             Triple("About Enablit", if (view.about.ready != null) "A new version is ready" else "Version ${view.about.version}") { acts.ask(Ask.About) },
@@ -204,33 +203,50 @@ fun Asked(view: View, acts: Acts) {
             end = { Btn("Cancel", no); Yes(if (busy) "Just a moment…" else "Take it back", !busy, acts::withdraw) })
         Ask.NewLink -> Question("Get a new link?", "Your link so far stops working, and so do links to files. Phones and browsers need the new one. Names and passwords stay the same.", acts, end = { Btn("Cancel", no); Yes(if (busy) "Just a moment…" else "Get a new link", !busy, acts::newLink) })
         Ask.RemoveData -> Question("Remove Enablit’s data?", "Your name, password, link and the people you invited are forgotten on this computer. You can’t get them back. Your files stay on the drive.", acts, end = { Btn("Cancel", no); Yes(if (busy) "Removing…" else "Remove", !busy, acts::removeData) })
-        Ask.Log -> { val events by DebugEventLogger.events.collectAsState(); val text = events.joinToString("\n")
-            Question("Technical log", "What Enablit did since it started. It never has your file names, passwords or links.", acts, wide = true,
-                end = { Btn("Clear", acts::clearLog, kind = BtnKind.LINK); Gap(); Btn("Save as a file", { acts.saveLog(text) }, icon = Lucide.Download); Btn("Copy", { acts.copy(text, "Log copied") }, icon = Lucide.Copy); Yes("Close", onClick = no) }) { LogText(text) } }
-
         is Ask.Report -> { val byHand = ask.problem.kind == ProblemKind.MANUAL; val draft = ask.draft
             // By hand there is nothing else to go by, so it needs a few words.
             Question(if (byHand) "Report a problem" else "Report this problem", if (byHand) "If you can, make it happen once more first. That helps us find it." else "“${ask.problem.title.replace("'", "’")}”", acts,
                 end = { Btn("Cancel", no); Yes(if (busy) "Sending…" else "Send", !busy && (!byHand || draft.note.isNotBlank())) { acts.sendReport(ask) } }) {
                 Field(if (byHand) "What went wrong?" else "What were you doing?", draft.note, { draft.note = it }, first(), hint = if (byHand) "Tell us in your own words" else "You can leave this empty", lines = 4, limit = Reports.NOTE_LIMIT, size = 16f)
                 Rows(listOf { ListRow(48.dp, role = Role.Switch, onClick = { draft.withComputer = !draft.withComputer }) { Say("Say which kind of computer this is", 15f, Modifier.weight(1f), c.text); SwitchArt(draft.withComputer, small = true) } })
-                Say("We also get a technical log. It never has your file names, passwords or links.", 14.5f)
-                Btn("See what’s sent", { acts.previewReport(ask) }, kind = BtnKind.LINK, size = 14.5f, pad = androidx.compose.foundation.layout.PaddingValues(0.dp, 0.dp))
+                Say("Technical details go along, so we can find the cause. They never have your file names, passwords or links.", 14.5f)
+                if (byHand && view.reports.isNotEmpty()) Rows(listOf { ListRow(48.dp, onClick = { acts.ask(Ask.MyReports) }) { TwoLines("Your reports", reportsLine(view)); Ic(Lucide.ChevronRight, 20.dp, quiet) } })
             } }
-        is Ask.ReportText -> Question("What’s sent", acts = acts, close = { acts.ask(ask.of) }, wide = true,
-            end = { Btn("Save as a file", { acts.saveLog(ask.text) }, icon = Lucide.Download); Btn("Copy", { acts.copy(ask.text, "Report copied") }, icon = Lucide.Copy); Yes("Back") { acts.ask(ask.of) } }) { LogText(ask.text) }
+        Ask.MyReports -> Question("Your reports", if (view.reports.isEmpty()) "You haven’t reported anything yet." else "Kept on this computer only. Click one to copy its number, for when you write to us about it.", acts,
+            end = { Btn("Report something new", acts::reportByHand); Yes("Close", onClick = no) }) {
+            if (view.reports.isNotEmpty()) Column(Modifier.fillMaxWidth().heightIn(max = 340.dp).verticalScroll(rememberScrollState())) { Rows(view.reports.map { one -> { ListRow(60.dp, 14.dp, 12.dp, onClick = { acts.copy(one.reference, "Number copied") }) {
+                TwoLines(one.note?.lines()?.first() ?: one.title.replace("'", "’"), listOf(when (one.state) { MadeReport.State.SENT -> "Sent"; MadeReport.State.WAITING -> "Waiting for internet"; MadeReport.State.NOT_SENT -> "Not sent" }, Words.day(one.at), one.reference).joinToString(" · ")); Ic(Lucide.Copy, 17.dp, quiet)
+            } } }) } }
         is Ask.ReportDone -> { val number = ask.of.draft.id.take(8); val failed = ask.outcome == Reports.Outcome.FAILED
             Question(if (failed) "Your report wasn’t sent" else "Thank you!", when (ask.outcome) {
                 Reports.Outcome.SENT -> "We got your report. Its number is $number."
                 Reports.Outcome.SAVED -> "Your report is saved and goes out by itself when we can be reached. Its number is $number."
                 Reports.Outcome.FAILED -> "Try again, or copy it and send it to us another way." }, acts,
-                end = { if (ask.outcome != Reports.Outcome.SENT) Btn("Copy report", { acts.copy(ask.text, "Report copied") }, icon = Lucide.Copy); if (failed) Btn("Try again", { acts.ask(ask.of) }); Yes("Done", onClick = no) }) }
+                end = { if (failed) Btn("Copy report", { acts.copy(ask.text, "Report copied") }, icon = Lucide.Copy); if (failed) Btn("Try again", { acts.ask(ask.of) }); Yes("Done", onClick = no) }) }
         is Ask.Crashed -> Question(if (ask.problem.code.startsWith("CRASH_NATIVE")) "Enablit closed unexpectedly" else "Something went wrong last time", "Sorry about that. Send us a report, and we can find out why and fix it.", acts,
             end = { Btn("Not now", no); Yes("Report it") { acts.problem(ask.problem) } })
     } }
 }
 
 private fun stops(moving: List<Moving>): String = when (val files = moving.sumOf { it.files }) { 1 -> moving[0].let { "${it.name} stops" + (it.percent?.let { p -> " at $p%" } ?: "") }; else -> "$files files stop" }
+
+/** A password being typed, with the way to see it. */
+@Composable
+private fun Secret(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier, onEnter: () -> Unit = {}) {
+    var seen by remember { mutableStateOf(false) }
+    Field(label, value, onChange, modifier, hidden = !seen, limit = 1024, onEnter = onEnter) { Btn(if (seen) "Hide" else "Show", { seen = !seen }, kind = BtnKind.LINK, size = 14.5f, pad = PaddingValues(4.dp, 0.dp), says = "${if (seen) "Hide" else "Show"} ${label.lowercase()}") }
+}
+
+/** Three bars and a word for how good the new password is. */
+@Composable
+private fun Strength(password: String, name: String) {
+    val c = GraphiteTheme.colors; val now = PasswordStrength.of(password, name)
+    if (password.isEmpty()) { Say("At least 8 characters. Three or four words are easy to remember and hard to guess.", 14.5f); return }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(3) { n -> Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(if (n < now.bars) (if (now.bars == 1) c.warning else c.success) else c.surface3).border(1.dp, c.outline, RoundedCornerShape(4.dp))) }
+        Say(now.label, 14.5f, Modifier.width(98.dp), c.text)
+    }
+}
 
 @Composable
 internal fun Typing(title: String, label: String, start: String, yes: String, view: View, acts: Acts, done: (String) -> Unit) {

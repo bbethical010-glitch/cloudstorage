@@ -258,7 +258,7 @@ private fun ColumnScope.Welcome(onStart: () -> Unit, onHow: () -> Unit) {
     WeatherElement(WeatherState.Starting, size = 184.dp, modifier = Modifier.align(Alignment.CenterHorizontally), contentDescription = null)
     Text("Hi! Let's put your drive online.", style = EnablitTypographyV2.headlineLarge, color = c.text, textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().semantics { heading() })
-    Text("Plug an SSD, hard drive, pen drive or SD card into this phone. You open it from any browser, anywhere.", style = EnablitTypographyV2.bodyLarge,
+    Text("Plug an SSD, hard drive, pen drive or SD card into this phone, wherever you are. While Enablit is on, you and the people you invite can open it from anywhere.", style = EnablitTypographyV2.bodyLarge,
         color = c.text2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     Spacer(Modifier.height(16.dp))
     GButton("Let's go", onStart, style = GButtonStyle.Primary, icon = Lucide.ArrowRight, fullWidth = true)
@@ -271,7 +271,7 @@ private fun ColumnScope.HowItWorks(onNext: () -> Unit) {
     Heading("How Enablit works", "Three things, and that's really all.")
     ExplainRow(Lucide.HardDrive, "Your files stay on your drive", "The drive plugged into this phone, or its own storage. Enablit doesn't keep a copy anywhere else.")
     ExplainRow(Lucide.Link, "You get a private link", "Only someone with your password can open it.")
-    ExplainRow(Lucide.Monitor, "Open it anywhere", "On your laptop, at work, or on a friend's computer, as long as this phone is on, online and has the drive plugged in.")
+    ExplainRow(Lucide.Monitor, "Open it anywhere", "Take the phone and the drive with you. Your link works while the drive is plugged in, Enablit is on and there is internet.")
     Spacer(Modifier.height(8.dp))
     GButton("Got it, let's set up", onNext, style = GButtonStyle.Primary, icon = Lucide.ArrowRight, fullWidth = true)
 }
@@ -310,7 +310,7 @@ private fun ColumnScope.FolderStep(folderUri: Uri?, onSelectFolder: () -> Unit, 
         Spacer(Modifier.height(8.dp))
         GButton("Choose a folder", onSelectFolder, style = GButtonStyle.Primary, icon = Lucide.FolderOpen, fullWidth = true)
     } else {
-        Heading("Nice. That's your home folder.", "You can change it later from Home.")
+        Heading("Nice. That's your folder.", "You can change it later from Home.")
         GCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Lucide.Folder, contentDescription = null, tint = c.text2)

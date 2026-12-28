@@ -9,7 +9,7 @@ import java.security.spec.ECGenParameterSpec
 
 /** The phone's node identity: [NodeSigner] over a key that never leaves Android Keystore. */
 object NodeIdentity {
-    private val signer = NodeSigner(AndroidKeystoreVault)
+    internal val signer = NodeSigner(AndroidKeystoreVault)
 
     @Suppress("UNUSED_PARAMETER")
     @Synchronized

@@ -23,9 +23,15 @@ log.** It holds for every new screen and every new error.
 
 ## What the person sees
 
-"Report this problem" opens a sheet over the screen: an optional note, a tick box for the phone's maker and model (starts as set under More → Privacy), and "See what's sent", which shows the
-whole report. Nothing is sent without a tap on "Send report". Afterwards they see a reference of 8 characters. After a crash the app asks once, at the next start. More → Report a problem
-does the same for things that show no error.
+"Report this problem" opens a sheet over the screen: an optional note, a tick box for the phone's maker and model (starts as set under More → Privacy), and one
+sentence that technical details go along. Nothing is sent without a tap on "Send report". Afterwards they see a reference of 8 characters. After a crash the app asks once, at the next start. More → Report a problem
+does the same for things that show no error: a few words and one button.
+
+Since 2026-12-28 (owner request) the app shows no logs and has no buttons to save, copy or clear them: they are for us. **Every report still brings the recent log**, and
+`ProblemReportsTest` checks that. Only a report that the service refused can be copied, as there is no other way to get it to us.
+
+**More → Your reports** (`ReportHistory`, on the computer Report a problem → Your reports) lists what was reported from this device: the person's words, the day, the number, and whether it was sent, waits for
+internet or was not sent. It is a private file on the device with the newest 100, without logs. Reports from before this version are not in it.
 
 Without internet the report is kept in the app's own folder (at most 10, for 7 days) and sent later by itself.
 
@@ -76,8 +82,8 @@ A computer's report says `macos` or `windows` in `platform` ([DT5](DESKTOP_DT5_N
 - **By hand, from anywhere:** "Report a problem" is always at the bottom left while the cloud is on, at the top right of the start screen, at the bottom left while setting up, and in More, Settings and
   the menu of the small cloud. A screen that says what is wrong has "Report this problem" instead. By hand it needs a few words.
 - **Red text** (a wrong password, a name that is taken, a drive that can't be used) has the link too. `askProblem` and `setupProblem` are a `Wrong`, which can't be made without an `AppProblem`; only `Red` draws them.
-- **The report being written** is a `ReportDraft`: the words, the switch and the number stay the same while the person looks at what is sent, and when it has to be tried again.
-- **Another way to send it:** the report and the technical log (More → Advanced) can be copied or saved in Downloads. The log can be cleared.
+- **The report being written** is a `ReportDraft`: the words, the switch and the number stay the same when it has to be tried again.
+- **Another way to send it:** a report that the service refused can be copied. The technical log is not shown any more.
 - **After a crash the app asks once, at the next start** (`LastCrash`): when the person sees the window and nothing else is going on; starting the cloud never waits for it. There are two proofs: a failure
   nothing caught, and the `hs_err_pid….log` that Java leaves when native code breaks the whole program. Of that file only its time and the name of the broken part are used. Ending without a goodbye is no
   proof: a power cut, logging out and an installer look the same. The log from then goes along: `last-run/log.txt` in the app's own folder, written at most every 5 seconds and only when there is something new. "Remove Enablit's data" deletes it.

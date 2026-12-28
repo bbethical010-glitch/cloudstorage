@@ -24,6 +24,7 @@ class NativeFilesViewModel(application: Application) : AndroidViewModel(applicat
     private val rootRevision = AtomicLong()
     val controller = NativeFilesController(viewModelScope, ::repository, notices = fileNoticeNumbers)
     val library = PhoneLibrary(app, viewModelScope, controller::tell)
+    val links = FileLinks(viewModelScope, auth, controller::tell)
     private val rootListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == null || key == MainActivity.PREF_SELECTED_URI) invalidate()
     }
@@ -84,7 +85,8 @@ class NativeFilesViewModel(application: Application) : AndroidViewModel(applicat
         override fun rename(entry: NativeFileEntry, name: String) = controller.renameAnywhere(entry, name)
         override fun delete(entry: NativeFileEntry) = controller.deleteAnywhere(entry)
         override fun move(entry: NativeFileEntry, destination: CanonicalStoragePath) = controller.moveAnywhere(entry, destination)
-        override suspend fun folders(path: CanonicalStoragePath) = this@NativeFilesViewModel.folders(path)
+        override suspend fun folders(path: CanonicalStoragePath) = this@NativeFilesViewModel.inside(path).map { all -> all.filter { it.document.directory } }
+        override suspend fun inside(path: CanonicalStoragePath) = this@NativeFilesViewModel.inside(path).map { all -> all.sortedWith(compareBy({ !it.document.directory }, { it.document.name.lowercase() })) }
         override fun putBack(item: BinItem) = library.putBack(item)
         override fun emptyBin() = library.emptyBin()
     }
@@ -119,9 +121,9 @@ class NativeFilesViewModel(application: Application) : AndroidViewModel(applicat
         }.invokeOnCompletion { finished() } // Also when the screen went away before it was saved.
     }
 
-    /** The folders inside [path], for choosing where to move something. */
-    private suspend fun folders(path: CanonicalStoragePath): Result<List<NativeFileEntry>> = try {
-        Result.success(withContext(Dispatchers.IO) { repository().list(path).entries.filter { it.document.directory } })
+    /** What is in [path], for choosing where to move something, or what to share. */
+    private suspend fun inside(path: CanonicalStoragePath): Result<List<NativeFileEntry>> = try {
+        Result.success(withContext(Dispatchers.IO) { repository().list(path).entries.filterNot { VaultPathPolicy.isInVault(it.path) } })
     } catch (error: CancellationException) { throw error }
     catch (error: Exception) { DebugEventLogger.failure("FILES_FOLDERS", error); Result.failure(error) }
 

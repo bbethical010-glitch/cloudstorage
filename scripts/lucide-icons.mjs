@@ -27,8 +27,8 @@ const EXTRA = [
 
 // Web-only icons (console layout controls): added to AppIcon.tsx, not to the Android set.
 const WEB_ONLY = ['panel-left-close', 'panel-left-open', 'maximize-2', 'menu'];
-// Android-only icons (a computer in the app's list of devices): added to LucideIcons.kt, not to the console.
-const ANDROID_ONLY = ['laptop', 'globe'];
+// Android-only icons (a computer in the app's list of devices, the same Wi-Fi): added to LucideIcons.kt, not to the console.
+const ANDROID_ONLY = ['laptop', 'globe', 'wifi', 'user-plus'];
 
 const map = JSON.parse(readFileSync(join(root, 'design/icons/icon-map.json'), 'utf8'));
 const names = [...new Set([...Object.values(map.android), ...Object.values(map.web), ...EXTRA, ...ANDROID_ONLY])].sort();

@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,14 +23,21 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 
 /** A device in the list. [online] is null until it was asked. */
-data class DeviceRow(val nodeId: String, val name: String, val kind: OtherDevice.Kind, val storage: String?, val online: Boolean?, val permissions: Set<String>, val username: String) {
+data class DeviceRow(val nodeId: String, val name: String, val kind: OtherDevice.Kind, val storage: String?, val online: Boolean?, val permissions: Set<String>, val username: String,
+                     /** It was asked, and nobody could say. */ val unsure: Boolean = false, /** On this Wi-Fi. */ val near: Boolean = false) {
     fun may(what: String) = what in permissions
+}
+
+/** A device found on this Wi-Fi. [known]: what this phone calls it already. */
+data class NearDevice(val nodeId: String, val kind: OtherDevice.Kind, val known: String?, val signedIn: Boolean) {
+    val name: String get() = known ?: SameWifi.plainName(kind, nodeId)
 }
 
 /** The sign-in page: for a device just found, or one whose sign-in ended ([known]). */
 data class DeviceSignIn(val nodeId: String, val kind: OtherDevice.Kind, val name: String, val username: String, val known: Boolean,
                         /** Whose device it is, when their invitation said so. */ val from: String? = null,
-                        val online: Boolean? = null, val working: Boolean = false, val problem: DeviceProblem? = null)
+                        val online: Boolean? = null, val working: Boolean = false, val problem: DeviceProblem? = null,
+                        /** Of a new device from this Wi-Fi: what it has to show on its own screen too. */ val code: String? = null)
 
 data class OtherDevicesState(
     val devices: List<DeviceRow> = emptyList(),
@@ -46,7 +54,13 @@ data class OtherDevicesState(
     /** A file that is on this phone already, and waits for a yes before it is saved a second time. */
     val savedBefore: NativeDocument? = null,
     /** What this phone is called for the people who may open it; null until its owner named it. */
-    val own: String? = null
+    val own: String? = null,
+    /** Who is on this Wi-Fi. */
+    val near: List<NearDevice> = emptyList(),
+    /** Its owner lets others on the Wi-Fi find this phone. */
+    val findable: Boolean = false,
+    /** Whether they can now. */
+    val door: SameWifi.Door = SameWifi.Door.SHUT
 )
 
 /** What the screens can do with other devices. */
@@ -77,6 +91,11 @@ interface OtherDevicesActions {
     fun saveAgain(yes: Boolean)
     fun openElsewhere(document: NativeDocument)
     fun addFiles()
+    /** One from the list of this Wi-Fi: its files open, or the person signs in first. */
+    fun meet(nodeId: String)
+    fun setFindable(on: Boolean)
+    /** Somebody looks at the list of this Wi-Fi, or stopped. */
+    fun lookAround(on: Boolean)
 
     companion object {
         /** For screens shown without other devices. */
@@ -101,6 +120,9 @@ interface OtherDevicesActions {
             override fun saveAgain(yes: Boolean) = Unit
             override fun openElsewhere(document: NativeDocument) = Unit
             override fun addFiles() = Unit
+            override fun meet(nodeId: String) = Unit
+            override fun setFindable(on: Boolean) = Unit
+            override fun lookAround(on: Boolean) = Unit
         }
     }
 }
@@ -120,10 +142,14 @@ class OtherDevicesModel(
     private val stillThere: (place: String, size: Long) -> Boolean = { _, _ -> false },
     /** Where this phone's own name is kept. */
     private val own: KeyValueStore? = null,
-    private val open: (relay: String, nodeId: String, token: String?) -> OtherCloud = { address, id, token -> OtherCloud(address, id, token) }
+    /** This phone on its Wi-Fi, and where the owner's switch for it is kept. */
+    private val wifi: SameWifi? = null,
+    private val settings: KeyValueStore? = null,
+    private val open: (relay: String, nodeId: String, token: String?) -> OtherCloud = { address, id, token -> OtherCloud(address, id, token, near = { wifi?.neighbours?.get(id) }) }
 ) {
-    private data class Core(val devices: List<OtherDevice>, val online: Map<String, Boolean> = emptyMap(), val current: String? = null,
-                            val signIn: DeviceSignIn? = null, val doing: String? = null, val notice: FilesNotice? = null, val savedBefore: NativeDocument? = null, val own: String? = null)
+    private data class Core(val devices: List<OtherDevice>, /** Null: it was asked, and nobody could say. */ val online: Map<String, Boolean?> = emptyMap(), val current: String? = null,
+                            val signIn: DeviceSignIn? = null, val doing: String? = null, val notice: FilesNotice? = null, val savedBefore: NativeDocument? = null, val own: String? = null,
+                            val near: Map<String, OtherDevice.Kind> = emptyMap(), val findable: Boolean = false, val door: SameWifi.Door = SameWifi.Door.SHUT)
 
     /** One sign-in to one device: a new sign-in or name makes a new one. */
     private class Connection(val device: OtherDevice, val cloud: OtherCloud, val files: OtherDeviceFiles)
@@ -131,20 +157,22 @@ class OtherDevicesModel(
     private fun connect(relay: String, nodeId: String, token: String?): OtherCloud = try { open(relay, nodeId, token) }
         catch (error: IllegalArgumentException) { throw OtherCloudProblem(OtherCloudProblem.Kind.SERVICE_DOWN, "ADDRESS_NOT_USABLE", error) }
 
-    private val core = MutableStateFlow(Core(store.all(), own = own?.let(DeviceName::of)))
+    private val core = MutableStateFlow(Core(store.all(), own = own?.let(DeviceName::of), findable = settings?.getBoolean(SameWifi.SETTING, false) == true))
     private val controllers = HashMap<String, NativeFilesController>()
     private val connections = HashMap<String, Connection>()
 
-    private fun row(device: OtherDevice, core: Core) = DeviceRow(device.nodeId, device.name, device.kind, device.storage, core.online[device.nodeId], device.permissions, device.username)
+    private fun row(device: OtherDevice, core: Core) = DeviceRow(device.nodeId, device.name, device.kind, device.storage, core.online[device.nodeId], device.permissions, device.username,
+        unsure = device.nodeId in core.online && core.online[device.nodeId] == null, near = device.nodeId in core.near)
+    private fun around(core: Core) = core.near.map { (id, kind) -> core.devices.firstOrNull { it.nodeId == id }.let { NearDevice(id, kind, it?.name, it?.sealed != null) } }.sortedWith(compareBy({ it.known == null }, { it.name.lowercase() }))
 
     val state: StateFlow<OtherDevicesState> = core.flatMapLatest { now ->
         val files = now.current?.let { controller(it).state } ?: flowOf(null)
         files.combine(flowOf(now)) { shown, core ->
             val device = core.devices.firstOrNull { it.nodeId == core.current }
             OtherDevicesState(core.devices.map { row(it, core) }, device?.let { row(it, core) }, shown.takeIf { device != null }, device?.let { connection(it)?.files },
-                core.signIn, core.doing, core.notice, core.savedBefore, core.own)
+                core.signIn, core.doing, core.notice, core.savedBefore, core.own, around(core), core.findable, core.door)
         }
-    }.flowOn(io).stateIn(scope, SharingStarted.Eagerly, OtherDevicesState(core.value.devices.map { row(it, core.value) }, own = core.value.own))
+    }.flowOn(io).stateIn(scope, SharingStarted.Eagerly, OtherDevicesState(core.value.devices.map { row(it, core.value) }, own = core.value.own, findable = core.value.findable))
 
     private fun changed() = core.update { it.copy(devices = store.all()) }
 
@@ -215,13 +243,14 @@ class OtherDevicesModel(
     }
     fun signInAgain() { core.value.current?.let(store::get)?.let { ask(it.nodeId, it, it.kind) } }
 
-    private fun ask(nodeId: String, known: OtherDevice?, kind: OtherDevice.Kind, invited: Invitation.Read? = null) {
+    private fun ask(nodeId: String, known: OtherDevice?, kind: OtherDevice.Kind, invited: Invitation.Read? = null, fromWifi: Boolean = false) {
         val now = if (kind == OtherDevice.Kind.UNKNOWN) known?.kind ?: kind else kind
-        val page = DeviceSignIn(nodeId, now, known?.name ?: freeName(now, invited?.from), invited?.name ?: known?.username.orEmpty(), known != null, invited?.from)
+        val page = DeviceSignIn(nodeId, now, known?.name ?: if (fromWifi) store.free(SameWifi.plainName(now, nodeId)) else freeName(now, invited?.from), invited?.name ?: known?.username.orEmpty(), known != null, invited?.from,
+            code = if (fromWifi && known == null) WifiIdentity.code(nodeId) else null)
         signingIn?.cancel()
         core.update { it.copy(signIn = page) }
         signingIn = scope.launch {
-            val online = isOnline(known?.relay ?: relay(), nodeId)
+            val online = isOnline(known?.relay ?: relay(), nodeId, FIND_MS)
             page(nodeId) { it.copy(online = online.getOrNull(), problem = online.exceptionOrNull()?.let { error -> (error as OtherCloudProblem).about(it.name) }) }
         }
     }
@@ -232,7 +261,8 @@ class OtherDevicesModel(
         return store.free(plain)
     }
 
-    private suspend fun isOnline(address: String, nodeId: String): Result<Boolean> = try { Result.success(withContext(io) { connect(address, nodeId, null).online() }) }
+    /** Not for long: the service may be asleep or gone, and looking for ever says nothing. */
+    private suspend fun isOnline(address: String, nodeId: String, withinMs: Long = LOOK_MS): Result<Boolean> = try { Result.success(withContext(io) { connect(address, nodeId, null).online(withinMs) }) }
         catch (problem: OtherCloudProblem) { DebugEventLogger.log("OTHER_DEVICE_ONLINE ${problem.kind} ${problem.code}"); Result.failure(problem) }
 
     fun signIn(username: String, password: String, name: String) {
@@ -247,6 +277,7 @@ class OtherDevicesModel(
                 val given = withContext(io) { connect(address, page.nodeId, null).signIn(username.trim(), password) }
                 withContext(io) { store.signedIn(page.nodeId, called, page.kind, address, given, chosen = called != page.name) }
                 core.update { it.copy(devices = store.all(), signIn = null, online = it.online + (page.nodeId to true)) }
+                listen()
                 DebugEventLogger.log("OTHER_DEVICE_SIGNED_IN kind=${page.kind}")
                 choose(page.nodeId, again = true)
             } catch (stopped: CancellationException) { throw stopped }
@@ -316,7 +347,7 @@ class OtherDevicesModel(
 
     fun look() {
         for (device in store.all()) scope.launch {
-            isOnline(device.relay, device.nodeId).onSuccess { online ->
+            isOnline(device.relay, device.nodeId).onFailure { core.update { it.copy(online = it.online + (device.nodeId to null)) } }.onSuccess { online ->
                 core.update { it.copy(online = it.online + (device.nodeId to online)) }
                 // Its owner may have renamed it, or put another drive in it.
                 if (online && device.sealed != null && heardAt[device.nodeId].let { it == null || System.nanoTime() - it > HEARD_NS }) withContext(io) { describe(device.nodeId) }
@@ -335,11 +366,66 @@ class OtherDevicesModel(
             val kind = files.state.value.errorKind
             val away = files.state.value.folder == null && kind?.cutOff == true && kind != NativeFilesErrorKind.DEVICE_SIGN_IN
             if (!away && turn % 3 != 0) continue
-            val online = isOnline(device.relay, device.nodeId).getOrNull() ?: continue
+            val online = isOnline(device.relay, device.nodeId).getOrNull()
             core.update { it.copy(online = it.online + (device.nodeId to online)) }
-            if (away && online && (kind != NativeFilesErrorKind.DEVICE_DRIVE || turn % 3 == 0)) { files.refreshQuietly(); describe(device.nodeId) }
+            if (away && online == true && (kind != NativeFilesErrorKind.DEVICE_DRIVE || turn % 3 == 0)) { files.refreshQuietly(); describe(device.nodeId) }
         }
     }
+
+    // ── On this Wi-Fi ────────────────────────────────────
+
+    @Volatile private var inFront = false
+    @Volatile private var looking = false
+    /** Only with a reason, and never for an app nobody looks at: it takes battery, and says on the Wi-Fi that Enablit is here. */
+    private fun listen() { wifi?.look(inFront && (looking || core.value.findable || store.all().isNotEmpty())) }
+
+    /** While the app is in front: who comes to this Wi-Fi and who leaves it. */
+    suspend fun watchWifi() {
+        val wifi = wifi ?: return
+        try { coroutineScope {
+            inFront = true; listen()
+            launch { wifi.door.collect { door -> core.update { it.copy(door = door) } } }
+            launch {
+                var before: Set<String>? = null
+                wifi.neighbours.all.collect { now ->
+                    core.update { it.copy(near = now.mapValues { one -> one.value.kind }) }
+                    // One that couldn't be reached opens by itself; one that went is asked for online.
+                    core.value.current?.takeIf { it in now && before?.contains(it) != true }?.let { id ->
+                        val files = controller(id); val kind = files.state.value.errorKind
+                        if (files.state.value.folder == null && kind?.cutOff == true && kind != NativeFilesErrorKind.DEVICE_SIGN_IN) files.refreshQuietly()
+                    }
+                    if (before != null && before != now.keys) look()
+                    before = now.keys
+                }
+            }
+            while (true) { delay(if (looking) 3_000 else 10_000); withContext(io) { wifi.refresh() } }
+        } } finally { inFront = false; listen() }
+    }
+
+    fun lookAround(on: Boolean) {
+        if (on == looking) return
+        looking = on
+        // From the start: the phone may have changed to another Wi-Fi since.
+        if (on) wifi?.look(false)
+        listen()
+    }
+
+    fun meet(nodeId: String) {
+        val known = store.get(nodeId)
+        if (known?.sealed != null) choose(nodeId) else ask(nodeId, known, core.value.near[nodeId] ?: OtherDevice.Kind.UNKNOWN, fromWifi = true)
+    }
+
+    fun setFindable(on: Boolean) {
+        val wifi = wifi ?: return; val settings = settings ?: return
+        scope.launch {
+            if (!withContext(io) { settings.edit().putBoolean(SameWifi.SETTING, on).commit() }) { DebugEventLogger.log("WIFI_SWITCH not kept"); return@launch notKept("Couldn't change that") }
+            core.update { it.copy(findable = on) }
+            wifi.allow(on)
+            if (on && wifi.door.value == SameWifi.Door.FAILED) wifi.again()
+            listen()
+        }
+    }
+
     /** Coming back to the app. */
     fun resumed() { shown?.refreshQuietly() }
 
@@ -414,5 +500,5 @@ class OtherDevicesModel(
     }
     fun cantOpen(error: Exception) { DebugEventLogger.failure("OPEN_ELSEWHERE", error); tell(false, "Can't open this file", "No app on this phone opens this type of file.", "OPEN_ELSEWHERE ${error.javaClass.simpleName}") }
 
-    private companion object { const val HEARD_NS = 5 * 60 * 1_000_000_000L }
+    private companion object { const val HEARD_NS = 5 * 60 * 1_000_000_000L; const val LOOK_MS = 8_000L; const val FIND_MS = 15_000L }
 }
