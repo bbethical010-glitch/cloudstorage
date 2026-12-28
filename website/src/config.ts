@@ -59,8 +59,8 @@ export const REPORTS = {
 
 /** The sign-up page, /get/. */
 export const SIGNUP = {
-  /** TODO(owner): the public site key of the robot check (Cloudflare, Turnstile). Empty: the form writes an email instead. */
-  robotCheck: (import.meta.env.VITE_TURNSTILE_KEY as string | undefined) ?? '',
+  /** The public site key of the robot check (Cloudflare, Turnstile). Empty: the form writes an email instead. */
+  robotCheck: (import.meta.env.VITE_TURNSTILE_KEY as string | undefined) ?? '0x4AAAAAAHGCym28Ch3WQdJF',
   /** Opens a chat with @enablit_storage. */
   instagram: 'https://ig.me/m/enablit_storage',
 };
