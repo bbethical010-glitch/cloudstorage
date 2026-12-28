@@ -1,99 +1,147 @@
-import { CONTACT, SERVICES } from '../config';
+import { CONTACT } from '../config';
 import { LegalLayout, Mail } from './LegalLayout';
 import { link } from '../lib/paths';
 
-const disclaimer = (
-  <p>To the fullest extent the law allows, the services are provided "as is" and "as available", without warranties of any kind, express or implied, including merchantability, fitness for a particular purpose and non-infringement. Nothing in these terms limits rights you have under consumer law that can't be limited.</p>
-);
-
-/** Terms of Service: the online parts (relay, check-in service, notices, share-link pages, this website). */
+/** One set of terms for the apps, the online services and this website. */
 export function TermsOfServicePage() {
   return (
     <LegalLayout
       weather="waiting" hint="Blow the papers about"
       title="Terms of Service"
-      intro={<p>The Enablit app runs on your phone or computer. A few online services help it work from anywhere. These terms cover those services. Using the app itself is covered by the <a className="underline underline-offset-4" href={link("/conditions/")}>Terms &amp; Conditions</a>, and what we collect by the <a className="underline underline-offset-4" href={link("/privacy/")}>Privacy Policy</a>.</p>}
+      intro={<p>These terms cover the Enablit apps for Android, Mac and Windows, the web console, the online services behind them and the website. The <a className="underline underline-offset-4" href={link("/privacy/")}>Privacy Policy</a> explains what information we handle.</p>}
       sections={[
-        { id: 'services', title: 'What these terms cover', body: (
-          <ul>
-            <li><strong>The relay</strong> ({SERVICES.relay}), which connects browsers to your phone or computer.</li>
-            <li><strong>The check-in service</strong>, which tells your phone or computer about updates, maintenance and notices, and sends push notices to phones.</li>
-            <li><strong>Share link and invite pages</strong> that people open in a browser.</li>
-            <li><strong>This website.</strong></li>
-          </ul>
-        ) },
-        { id: 'free', title: 'Free, and no account', body: <p>The services are free and need no account with us. You use them by running the Enablit app; you can stop at any time by turning your cloud off or uninstalling the app.</p> },
-        { id: 'use', title: 'Acceptable use', body: (
+        { id: 'who', title: '1. Who we are', body: (
           <>
-            <p>You agree not to use the services to:</p>
-            <ul>
-              <li>store, share or send anything illegal, including child sexual abuse material, or content you don't have the right to share;</li>
-              <li>send malware or phishing, or harass, threaten or harm others;</li>
-              <li>attack, overload, scrape or probe the services, or get around their limits or security;</li>
-              <li>run the relay as a general-purpose proxy or hosting service for anything other than your own Enablit cloud.</li>
-            </ul>
-            <p>You are responsible for what you store and share, and for the people you invite or send links to.</p>
+            <table>
+              <tbody>
+                <tr><td>Publisher (legal name)</td><td>{CONTACT.publisher}</td></tr>
+                <tr><td>Postal address</td><td>{CONTACT.address}</td></tr>
+                <tr><td>Contact (email)</td><td><Mail /></td></tr>
+                <tr><td>Governing law and courts</td><td>The laws of India, and the courts in India that have jurisdiction</td></tr>
+              </tbody>
+            </table>
           </>
         ) },
-        { id: 'enforcement', title: 'What we may do to keep the services safe', body: (
+        { id: 'agreeing', title: '2. Agreeing to these terms', body: (
           <>
-            <p>To protect people and keep the services running, we may, without notice where needed:</p>
-            <ul>
-              <li>limit how much a phone or computer can send, or how often;</li>
-              <li>stop a reported share link from working, or stop the code of a phone or computer from using the relay;</li>
-              <li>pause remote access for everyone during an incident, or show a maintenance notice;</li>
-              <li>ask you to update the app before the services work with it again.</li>
-            </ul>
-            <p>None of these touch your files; they only affect reaching it through our services.</p>
+            <p>These terms apply when you install or use Enablit. If you don't agree, don't use it. You can use Enablit if you are under 18, but a parent or guardian must agree to these terms for you, allow you to use it, and look after how you use it.</p>
           </>
         ) },
-        { id: 'availability', title: 'Availability', body: <p>The services run on free and low-cost hosting. After a quiet spell the relay can take up to a minute to wake up, and there may be outages. We don't promise any level of uptime, and we may change, limit or stop any service. If we plan to stop the relay for good, we'll give notice in the app where we can.</p> },
-        { id: 'providers', title: 'Service providers', body: <p>The services run on {SERVICES.relayHost} (relay), {SERVICES.controlHost} (check-in service), {SERVICES.turnHost} (connection helper), {SERVICES.push} (push notices) and {SERVICES.siteHost} (this website and downloads). Their terms apply to their part.</p> },
-        { id: 'reports', title: 'Reporting misuse', body: <p>If a share link or invite is being misused, email <Mail /> with the link and what's wrong. We review reports and may stop the link or the phone code behind it.</p> },
-        { id: 'disclaimer', title: 'No warranty', body: disclaimer },
-        { id: 'liability', title: 'Limitation of liability', body: <p>To the fullest extent the law allows, we are not liable for any indirect, incidental, special or consequential damages, or for any loss of data, profits or use, arising from the services, and our total liability for any claim about the services is limited to the amount you paid us for them, which is zero.</p> },
-        { id: 'changes', title: 'Changes', body: <p>We may update these terms. We'll change the date at the top, and for important changes we'll tell you in the app. If you keep using the services after a change, the new terms apply.</p> },
-        { id: 'law', title: 'Governing law', body: <p>These terms are governed by the laws of {CONTACT.jurisdiction}, without regard to its conflict-of-law rules, except where your local consumer law says otherwise.</p> },
-        { id: 'contact', title: 'Contact', body: <p>Enablit is published by {CONTACT.publisher}. Questions: <Mail />.</p> },
+        { id: 'what', title: '3. What Enablit does', body: (
+          <>
+            <p>Enablit runs on your phone or computer and lets you, and people you choose, reach a drive or folder of yours over the internet. The files stay on your drive. Our online services connect browsers and devices to it, check versions and send notices. We don't store your files and can't restore them.</p>
+            <p>Enablit is free. There is nothing to buy in the app, and no account with us.</p>
+          </>
+        ) },
+        { id: 'licence', title: '4. Your licence', body: (
+          <>
+            <p>You may install and use Enablit, free of charge, on devices you own or control. You may not sell or rent it, remove its notices, or take it apart, except where the law allows this anyway. Open-source parts are covered by their own licences.</p>
+          </>
+        ) },
+        { id: 'files', title: '5. Your files', body: (
+          <>
+            <p>Your files stay yours. You give us only the permission needed to pass them between your device and the people you let in. You are responsible for having the right to store and share them.</p>
+          </>
+        ) },
+        { id: 'people', title: '6. People you let in', body: (
+          <>
+            <ul>
+              <li><strong>Invites</strong> give a person a role on your cloud. An invite can last up to a year; a sign-in lasts 24 hours.</li>
+              <li><strong>Share links</strong> open one file or folder and end by themselves, after 30 days at most. You can set a password and stop a link at any time.</li>
+              <li><strong>Anyone who has a share link without a password can use it.</strong></li>
+            </ul>
+            <p>If you invite someone under 18, make sure their parent or guardian agrees. You choose who gets in and what they may do. You are responsible for that choice, and for telling them that your cloud can keep a history of what they do.</p>
+          </>
+        ) },
+        { id: 'care', title: '7. Looking after your cloud', body: (
+          <>
+            <ul>
+              <li>Keep your device locked and your password private. We can't recover it. On a phone you can reset it. On a computer you can remove Enablit's data and set it up again.</li>
+              <li><strong>Enablit is not a backup.</strong> If the drive is lost, broken or unplugged, so is access to the files. Keep another copy.</li>
+              <li>Deleted files wait in the Bin for 30 days. Enablit then erases them the next time it runs its clean-up. Emptying the Bin erases them at once.</li>
+              <li>Enablit doesn't encrypt the files on your drive.</li>
+              <li>Your cloud uses power and internet data. Your provider may charge you for data.</li>
+            </ul>
+          </>
+        ) },
+        { id: 'use', title: "8. What isn't allowed", body: (
+          <>
+            <p>Don't use Enablit to:</p>
+            <ul>
+              <li>store or share anything illegal, including child sexual abuse material;</li>
+              <li>share work you have no right to share;</li>
+              <li>spread malware, run phishing, or harass or threaten people;</li>
+              <li>attack, overload or get around the limits of the services, or run them as a general proxy.</li>
+            </ul>
+          </>
+        ) },
+        { id: 'enforcement', title: '9. Reporting and blocking', body: (
+          <>
+            <p>Anyone can report a shared link on the website's Report page. We look at what is reported; we don't scan files.</p>
+            <p>To protect people and the services we can:</p>
+            <ul>
+              <li>stop a share link, or a device, from being reached through our relay;</li>
+              <li>pause remote access for everyone during an incident;</li>
+              <li>limit how much or how often something is sent;</li>
+              <li>require an update before the app can be used.</li>
+            </ul>
+            <p>This can happen without warning when it's urgent. None of it deletes files on your drive. If you think we made a mistake, write to us and we'll look again.</p>
+          </>
+        ) },
+        { id: 'availability', title: '10. Availability and changes to the service', body: (
+          <>
+            <p>The relay has limits on connections and size. After a quiet time it can take up to a minute to wake up. There can be interruptions, and we don't promise that the services are always available. We may change or stop them. If we plan to end the relay, we'll announce it on the website, and in the app on devices that still check in.</p>
+            <p><strong>Test versions.</strong> Enablit for Mac and Windows is a test version and isn't signed by Apple or Microsoft. It can have mistakes.</p>
+          </>
+        ) },
+        { id: 'providers', title: '11. Other services', body: (
+          <>
+            <p>Enablit depends on Cloudflare, Render, Microsoft Azure and Google. Google Play's own terms apply when you get the app there. You can set another online address in the phone app; we aren't responsible for a server run by someone else.</p>
+          </>
+        ) },
+        { id: 'ending', title: '12. Ending', body: (
+          <>
+            <p>You can stop at any time by turning your cloud off and uninstalling Enablit. Your files stay on your drive. To delete what we keep, follow section 10 of the Privacy Policy, before you uninstall. Your licence ends if you seriously break these terms.</p>
+          </>
+        ) },
+        { id: 'warranty', title: '13. No warranty', body: (
+          <>
+            <p>As far as the law allows, Enablit is provided as it is and as available, without warranties of any kind, including fitness for a particular purpose. Rights that the law doesn't let us exclude, such as consumer rights, still apply.</p>
+          </>
+        ) },
+        { id: 'liability', title: '14. Liability', body: (
+          <>
+            <p>As far as the law allows, we aren't liable for lost files or data, lost profits, or indirect or consequential loss from using Enablit. Nothing here limits liability that can't be limited by law, such as for fraud, or for death or injury caused by negligence.</p>
+          </>
+        ) },
+        { id: 'law', title: '15. Law and disputes', body: (
+          <>
+            <p>The law and courts in section 1 apply. If you are a consumer, you keep the protection of the mandatory laws where you live, and any right to go to your local courts. Please write to us first; most problems can be solved that way.</p>
+          </>
+        ) },
+        { id: 'changes', title: '16. Changes to these terms', body: (
+          <>
+            <p>We'll change the date on this page when the terms change, and announce important changes before they apply: on this page, and in the app on devices that still check in. If you don't agree, you can stop using Enablit.</p>
+          </>
+        ) },
+        { id: 'rest', title: '17. The rest', body: (
+          <>
+            <p>If a part of these terms isn't valid, the other parts still apply. Not acting on a breach doesn't mean we accept it.</p>
+          </>
+        ) },
       ]}
     />
   );
 }
 
-/** Terms & Conditions: the licence and rules for installing and using the app. */
+/** The separate conditions for the app are now part of the Terms of Service. The address stays, as links to it exist. */
 export function ConditionsPage() {
   return (
     <LegalLayout
       weather="local" hint="Pull the cloud off the sun"
       title="Terms & Conditions"
-      intro={<p>These conditions are the agreement between you and {CONTACT.publisher} for installing and using the Enablit app. The online services the app uses are covered by the <a className="underline underline-offset-4" href={link("/terms/")}>Terms of Service</a>. By installing or using Enablit you accept both.</p>}
-      sections={[
-        { id: 'licence', title: 'Your licence', body: (
-          <>
-            <p>We give you a free, personal, non-exclusive, non-transferable licence to install and use Enablit on phones and computers you own or control, for as long as you follow these conditions.</p>
-            <p>You may not sell, rent or redistribute the app, remove its notices, or reverse engineer it except where the law allows that regardless of this licence.</p>
-          </>
-        ) },
-        { id: 'content', title: 'Your files are yours', body: <p>You keep all rights to your files. Using Enablit gives us no rights to them, and we don't have access to them.</p> },
-        { id: 'backup', title: 'Enablit is not a backup', body: <p>Your cloud lives on one phone, computer or drive. If it is lost, stolen, broken or reset, files on it can be lost too. Keep a separate copy of anything you can't afford to lose. Deleted files wait 30 days in the Bin; after that, or once erased from the Bin, they are gone.</p> },
-        { id: 'you', title: 'Your responsibilities', body: (
-          <ul>
-            <li>Keep your phone or computer locked and your password private. We can't recover a forgotten password, because we never have it; on a phone you can set a new one.</li>
-            <li>Only invite people you trust, and choose what each can do. You are responsible for their use of your cloud.</li>
-            <li>Use Enablit lawfully, and only with files you have the right to store and share.</li>
-            <li>Keep the app updated. Older versions may stop working with the online services.</li>
-          </ul>
-        ) },
-        { id: 'battery', title: 'Your device and its data', body: <p>Running a cloud keeps the phone or computer working in the background and uses its internet connection and power. Mobile data charges from your carrier are your responsibility. We recommend a phone on a charger and Wi-Fi.</p> },
-        { id: 'beta', title: 'Test versions', body: <p>Enablit for Mac and Windows is a test version (beta). It may have mistakes, may change, and isn't signed by Apple or Microsoft yet. Keep a copy of anything important.</p> },
-        { id: 'thirdparty', title: 'Third-party components', body: <p>Enablit includes open-source components under their own licences. Those licences apply to those components.</p> },
-        { id: 'updates', title: 'Updates and changes', body: <p>We may update the app to add features, fix problems or meet store rules, and may stop offering it. We'll change the date at the top when these conditions change, and tell you in the app about important changes.</p> },
-        { id: 'ending', title: 'Ending this agreement', body: <p>You can stop at any time by uninstalling the app. Your licence ends automatically if you break these conditions.</p> },
-        { id: 'warranty', title: 'No warranty', body: disclaimer },
-        { id: 'liability', title: 'Limitation of liability', body: <p>To the fullest extent the law allows, we are not liable for any loss of files or data, or any indirect, incidental, special or consequential damages, arising from your use of the app. Where liability can't be excluded, it is limited to the amount you paid for the app, which is zero.</p> },
-        { id: 'law', title: 'Governing law', body: <p>These conditions are governed by the laws of {CONTACT.jurisdiction}, except where your local consumer law says otherwise.</p> },
-        { id: 'contact', title: 'Contact', body: <p>Questions about these conditions: <Mail />.</p> },
-      ]}
+      intro={<p>These conditions have moved. They are now part of the <a className="underline underline-offset-4" href={link("/terms/")}>Terms of Service</a>, which cover the apps, the online services and this website.</p>}
+      sections={[]}
     />
   );
 }

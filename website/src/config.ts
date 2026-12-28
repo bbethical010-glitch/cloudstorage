@@ -14,13 +14,12 @@ export const STORES = {
 };
 
 export const CONTACT = {
-  /** TODO(owner): the support address. Pages show this placeholder, and a "Draft" note, until it is replaced. */
-  email: 'support@enablit.example',
-  placeholder: true,
-  /** TODO(owner): the legal name that publishes the app (a person or a company), for the legal pages. */
-  publisher: 'the Enablit developer',
-  /** TODO(owner): the country whose law governs the terms. */
-  jurisdiction: 'India',
+  /** Given by the owner on 2026-12-27, with the name and address below. */
+  email: 'enablit.support@gmail.com',
+  /** True shows a "Draft" note on the legal pages. */
+  placeholder: false,
+  publisher: 'Pratham Pandey',
+  address: '156 Rufas Charan Lane, near Govindganj, Shahjahanpur, Uttar Pradesh 242001, India',
 };
 
 /** The person behind Enablit, for /founder/, the only page about them. */
@@ -58,16 +57,10 @@ export const REPORTS = {
   problems: false,
 };
 
-/** The services the app talks to, named in the privacy policy and terms. */
-export const SERVICES = {
-  relay: 'easy-storage-relay.onrender.com', relayHost: 'Render', controlHost: 'Cloudflare', turnHost: 'Microsoft Azure',
-  siteHost: 'Cloudflare Pages', push: 'Google Firebase Cloud Messaging',
-};
-
 export const LEGAL = {
-  updated: 'December 24, 2026',
+  updated: 'December 28, 2026',
   links: [
-    { label: 'Privacy Policy', href: link('/privacy/') }, { label: 'Terms of Service', href: link('/terms/') }, { label: 'Terms & Conditions', href: link('/conditions/') },
+    { label: 'Privacy Policy', href: link('/privacy/') }, { label: 'Terms of Service', href: link('/terms/') },
     { label: 'Deleting your data', href: link('/deletion/') },
   ],
 };
