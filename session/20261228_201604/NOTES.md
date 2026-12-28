@@ -7,7 +7,7 @@ Branch `claude/exciting-kapitsa-ab06d0`, moved to `origin/main` `fe337fc0f` (wit
 `public-share.spec.ts` and two cases of `share-management.spec.ts` checked the retired share pages. They now run against `ShareLandingPageV2`,
 `ShareModalV2` with the real `createShare`, and the real console's Shared links page. Crypto and sign-in code was not changed.
 
-- The 18 cases became 22. Added: the grant's expiry, the zip for one file, a grant that must not go along to a link without a password, and every way adding a file can fail.
+- The 18 cases became 23. Added: the grant's expiry, the zip for one file, a grant that must not go along to a link without a password, every way adding a file can fail, and another link opened in the middle of adding.
 - What the live pages do differently, and the tests now expect: a download is a button, and the grant goes in the `X-Share-Access` header instead of the address; a folder offers "Download all (.zip)" since S13; stopping a link asks first; other words.
 - Tried by breaking the live code in ten ways (session sent, grant in the address, grant stored, scope check gone, node guessed, grant kept after expiry, after a stop and on another link, protection and node of a new link unchecked). Each was noticed.
 
@@ -83,7 +83,7 @@ On a Mac, 2026-12-28, on `fe337fc0f` with all of this and freshly installed pack
 | Check | Result |
 |---|---|
 | `check:install`, `check:ui` | passed; the console was built anew and both copies are in this change |
-| `check:browser` | 448 passed; no test is marked as a known fault any more |
+| `check:browser` | 448 passed; no test is marked as a known fault any more. One case was added after that and ran with the three share specs |
 | `check:gradle` | passed: node-core 114, app 660, relay 109 |
 | `check:artifacts` | passed |
 | `:desktop:test` | 217 passed, 3 skipped, with a 6 MiB photo through a share link over the real relay |

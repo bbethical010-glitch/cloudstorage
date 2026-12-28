@@ -294,6 +294,21 @@ test('a file that was not added is never called added, and says why', async ({ p
   await expect(offered(page)).toHaveCount(0);
 });
 
+test('opening another link while a file is being added starts afresh there', async ({ page }) => {
+  const otherToken = 'B'.repeat(43);
+  await page.route(`**${api}/files*`, route => route.fulfill({ json: { ...folder, permission: 'READ_WRITE' } }));
+  await page.route(`**${api}/upload*`, () => { /* never answered */ });
+  await page.route(`**/api/share/${otherToken}/files*`, route => route.fulfill({ json: { path: 'Other', permission: 'READ_WRITE', isDirectory: true, items: [] } }));
+  await load(page);
+  const left = page.waitForEvent('requestfailed', request => request.url().includes(`${api}/upload`));
+  await page.getByLabel('Upload file').setInputFiles({ name: 'small.txt', mimeType: 'text/plain', buffer: Buffer.from('bytes') });
+  await expect(page.getByText('Uploading small.txt')).toBeVisible();
+  await page.evaluate(({ token, node }) => { window.location.hash = `/share/${token}?nodeId=${node}&v=1`; }, { token: otherToken, node: nodeId });
+  await left;
+  await expect(page.getByRole('button', { name: 'Add a file' })).toBeEnabled();
+  await expect(page.getByText(/Uploading|Upload complete/)).toHaveCount(0);
+});
+
 test('protected uploads use the grant and no unrelated session', async ({ page }) => {
   let uploadHeaders: Record<string, string> | undefined;
   await protect(page, { ...folder, permission: 'READ_WRITE' });
