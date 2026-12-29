@@ -1,4 +1,5 @@
 import { Plus } from 'lucide-react';
+import { Demo } from '../components/Demo';
 import { Devices } from '../components/Devices';
 import { link } from '../lib/paths';
 import { SkyCanvas } from '../sky/SkyCanvas';
@@ -27,6 +28,12 @@ export function Home() {
       <p className="en-lede mt-5 mb-10 max-w-[36em] text-gs-text-2">Other ways to put a drive online are complicated. This one isn’t. Plug the drive into the phone or laptop you have with you, wherever you are. <mark>Keep it plugged in and Enablit on, and the people you let in can open it with your link.</mark></p>
       <PlugIn />
       <p className="mt-10"><a href={link('/how-it-works/')} className="en-btn">See it step by step</a></p>
+    </div></section>
+
+    <section id="film" className="en-frame en-section border-t-2 border-gs-outline"><div className="en-container">
+      <h2 className="en-poster en-poster-lg max-w-[12em]">Watch the real thing</h2>
+      <p className="en-lede mt-5 mb-10 max-w-[36em] text-gs-text-2">From plugging in a pen drive to opening a photo on another laptop. <mark>These are the real apps.</mark> The files and names in them are examples, and the waiting is cut out.</p>
+      <Demo />
     </div></section>
 
     <section className="en-frame en-section border-t-2 border-gs-outline bg-gs-surface-2"><div className="en-container">
