@@ -138,10 +138,10 @@ const MISSING: [Weather, string, string][] = [
 export function HowPage() {
   return (<>
     <Way />
-    <section id="film" className="en-frame en-section border-b-2 border-gs-outline bg-gs-surface-2"><div className="en-container">
+    <section className="en-frame en-section border-b-2 border-gs-outline bg-gs-surface-2"><div className="en-container">
       <h2 className="en-poster en-poster-lg max-w-[12em]">Watch it once</h2>
       <p className="en-lede mt-5 mb-10 max-w-[36em] text-gs-text-2">From plugging in a pen drive to opening a photo on another laptop. <mark>These are the real apps.</mark> The files and names in them are examples, and the waiting is cut out.</p>
-      <Demo />
+      <div id="film" className="scroll-mt-[calc(var(--en-nav)+24px)]"><Demo /></div>
     </div></section>
     <SetUp />
 

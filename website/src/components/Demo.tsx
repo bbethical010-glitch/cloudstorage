@@ -21,9 +21,10 @@ const wantsQuiet = () => window.matchMedia('(prefers-reduced-motion: reduce)').m
   || !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
 
 /**
- * The film of the real apps, made in marketing/demo. It plays by itself, without sound (browsers allow nothing else), while at least
- * half of it is on the screen. It is fetched when the visitor gets near it, in a smaller size on phones. The website's host always sends
- * whole files, while Safari on iPhone plays a film only from a server that also sends parts: so it plays from memory.
+ * The film of the real apps, made in marketing/demo. It plays by itself, without sound (browsers allow nothing else), once a quarter
+ * of it is on the screen: a small window may never show half. It is fetched when the visitor gets near it, in a smaller size on
+ * phones. The website's host always sends whole files, while Safari on iPhone plays a film only from a server that also sends parts:
+ * so it plays from memory.
  */
 export function Demo() {
   const film = useRef<HTMLVideoElement>(null); const address = useRef(''); const stop = useRef<AbortController | null>(null);
@@ -62,13 +63,13 @@ export function Demo() {
       void fetchFilm().then((here) => { if (here && seen.current && held.current) void start(); });
     }, { rootMargin: '100% 0px' });
     const view = new IntersectionObserver(([e]) => {
-      if (e.intersectionRatio >= 0.5) { seen.current = true; if (address.current && held.current && !wantsQuiet()) void start(); }
-      else if (e.intersectionRatio < 0.2) {
+      if (e.intersectionRatio >= 0.25) { seen.current = true; if (address.current && held.current && !wantsQuiet()) void start(); }
+      else if (e.intersectionRatio < 0.1) {
         seen.current = false;
         const big = document.fullscreenElement || document.pictureInPictureElement || (v as HTMLVideoElement & { webkitDisplayingFullscreen?: boolean }).webkitDisplayingFullscreen;
         if (!v.paused && !big) { held.current = true; v.pause(); }
       }
-    }, { threshold: [0, 0.2, 0.5] });
+    }, { threshold: [0, 0.1, 0.25] });
     near.observe(v); view.observe(v);
     return () => { near.disconnect(); view.disconnect(); stop.current?.abort(); if (address.current) URL.revokeObjectURL(address.current); address.current = ''; };
   }, []);
