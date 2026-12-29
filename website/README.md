@@ -38,6 +38,9 @@ npm run preview   # serve dist/ at http://localhost:4181, the way GitHub Pages w
 - **Pictures:** `scripts/art/screens/` holds real screens of the apps, with example files. `scripts/screens.mjs` makes the ones on the
   laptop and phone from them (and says how they were drawn); `scripts/ribbon.mjs` draws the ribbon with six of them.
   `scripts/brand.mjs` writes the favicon, icons and share picture from the mark in `src/brand/Mark.tsx`. Both are run by hand.
+- **The demo film** (`src/components/Demo.tsx`, on the home page and `/how-it-works/`): `public/film/`. Made from recordings of the real apps in the owner's
+  `marketing/demo` folder, which isn't in this repository. It plays by itself, silently, when it is on the screen (after a press for visitors who asked for less motion or data).
+  Fetched when the visitor gets near it and played from memory, because the host sends no parts of files. Phones get the smaller `enablit-demo-phone.mp4`.
 - **The new mark is only on this website so far.** The apps still use the one from `scripts/launcher-icons.mjs`.
 
 ## Before it goes public

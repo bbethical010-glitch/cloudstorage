@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const problems = [];
 const must = ['index.html', '404.html', '.nojekyll', 'favicon.svg', 'robots.txt', '.well-known/assetlinks.json',
-  'brand/icon-192.png', 'brand/preview.png', 'sitemap.xml', 'how-it-works/index.html', 'download/index.html', 'about/index.html', 'founder/index.html', 'report/index.html', 'privacy/index.html', 'terms/index.html', 'conditions/index.html', 'deletion/index.html', 'support/index.html', 'join/index.html', 'get/index.html', 'teaser/something-is-coming.mp4', 'teaser/something-is-coming.webp'];
+  'brand/icon-192.png', 'brand/preview.png', 'sitemap.xml', 'how-it-works/index.html', 'download/index.html', 'about/index.html', 'founder/index.html', 'report/index.html', 'privacy/index.html', 'terms/index.html', 'conditions/index.html', 'deletion/index.html', 'support/index.html', 'join/index.html', 'get/index.html', 'teaser/something-is-coming.mp4', 'teaser/something-is-coming.webp', 'film/enablit-demo.mp4', 'film/enablit-demo-phone.mp4', 'film/enablit-demo.webp'];
 for (const f of must) if (!existsSync(join(dist, f))) problems.push(`missing ${f}`);
 
 try {
@@ -17,6 +17,8 @@ try {
 
 const walk = (dir) => readdirSync(dir).flatMap((n) => { const p = join(dir, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
 for (const file of walk(dist)) {
+  // Cloudflare Pages refuses bigger files.
+  if (statSync(file).size > 25 * 1024 * 1024) problems.push(`${file.slice(dist.length + 1)}: over 25 MiB`);
   if (!/\.(html|css|js)$/.test(file)) continue;
   const text = readFileSync(file, 'utf8');
   const rel = file.slice(dist.length + 1);

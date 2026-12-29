@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { STORES } from '../config';
+import { Demo } from '../components/Demo';
 import { DriveArt } from '../home/Drives';
 import { booted } from '../lib/boot';
 import { link } from '../lib/paths';
@@ -137,6 +138,11 @@ const MISSING: [Weather, string, string][] = [
 export function HowPage() {
   return (<>
     <Way />
+    <section className="en-frame en-section border-b-2 border-gs-outline bg-gs-surface-2"><div className="en-container">
+      <h2 className="en-poster en-poster-lg max-w-[12em]">Watch it once</h2>
+      <p className="en-lede mt-5 mb-10 max-w-[36em] text-gs-text-2">From plugging in a pen drive to opening a photo on another laptop. <mark>These are the real apps.</mark> The files and names in them are examples, and the waiting is cut out.</p>
+      <div id="film" className="scroll-mt-[calc(var(--en-nav)+24px)]"><Demo /></div>
+    </div></section>
     <SetUp />
 
     <section className="en-frame en-section border-t-2 border-gs-outline bg-gs-surface-2"><div className="en-container">
