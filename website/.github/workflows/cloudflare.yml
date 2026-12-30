@@ -2,7 +2,7 @@ name: Build and deploy to Cloudflare Pages
 
 # This repository holds only the Enablit website (exported from website/ in the app repository).
 # Every push builds and checks it (typecheck, prerender, dist check). It is published to Cloudflare Pages
-# (project "enablit", https://enablit.pages.dev) once the repository has two secrets:
+# (project "enablit", https://getenablit.com) once the repository has two secrets:
 #   CLOUDFLARE_API_TOKEN   an API token with "Cloudflare Pages: Edit" on the account
 #   CLOUDFLARE_ACCOUNT_ID  the account's ID
 # Without them the deploy step is skipped and the build still runs.

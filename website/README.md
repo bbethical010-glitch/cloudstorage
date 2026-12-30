@@ -73,7 +73,9 @@ newer version: **never move it.**
 
 ## Publishing
 
-The site is live at **https://enablit.pages.dev** on Cloudflare Pages (project `enablit`), built at the root (`/`).
+The site's address is **https://getenablit.com**, a custom domain of the Cloudflare Pages project `enablit`, built at the root (`/`).
+The domain is registered at Hostinger; its DNS is in the same Cloudflare account. The first address, https://enablit.pages.dev,
+**has to keep working for ever**: installed apps open `/download/`, `/support/`, `/privacy/` and `/terms/` there.
 Its source is the public repository **bbethical010-glitch/enablit-website**, which holds only this folder.
 
 - **From this machine:** `npm run build`, then
@@ -83,8 +85,11 @@ Its source is the public repository **bbethical010-glitch/enablit-website**, whi
 - **Updating that repository from here:**
   `git subtree split --prefix=website feature/website -b website-export` then
   `git push https://github.com/bbethical010-glitch/enablit-website.git website-export:main`.
-- **When Enablit's domain is bought:** add it to the Pages project (Custom domains), set `SITE.origin` in
-  `src/config.ts`, and point the app's `APP_LINK_HOST` at it.
+- **The address** is `SITE.origin` in `src/config.ts`, the `og:url` of every page and `public/robots.txt`. The robot check of `/get/`
+  accepts only the hostnames entered in its Turnstile widget (error 110200 means the address is missing there).
+- **Settings of the domain in Cloudflare that must stay off**, because they change the pages: Email Address Obfuscation, Precursor (adds a
+  script and sets cookies, and the privacy policy says the website sets none) and Bot Preference Sync (rewrites `robots.txt`). The
+  records of Hostinger's email have to be "DNS only".
 - **Android App Links:** `/join` and `/.well-known/assetlinks.json` are served at the root, so they can work as soon as
   `APP_LINK_HOST` points at this host and the release signing fingerprint is in `assetlinks.json`.
 

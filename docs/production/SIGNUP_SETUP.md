@@ -18,7 +18,7 @@ The page follows the switch within a minute.
 
 ## To open the page in "Collecting"
 
-1. **Robot check (owner):** Cloudflare dashboard → Turnstile → Add widget. Name `Enablit sign-up`, hostname `enablit.pages.dev`, mode
+1. **Robot check (owner):** Cloudflare dashboard → Turnstile → Add widget. Name `Enablit sign-up`, hostnames `getenablit.com` and `enablit.pages.dev`, mode
    **Managed**. It gives a site key (public) and a secret key (like a password: never in chat or in git).
 2. **Database, then the two Workers**, from the project's main folder:
    ```bash
