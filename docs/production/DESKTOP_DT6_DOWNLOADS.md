@@ -26,7 +26,7 @@ Built and tried on one Mac against stand-ins on the same computer. **Nothing is 
 
 ## Rules
 
-- **The download address is fixed in the app** (`https://enablit.pages.dev/download/`), not in the config as the plan had it: whoever got at the dashboard could otherwise send everyone to another installer. So that page must never move.
+- **The download address is fixed in the app** (`https://getenablit.com/download/`), not in the config as the plan had it: whoever got at the dashboard could otherwise send everyone to another installer. So that page must never move.
 - The look asks for the public config with nothing about the computer, at the start and every 6 hours (30 minutes after a failure, every minute while an update is required). It is not part of the check-in, which only happens while the cloud is on.
 - **It fails open.** No answer, or one that makes no sense, changes nothing. Versions are compared as numbers. A copy started from source is never told to update.
 - A version that is out is never replaced: raise the number.

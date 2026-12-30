@@ -40,7 +40,7 @@ Found on the way:
 ## Releasing it: the order matters
 
 **The database first.** The new API on the old database would fail every phone's check-in too. As in [OPERATIONS.md](OPERATIONS.md): backup, migrate, API, dashboard, smoke test. Each needs the owner's approval.
-**Also before the computer app is released:** the privacy page (`https://enablit.pages.dev/privacy/`, still a draft) speaks only of phones. It has to say what a computer sends.
+**Also before the computer app is released:** the privacy page (`https://getenablit.com/privacy/`, still a draft) speaks only of phones. It has to say what a computer sends.
 The computer app must not be released before the backend either: the live API refuses its check-ins (it would go on working, but unseen and without pause).
 
 - **Done on 2026-12-24:** `0006`, `0007` and `0008` are applied, and the API and dashboard are released from `main`. All 9 live checks passed.

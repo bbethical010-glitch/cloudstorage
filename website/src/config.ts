@@ -4,7 +4,7 @@ import { link } from './lib/paths';
  * one-line change and nothing on the site can drift from the truth. What only the owner can fill in is marked
  * TODO(owner); `npm run dev` shows those as dashed blanks, the built site leaves them out, and `npm run build` lists them.
  */
-export const SITE = { name: 'Enablit', tagline: 'Put your drive online. The easy way.', origin: 'https://enablit.pages.dev', year: 2026 };
+export const SITE = { name: 'Enablit', tagline: 'Put your drive online. The easy way.', origin: 'https://getenablit.com', year: 2026 };
 
 export const APP = { /** app/build.gradle.kts */ version: '1.0.6', /** minSdk 26 */ minAndroid: 'Android 8', packageId: 'com.pratham.cloudstorage' };
 
