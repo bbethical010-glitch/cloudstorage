@@ -75,7 +75,7 @@ class SetupAgreement(private val store: KeyValueStore, private val clock: () -> 
     }
 
     companion object {
-        /** The day on https://enablit.pages.dev/terms/ ("Last updated"). Change it together with that page. */
+        /** The day on https://getenablit.com/terms/ ("Last updated"). Change it together with that page. */
         const val TERMS_VERSION = "2026-12-28"
 
         private const val WHO = "agreement_who"

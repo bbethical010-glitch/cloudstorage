@@ -167,7 +167,7 @@ internal class WebPages(private val start: (Intent) -> Unit) {
         private set
     fun open(page: String) {
         missing = null
-        try { start(Intent(Intent.ACTION_VIEW, Uri.parse("https://enablit.pages.dev/$page/"))) } catch (_: ActivityNotFoundException) { missing = page }
+        try { start(Intent(Intent.ACTION_VIEW, Uri.parse("https://getenablit.com/$page/"))) } catch (_: ActivityNotFoundException) { missing = page }
     }
 }
 
@@ -179,4 +179,4 @@ internal fun rememberWebPages(): WebPages {
 
 @Composable
 internal fun NoBrowser(page: String) =
-    ProblemText("No browser found on this phone. The page is enablit.pages.dev/$page", AppProblem("No browser found", "NO_BROWSER"), Modifier.padding(vertical = 8.dp))
+    ProblemText("No browser found on this phone. The page is getenablit.com/$page", AppProblem("No browser found", "NO_BROWSER"), Modifier.padding(vertical = 8.dp))

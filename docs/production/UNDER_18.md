@@ -17,7 +17,7 @@ Nothing is chosen in advance and nobody is asked for a date of birth. "Someone u
 - **An app that was set up before this** asks once, when it is opened. The cloud stays as it is, on or off, and nothing that names the device is sent until it is answered.
 - **Where it is kept:** `SetupAgreement` in `:node-core`, over the phone's `setup_agreement` preferences or the computer's settings. It holds the answer, its time, the parent's agreement and the version of the Terms.
   It is never in a check-in, a log line or a report. Both pages have the same name in a report, so the name can't give the answer away. The phone leaves the file out of backups.
-- **`SetupAgreement.TERMS_VERSION`** is the date on https://enablit.pages.dev/terms/. Change both together.
+- **`SetupAgreement.TERMS_VERSION`** is the date on https://getenablit.com/terms/. Change both together.
 
 ## What is sent
 

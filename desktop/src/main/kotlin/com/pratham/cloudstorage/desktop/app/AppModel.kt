@@ -277,7 +277,7 @@ class AppModel(
         val asked = view.ask
         scope.launch {
             try { withContext(Dispatchers.IO) { ThisComputer.browse(DOWNLOAD) }; if (view.ask === asked) view.ask = Ask.Updating }
-            catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { say("The download page didn’t open. It is enablit.pages.dev/download", "DOWNLOAD_PAGE", failure) }
+            catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { say("The download page didn’t open. It is getenablit.com/download", "DOWNLOAD_PAGE", failure) }
         }
     }
     override fun laterUpdate() {
@@ -1199,13 +1199,13 @@ class AppModel(
         private const val NETWORK_MS = 3_000L; private const val LOOK_AGAIN_MS = 10_000L
         private const val FIRST_LOOK_MS = 8_000L; private const val SLOW_MS = 9_000L
         private const val PAGE = 200; private const val MOST = 500
-        const val HELP = "https://enablit.pages.dev/support/"
+        const val HELP = "https://getenablit.com/support/"
         /** Fixed here on purpose: see [Updates]. */
-        const val DOWNLOAD = "https://enablit.pages.dev/download/"
-        const val PRIVACY = "https://enablit.pages.dev/privacy/"
+        const val DOWNLOAD = "https://getenablit.com/download/"
+        const val PRIVACY = "https://getenablit.com/privacy/"
         /** The same words for everybody whose record wasn't deleted, see [RecordNotDeleted]. */
         private const val NOT_DELETED = "Your record wasn’t deleted. Check your internet and try again"
-        const val TERMS = "https://enablit.pages.dev/terms/"
+        const val TERMS = "https://getenablit.com/terms/"
 
         private val ENDINGS: Map<Kind, List<String>> = run {
             val known = ("jpg jpeg png gif webp heic heif bmp svg tif tiff avif dng raw pdf doc docx odt rtf txt md pages xls xlsx ods csv ppt pptx odp key numbers epub").split(" ")
