@@ -27,7 +27,7 @@ export function cleanPhone(value: unknown): string | null {
 }
 
 const PLAY = 'https://play.google.com/store/apps/details?id=com.pratham.cloudstorage';
-const DOWNLOAD = 'https://enablit.pages.dev/download/';
+const DOWNLOAD = 'https://getenablit.com/download/';
 
 export interface SignupLinks {
   mode: SignupMode;
@@ -71,7 +71,7 @@ function notes(device: Device, mode: SignupMode): string[] {
 export function emailFor(device: Device, links: SignupLinks): { subject: string; text: string; html: string } {
   const early = links.mode === 'early';
   const hello = `Hi! Here is your Enablit link.${early ? ' You’re one of the first people to get it.' : ''}`;
-  const why = 'You got this because someone entered this address at enablit.pages.dev. Not you? Ignore it, or reply “delete” and we’ll remove it.';
+  const why = 'You got this because someone entered this address at getenablit.com. Not you? Ignore it, or reply “delete” and we’ll remove it.';
   const steps = stepsFor(device, links);
   const more = notes(device, links.mode);
   const text = [hello, steps.map((s, i) => `${i + 1}. ${s.text}${s.link ? `:\n   ${s.link}` : ''}`).join('\n'), ...more, '– Enablit', why].join('\n\n');

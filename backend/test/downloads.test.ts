@@ -50,6 +50,6 @@ describe('downloads', () => {
     }
     for (const method of ['PUT', 'POST', 'DELETE']) expect((await get(NAME, { method })).status).toBe(405);
     const root = await get('');
-    expect([root.status, root.headers.get('Location')]).toEqual([302, 'https://enablit.pages.dev/download/']);
+    expect([root.status, root.headers.get('Location')]).toEqual([302, 'https://getenablit.com/download/']);
   });
 });

@@ -8,7 +8,7 @@ export interface DownloadsEnv {
 }
 
 const FILE = /^Enablit-[1-9]\d{0,2}\.\d{1,3}\.\d{1,5}-(?:mac-arm64\.dmg|windows-x64\.msi)(\.sha256)?$/;
-const PAGE = 'https://enablit.pages.dev/download/';
+const PAGE = 'https://getenablit.com/download/';
 
 const plain = (status: number, text: string, headers: Record<string, string> = {}) =>
   new Response(text, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', ...headers } });
