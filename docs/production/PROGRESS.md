@@ -5,11 +5,11 @@ Read the [master plan](../PRODUCTION_REPAIR_PLAN.md) and root [AGENTS.md](../../
 ## Resume pointer
 
 - **2026-12-30 — Uploads from the browser go straight to the device, branch `fix/wifi-offline-and-previews` (owner request).** Step 3 of [DIRECT_FIRST](DIRECT_FIRST.md): the parts of a file take the direct link, the relay is the way out. Files over 64 MB must start on it.
-  - **Now:** built and tested on a Mac; not committed, not deployed. Session [`session/20261230_170819/`](../../session/20261230_170819/NOTES.md).
+  - **Now:** built and tested on a Mac; committed on `fix/wifi-offline-and-previews`, not deployed. Session [`session/20261230_170819/`](../../session/20261230_170819/NOTES.md).
   - **Next:** V1 to V6 in the [ledger](DEVICE_TEST_LEDGER.md), once the relay runs with this console. Then share links (step 6).
   - **Evidence:** see the session notes. Not run: a phone, two networks, TURN, Safari, Firefox.
 - **2026-12-28 — Same Wi-Fi without internet, previews and covers, branch `fix/wifi-offline-and-previews` (owner report, four points).** The computer keeps its cloud on when the online service can't be reached, so it stays available on the Wi-Fi, and both apps say so. A file that is only looked at is no transfer in Activity. Covers show in the files of other devices, and on computers also for PDFs and songs: [SAME_WIFI](SAME_WIFI.md#without-internet).
-  - **Now:** built and tested on a Mac; not committed. No version was raised or published. Session [`session/20261229_000008/`](../../session/20261229_000008/NOTES.md).
+  - **Now:** built and tested on a Mac; committed on `fix/wifi-offline-and-previews`. Only the Android version code was raised, to 24; nothing was published. Session [`session/20261229_000008/`](../../session/20261229_000008/NOTES.md).
   - **Next:** Z1 to Z6 in the [ledger](DEVICE_TEST_LEDGER.md), with the phone and the Mac on one Wi-Fi.
   - **Evidence:** see the session notes. Not run: two real devices.
 - **2026-12-28 — Share links that take files, share tests on the live pages, old console code removed, branch `claude/exciting-kapitsa-ab06d0` (owner request).** The tests of share links checked retired pages; they now check the shipped ones. They showed that a link that allows adding files could not take one, and that a link to one file offered a zip the phone refuses. Both are fixed, on the page, in the relay and in the code of the phone and computer. 36 unused files and 53 unused packages of the console are gone.
