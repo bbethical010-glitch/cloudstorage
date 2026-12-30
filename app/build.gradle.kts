@@ -95,6 +95,9 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = project.hasProperty("graphiteShots")
         unitTests.all {
+            // On Linux, Robolectric encrypts with Conscrypt 2.5.2, which looks inside InetAddress. Java 17 refuses that unless
+            // it is allowed here, and every encrypted connection in a test then fails. Phones don't need this.
+            it.jvmArgs("--add-opens=java.base/java.net=ALL-UNNAMED")
             if (project.hasProperty("graphiteShots")) {
                 it.systemProperty("roborazzi.test.record", "true")
                 it.maxParallelForks = 4
