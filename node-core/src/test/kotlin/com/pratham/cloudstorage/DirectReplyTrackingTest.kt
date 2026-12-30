@@ -13,6 +13,13 @@ class DirectReplyTrackingTest {
             .forEach { assertTrue(it, isUserFileTransfer(it)) }
     }
 
+    /** Owner report 2026-12-28: a file that was only looked at was in Activity as sent to the other device. */
+    @Test fun aFileThatIsOnlyLookedAtIsNoTransfer() {
+        assertFalse(isUserFileTransfer("/api/file-content", "path=a.jpg&looking=true"))
+        assertFalse(isUserFileTransfer("/api/file-content?path=a.jpg&looking=true"))
+        assertTrue(isUserFileTransfer("/api/file-content", "path=looking%3Dtrue.jpg"))
+    }
+
     /** Without these, a download could not go on after a break, and every phone would look like one with an old app. */
     @Test fun whatADownloadNeedsToGoOnGetsThrough() {
         assertEquals("bytes=5-", LocalForwardingPolicy.headers(mapOf("range" to "bytes=5-"))["range"]) // Browsers send lower case.

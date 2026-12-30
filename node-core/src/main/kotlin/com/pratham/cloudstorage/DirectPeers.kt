@@ -33,8 +33,9 @@ private const val TAG = "DirectPeers"
  * Whether a reply sent over the direct link is a file transfer the person should see in Activity. Other API replies
  * (a folder listing, search results, favourites) are streamed when large but are not listed as downloads.
  */
-internal fun isUserFileTransfer(path: String): Boolean =
-    path.startsWith("/api/download") || path.startsWith("/api/file-content") || path.startsWith("/api/stream")
+internal fun isUserFileTransfer(path: String, query: String = ""): Boolean =
+    (path.startsWith("/api/download") || path.startsWith("/api/file-content") || path.startsWith("/api/stream")) &&
+        parseQueryString(query.ifEmpty { path.substringAfter('?', "") })[LOOKING] != "true"
 
 /** The log goes into problem reports, so what a page sends is only written there if it looks like one of our codes. */
 private fun codeOnly(text: String) = text.takeIf { Regex("[A-Za-z0-9_-]{1,40}").matches(it) } ?: "(other)"
@@ -338,7 +339,7 @@ class DirectPeers(
                     peerChunkSizes[browserId] = negotiated
                     NodeLog.i(TAG, "[P2P] Negotiated MTU for $browserId: $negotiated bytes")
                 }
-                // Another device with Enablit asks what this one can do; a web page doesn't.
+                // Another device with Enablit, or the web page, asks what this one can do.
                 if (msg["answer"] == true) sendText(dc, gson.toJson(mapOf("type" to "handshake_ack", "parts" to true)))
             }
             "heartbeat" -> {
@@ -726,7 +727,7 @@ class DirectPeers(
                 // Only file transfers belong in Activity. Other replies (a folder listing, search results…) are still
                 // streamed when large, but are not shown to the person as downloads (they appeared as "files",
                 // marked Interrupted, before the browser acknowledged streamed replies).
-                val userTransfer = isUserFileTransfer(path)
+                val userTransfer = isUserFileTransfer(path, query)
                 val streamResponse = statement.status.value in 200..299 && (isDownload || (isLargeResponse && method.equals("GET", true)))
 
                 if (streamResponse) {

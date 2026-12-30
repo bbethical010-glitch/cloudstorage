@@ -33,7 +33,7 @@ data class ProblemCopy(val level: CopyLevel, val title: String, val why: String,
 
 /** Approved wording for each error kind. Exhaustive: a new kind does not compile until it has words. */
 fun AndroidErrorKind.problem(): ProblemCopy = when (this) {
-    AndroidErrorKind.NO_INTERNET -> ProblemCopy(CopyLevel.Nudge, "You're offline", "Your laptop can't reach this phone until it's back online. We'll reconnect by ourselves.", FixAction.OPEN_WIFI, WeatherState.Offline)
+    AndroidErrorKind.NO_INTERNET -> ProblemCopy(CopyLevel.Nudge, "You're offline", "Your cloud can't be reached from other places right now. We'll reconnect by ourselves.", FixAction.OPEN_WIFI, WeatherState.Offline)
     AndroidErrorKind.RELAY_NOT_FOUND -> ProblemCopy(CopyLevel.Nudge, "Can't find Enablit online", "The address in advanced settings may be wrong, or the internet is patchy.", FixAction.CHECK_ADDRESS, WeatherState.Waiting)
     AndroidErrorKind.RELAY_SECURE_CONNECTION -> ProblemCopy(CopyLevel.Nudge, "Couldn't make a safe connection", "This usually means the phone's date or time is wrong.", FixAction.OPEN_DATE_TIME, WeatherState.Needs)
     AndroidErrorKind.RELAY_UNREACHABLE -> ProblemCopy(CopyLevel.Quiet, "Enablit online is waking up", "It naps when nobody's using it. This can take up to a minute. Your files are safe.", null, WeatherState.Waiting)

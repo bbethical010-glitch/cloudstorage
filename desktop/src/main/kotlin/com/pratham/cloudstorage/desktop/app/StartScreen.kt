@@ -108,7 +108,7 @@ internal fun lookOf(stage: Stage, view: View): StageLook {
             Two { Btn("Choose another", { acts.ask(Ask.AnotherDrive) }); Report(acts, stage) } }
         Stage.NotAllowed -> StageLook(Sky.STORM, WeatherState.Needs, "Needs your help", "$computer isn’t letting Enablit use the drive." + if (view.mac) " Allow “Removable Volumes”." else " Allow it in your settings.") { acts ->
             Two { Btn("Open settings", acts::allowInSystem, kind = BtnKind.PRIMARY, big = true); Report(acts, stage) } }
-        Stage.NoInternet -> StageLook(Sky.FOG, WeatherState.Offline, "Waiting for internet", "Your cloud turns on by itself when your internet is back.") { acts ->
+        Stage.NoInternet -> StageLook(Sky.FOG, WeatherState.Offline, "Waiting for a connection", "Your cloud turns on by itself once this computer is connected. Any Wi-Fi will do, even one without internet.") { acts ->
             Two { Btn("Stop waiting", { acts.turnOff() }); Report(acts, stage) } }
         is Stage.NeedsKey -> if (stage.gone) StageLook(Sky.STORM, WeatherState.Needs, "Enablit lost its key", "You need a new link to go on. The old one won’t work any more. Your files are fine.") { acts ->
             Two { Btn("Get a new link", { acts.ask(Ask.NewLink) }, kind = BtnKind.PRIMARY, big = true); Report(acts, stage) } }

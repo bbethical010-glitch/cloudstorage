@@ -245,11 +245,12 @@ class OtherCloud(
     // ── Looking ──────────────────────────────────────────
 
     /** The drive or folder the device keeps online; null when it doesn't say. */
-    fun drive(): OtherCloudDrive? = get(url("api/storage")).let { given ->
+    fun drive(): OtherCloudDrive? = drive(patienceMs)
+    private fun drive(patienceMs: Long): OtherCloudDrive? = get(url("api/storage"), patienceMs).let { given ->
         try {
             if (!given["isReady"].asBoolean) null
             else OtherCloudDrive(given["mountPoint"].asString, given["totalBytes"].asLong, given["freeBytes"].asLong, given["thumbnails"]?.asBoolean == true,
-                DeviceName.clean(given["deviceName"]?.takeIf { it.isJsonPrimitive }?.asString))
+                DeviceName.clean(given["deviceName"]?.takeIf { it.isJsonPrimitive }?.asString)).also { makesPictures = it.makesPictures }
         } catch (error: RuntimeException) { throw unreadable() }
     }
 
@@ -291,12 +292,20 @@ class OtherCloud(
     fun find(parent: CanonicalStoragePath, name: String): OtherCloudItem? =
         (page(parent, name) ?: list(parent)).let { found -> found.firstOrNull { it.name == name } ?: found.firstOrNull { it.name.equals(name, ignoreCase = true) } }
 
-    /** The device's own small JPEG of a file, or null when it has none. */
-    suspend fun picture(path: String, pixels: Int): ByteArray? = exchange(client, request(url("api/file-content", "path" to path, "thumb" to "$pixels")).build()) { response ->
-        when {
-            response.code == 404 -> null
-            !response.isSuccessful -> throw failure(read(response), change = false)
-            else -> response.body!!.source().let { if (it.request(MAX_PICTURE + 1L)) null else it.readByteArray() }
+    /** What the device last said about it; null until it was asked. An older app answers a request for a small picture with the whole file. */
+    @Volatile private var makesPictures: Boolean? = null
+    private val askingForPictures = Mutex()
+
+    /** The device's own small JPEG of a file, or null when it has none. Whether it makes any is asked first, once: a list asks for its pictures before anything is known about the drive. */
+    suspend fun picture(path: String, pixels: Int): ByteArray? {
+        if (makesPictures == null) askingForPictures.withLock { if (makesPictures == null) withContext(Dispatchers.IO) { drive(patienceMs = 0) } }
+        if (makesPictures != true) return null
+        return exchange(client, request(url("api/file-content", "path" to path, "thumb" to "$pixels")).build()) { response ->
+            when {
+                response.code == 404 -> null
+                !response.isSuccessful -> throw failure(read(response), change = false)
+                else -> response.body!!.source().let { if (it.request(MAX_PICTURE + 1L)) null else it.readByteArray() }
+            }
         }
     }
 
@@ -310,16 +319,17 @@ class OtherCloud(
     /**
      * Writes the file at [path], [size] bytes long when it was listed, into [out] and gives its size. A file that ends
      * early is INCOMPLETE. [counted]: the other device lists it among its transfers; not for files only looked at.
+     * [straight]: whether it may take the direct way, which large files need.
      */
-    suspend fun download(path: CanonicalStoragePath, size: Long, out: OutputStream, counted: Boolean, progress: (Long) -> Unit = {}): Long {
+    suspend fun download(path: CanonicalStoragePath, size: Long, out: OutputStream, counted: Boolean, straight: Boolean = counted, progress: (Long) -> Unit = {}): Long {
         val direct = direct
-        if (direct != null && counted) {
+        if (direct != null && straight) {
             val large = size > RELAY_MOST
-            if (direct.wait(if (large) LARGE_WAIT_MS else WAIT_MS, insist = large)) straight(direct, path, large, out, progress)?.let { return it }
+            if (direct.wait(if (large) LARGE_WAIT_MS else WAIT_MS, insist = large)) straight(direct, path, large, counted, out, progress)?.let { return it }
             if (large) throw OtherCloudProblem(OtherCloudProblem.Kind.NEEDS_DIRECT, "NOT_CONNECTED")
         }
         val address = if (counted) url("api/download", "path" to CanonicalStoragePath.parse(path.segments.dropLast(1).joinToString("/")).relative, "file" to path.segments.last())
-            else url("api/file-content", "path" to path.relative)
+            else url("api/file-content", "path" to path.relative, LOOKING to "true")
         // Compressed on the way, the length would be of something else than the file.
         val (count, told) = exchange(client, request(address).header("Accept-Encoding", "identity").build()) { response ->
             if (!response.isSuccessful) throw failure(read(response), change = false)
@@ -352,8 +362,8 @@ class OtherCloud(
      * the link broke before the first byte, or the other app is too old to say which version it sends. A [large] file has
      * no other way to start, so for it the link is made anew, and what is wrong is said.
      */
-    private suspend fun straight(way: DirectWay, path: CanonicalStoragePath, large: Boolean, out: OutputStream, progress: (Long) -> Unit): Long? {
-        val address = url("api/file-content", "path" to path.relative)
+    private suspend fun straight(way: DirectWay, path: CanonicalStoragePath, large: Boolean, counted: Boolean, out: OutputStream, progress: (Long) -> Unit): Long? {
+        val address = if (counted) url("api/file-content", "path" to path.relative) else url("api/file-content", "path" to path.relative, LOOKING to "true")
         var count = 0L; var total = -1L; var version: String? = null
         var breaks = 0; var proven = 0L; var newsAt = System.nanoTime(); var tries = 0
         var refused: Answer? = null // Such as a drive that is away; not a fault of the link.

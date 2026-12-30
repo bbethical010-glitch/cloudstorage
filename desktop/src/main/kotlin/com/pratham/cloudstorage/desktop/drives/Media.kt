@@ -61,12 +61,13 @@ object Media {
 
     /** A picture from a film as a JPEG: from a moment after its start, which is often black. */
     fun still(path: Path, most: Int): ByteArray {
-        for (from in listOf(1, 0)) {
-            val made = ran(path, tools(path, from.toDouble()) + listOf("-an", "-sn", "-dn", "-vf", within(most)) + jpeg(4))
-            if (made.isNotEmpty()) return made
-        }
-        throw IIOException("No picture in it")
+        // One that is over before that has nothing there, which ffmpeg may call a failure.
+        val later = try { frame(path, 1.0, most) } catch (none: IIOException) { ByteArray(0) }
+        return if (later.isNotEmpty()) later else cover(path, most)
     }
+    /** The first picture there is, as a JPEG: of a song that is the cover inside it. */
+    fun cover(path: Path, most: Int): ByteArray = frame(path, 0.0, most).also { if (it.isEmpty()) throw IIOException("No picture in it") }
+    private fun frame(path: Path, from: Double, most: Int) = ran(path, tools(path, from) + listOf("-an", "-sn", "-dn", "-vf", within(most)) + jpeg(4))
 
     fun facts(path: Path): Facts {
         val said = ran(path, listOf("$ffprobe", "-v", "error") + ONLY + listOf("-of", "json", "-show_entries",

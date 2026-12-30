@@ -399,11 +399,10 @@ internal class OtherDevices(
 
     // ---- Looking at files here, without keeping them ----
 
-    /** Larger ones than this take the direct way between the devices, and are listed there like any other. */
+    /** Larger ones than this take the direct way between the devices. */
     private val LOOKED_AT = 4L * 1024 * 1024
-    /** Whether the device makes small pictures; asked of it when it was opened. */
-    suspend fun picture(device: DeviceCard, file: CloudFile, pixels: Int): ByteArray? = if (store.get(device.id)?.pictures != true) null else asking(device.id) { it.cloud.picture(file.path, pixels) }
-    suspend fun read(device: DeviceCard, file: CloudFile): ByteArray = asking(device.id) { to -> java.io.ByteArrayOutputStream().also { to.cloud.download(path(file.path), file.size, it, counted = file.size > LOOKED_AT) }.toByteArray() }
+    suspend fun picture(device: DeviceCard, file: CloudFile, pixels: Int): ByteArray? = asking(device.id) { it.cloud.picture(file.path, pixels) }
+    suspend fun read(device: DeviceCard, file: CloudFile): ByteArray = asking(device.id) { to -> java.io.ByteArrayOutputStream().also { to.cloud.download(path(file.path), file.size, it, counted = false, straight = file.size > LOOKED_AT) }.toByteArray() }
     suspend fun beginning(device: DeviceCard, file: CloudFile, bytes: Int): ByteArray = asking(device.id) { it.cloud.beginning(file.path, file.size, bytes) }
 
     // ---- Saving and sending ----

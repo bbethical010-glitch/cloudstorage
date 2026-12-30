@@ -12,6 +12,12 @@ const LEGACY_UPLOAD_PATH = /^\/api\/(upload_chunk|upload_complete|folder_manifes
  */
 export const RELAY_SAFE_UPLOAD_CHUNK_BYTES = 5 * 1024 * 1024;
 
+/** The most that starts over the relay when it could go straight to the device, as for downloads (DIRECT_FIRST.md). */
+export const RELAY_MOST_BYTES = 64 * 1024 * 1024;
+
+/** One part of a verified upload: the only thing the app takes with PUT over a direct link. */
+export const UPLOAD_PART_PATH = /^\/api\/uploads\/v1\/[a-f0-9]{64}\/chunk$/;
+
 export function isLegacyUploadPath(path: string): boolean {
   return LEGACY_UPLOAD_PATH.test(path) || (path.startsWith('/api/uploads/') && !path.startsWith('/api/uploads/v1/'));
 }

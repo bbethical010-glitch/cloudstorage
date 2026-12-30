@@ -22,8 +22,6 @@ data class OtherDevice(
     val permissions: Set<String>,
     /** Its drive or folder, as it last said. */
     val storage: String? = null,
-    /** Whether it makes small pictures of files. */
-    val pictures: Boolean = false,
     /** The person here chose [name] themself, so what the device calls itself doesn't replace it. */
     val named: Boolean = false
 ) {
@@ -51,7 +49,7 @@ class OtherDeviceStore(private val folder: File, private val seal: TokenSeal) {
             JsonParser.parseString(file.readText()).asJsonArray.map { it.asJsonObject }.map { item ->
                 fun text(name: String) = item[name]?.takeIf { it.isJsonPrimitive }?.asString
                 OtherDevice(text("nodeId")!!.also { require(isValidNodeId(it)) }, text("name")!!, OtherDevice.Kind.valueOf(text("kind")!!), text("relay")!!, text("username").orEmpty(),
-                    text("sealed"), item["permissions"].asJsonArray.mapTo(LinkedHashSet()) { it.asString }, text("storage"), item["pictures"]?.asBoolean == true,
+                    text("sealed"), item["permissions"].asJsonArray.mapTo(LinkedHashSet()) { it.asString }, text("storage"),
                     // Kept by an app that didn't note it yet: anything but the names given by itself was typed.
                     item["named"]?.asBoolean ?: !text("name")!!.matches(GIVEN))
             }
@@ -68,7 +66,7 @@ class OtherDeviceStore(private val folder: File, private val seal: TokenSeal) {
             devices.forEach { device ->
                 add(JsonObject().apply {
                     addProperty("nodeId", device.nodeId); addProperty("name", device.name); addProperty("kind", device.kind.name); addProperty("relay", device.relay)
-                    addProperty("username", device.username); addProperty("sealed", device.sealed); addProperty("storage", device.storage); addProperty("pictures", device.pictures); addProperty("named", device.named)
+                    addProperty("username", device.username); addProperty("sealed", device.sealed); addProperty("storage", device.storage); addProperty("named", device.named)
                     add("permissions", JsonArray().apply { device.permissions.forEach(::add) })
                 })
             }
@@ -88,7 +86,7 @@ class OtherDeviceStore(private val folder: File, private val seal: TokenSeal) {
     @Synchronized fun signedIn(nodeId: String, name: String, kind: OtherDevice.Kind, relay: String, given: OtherCloudSignIn, chosen: Boolean): OtherDevice {
         val old = get(nodeId)
         val device = OtherDevice(nodeId, name, if (kind == OtherDevice.Kind.UNKNOWN) old?.kind ?: kind else kind, relay, given.username,
-            seal.seal(given.token, about(nodeId, relay)), given.permissions, old?.storage, old?.pictures == true, chosen || old?.named == true)
+            seal.seal(given.token, about(nodeId, relay)), given.permissions, old?.storage, chosen || old?.named == true)
         write(if (old == null) kept + device else kept.map { if (it.nodeId == nodeId) device else it })
         return device
     }
@@ -102,7 +100,7 @@ class OtherDeviceStore(private val folder: File, private val seal: TokenSeal) {
     fun name(nodeId: String, name: String) = change(nodeId) { it.copy(name = name, named = true) }
     /** What the device says about itself. Its own name counts until the person here chose another one. */
     @Synchronized fun heard(nodeId: String, drive: OtherCloudDrive) = change(nodeId) {
-        it.copy(storage = drive.name.ifBlank { null }, pictures = drive.makesPictures, name = drive.deviceName?.takeIf { _ -> !it.named }?.let { own -> free(own, nodeId) } ?: it.name)
+        it.copy(storage = drive.name.ifBlank { null }, name = drive.deviceName?.takeIf { _ -> !it.named }?.let { own -> free(own, nodeId) } ?: it.name)
     }
     /** [wanted], or "[wanted] 2" when another device is called that already. */
     fun free(wanted: String, nodeId: String? = null): String {

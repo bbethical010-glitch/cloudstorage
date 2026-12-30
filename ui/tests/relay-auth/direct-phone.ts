@@ -1,6 +1,6 @@
 import { P2PTransport } from '../../src/app/hooks/p2pTransport';
 import { BrowserTransportController } from '../../src/app/lib/p2p/TransportController';
-import { uuidToBytes } from '../../src/app/lib/p2p/uuidUtils';
+import { bytesToUuid, uuidToBytes } from '../../src/app/lib/p2p/uuidUtils';
 
 /**
  * A phone for the direct-download tests. The connection is a real one (two RTCPeerConnections in this page); this file
@@ -36,9 +36,26 @@ export interface PhoneOptions {
   beforePiece?: (offset: number, phone: DirectPhone) => void | Promise<void>;
 }
 
+/** What the app keeps of one upload: verified parts, each once (VerifiedUploadStore.kt). */
+interface Upload { spec: any; parts: Map<number, Uint8Array>; cancelled: boolean }
+interface Arriving { meta: any; next: number; pieces: Uint8Array[]; size: number }
+
 export class DirectPhone {
+  uploads = new Map<string, Upload>();
+  /** `direct 0` is part 0 over the direct link, `relay init` the beginning over the relay, `dropped 1` a part that ended too early. */
+  uploadLog: string[] = [];
+  /** Answers a part itself, or holds it (undefined goes on as usual, null says nothing). */
+  partAnswer: (index: number, way: 'direct' | 'relay') => { status: number; body: unknown } | null | undefined = () => undefined;
+  /** Called for each piece of a part that arrives over the direct link. */
+  onPartPiece: (index: number, bytes: number) => void = () => {};
+  /** The app hears nothing any more, though the link says that it is open. */
+  deaf = false;
+  /** Pieces of parts that are waiting for their end. */
+  arriving = new Map<string, Arriving>();
+  storageId = 'stable-upload-root';
   transport = new P2PTransport();
   controller: BrowserTransportController;
+  greetings: any[] = [];
   directRequests: Array<{ path: string; range: string | null }> = [];
   relayRequests: Array<{ path: string; range: string | null }> = [];
   stopped = 0;
@@ -72,7 +89,8 @@ export class DirectPhone {
     const remote: Record<string, RTCDataChannel> = {};
     phone.ondatachannel = ({ channel }) => {
       remote[channel.label] = channel;
-      if (channel.label === 'control') channel.onmessage = event => void this.hear(JSON.parse(event.data), channel, () => remote.files);
+      if (channel.label === 'control') channel.onmessage = event => { if (!this.deaf) void this.hear(JSON.parse(event.data), channel, () => remote.files); };
+      if (channel.label === 'files') { channel.binaryType = 'arraybuffer'; channel.onmessage = event => { if (!this.deaf) void this.piece(event.data, remote.control); }; }
     };
     await browser.setLocalDescription(await browser.createOffer());
     await phone.setRemoteDescription(browser.localDescription!);
@@ -92,6 +110,12 @@ export class DirectPhone {
   }
 
   private async hear(message: any, control: RTCDataChannel, files: () => RTCDataChannel): Promise<void> {
+    if (message.type === 'heartbeat') { control.send(JSON.stringify({ type: 'heartbeat_ack', ts: message.ts })); return; }
+    if (message.type === 'handshake') {
+      this.greetings.push(message);
+      if (message.answer && !this.options.old) control.send(JSON.stringify({ type: 'handshake_ack', parts: true }));
+      return;
+    }
     if (message.type === 'download_progress') { this.acked.set(message.transferId, message.offset); return; }
     if (message.type === 'download_error') { this.stopped++; this.dead.add(message.transferId); return; }
     if (message.type !== 'req') return;
@@ -130,6 +154,89 @@ export class DirectPhone {
     if (!this.dead.has(id)) control.send(JSON.stringify({ type: 'download_complete', transferId: id, sha256: await sha(part) }));
   }
 
+  // ---- Uploads ----
+
+  /** One frame of a part, as DirectPeers.kt and StreamingUploadProxySession take it: numbered without a gap, and as long as announced. */
+  private async piece(data: ArrayBuffer, control: RTCDataChannel): Promise<void> {
+    const view = new DataView(data); const id = bytesToUuid(new Uint8Array(data, 0, 16));
+    const type = view.getUint8(16); const number = view.getUint32(17); const body = new Uint8Array(data.slice(21));
+    const answer = (status: number, value: unknown) => control.send(JSON.stringify({ type: 'res', id, status, headers: {}, body: value === null ? '' : btoa(JSON.stringify(value)) }));
+    if (data.byteLength > 65_536) throw new Error('a frame is too large');
+    if (type === 1) {
+      const meta = JSON.parse(new TextDecoder().decode(body));
+      if (meta.method !== 'PUT' || !/^\/api\/uploads\/v1\/[a-f0-9]{64}\/chunk$/.test(meta.path) || meta.contentLength > 5 * 1024 * 1024 || this.arriving.size >= 8) { answer(400, { error: 'PART_REFUSED' }); return; }
+      this.arriving.set(id, { meta, next: 1, pieces: [], size: 0 });
+      return;
+    }
+    const part = this.arriving.get(id);
+    if (!part) return;
+    const index = Number(new URLSearchParams(part.meta.query).get('chunkIndex'));
+    if (number !== part.next++) { this.arriving.delete(id); answer(502, null); return; }
+    if (type === 0) { part.pieces.push(body); part.size += body.byteLength; this.onPartPiece(index, part.size); return; }
+    this.arriving.delete(id);
+    if (part.size !== part.meta.contentLength) { this.uploadLog.push(`dropped ${index}`); answer(502, null); return; }
+    const bytes = new Uint8Array(part.size); let at = 0;
+    for (const one of part.pieces) { bytes.set(one, at); at += one.byteLength; }
+    const reply = await this.takePart(part.meta.path, index, new Headers(part.meta.headers), bytes, 'direct');
+    if (reply) answer(reply.status, reply.body);
+  }
+
+  private async takePart(path: string, index: number, headers: Headers, bytes: Uint8Array, way: 'direct' | 'relay') {
+    this.uploadLog.push(`${way} ${index}`);
+    const own = this.partAnswer(index, way);
+    if (own !== undefined) return own;
+    const upload = this.uploads.get(path.split('/')[4]);
+    if (!upload) return { status: 404, body: { error: 'UPLOAD_UNKNOWN' } };
+    if (upload.cancelled) return { status: 409, body: { error: 'UPLOAD_STOPPED' } };
+    if (headers.get('X-Storage-Context') !== this.storageId || headers.get('Authorization') !== 'Bearer synthetic' || headers.get('X-Chunk-Sha256') !== await sha(bytes)) return { status: 400, body: { error: 'INVALID_UPLOAD_REQUEST' } };
+    upload.parts.set(index, bytes);
+    return { status: 200, body: { ...upload.spec, chunkIndex: index } };
+  }
+
+  /** What the relay passes on of an upload. */
+  private async relayUpload(url: URL, init: RequestInit = {}): Promise<Response> {
+    const [, , , , id, what] = url.pathname.split('/'); const method = init.method ?? 'GET';
+    if (what === 'chunk') {
+      const bytes = new Uint8Array(await (init.body as Blob).arrayBuffer());
+      const reply = (await this.takePart(url.pathname, Number(url.searchParams.get('chunkIndex')), new Headers(init.headers), bytes, 'relay'))!;
+      if (reply.status === 0) throw new TypeError('Failed to fetch');
+      return Response.json(reply.body, { status: reply.status });
+    }
+    this.uploadLog.push(`relay ${method === 'DELETE' ? 'cancel' : what ?? id}`);
+    if (id === 'context') return Response.json({ version: 1, nodeId: 'NODE_A', sessionHash: await this.sessionHash(), storageId: this.storageId, expiresAt: Date.now() + 3_600_000, permissions: ['BROWSE', 'UPLOAD'] });
+    if (id === 'init') {
+      const spec = JSON.parse(init.body as string); const uploadId = await sha(new TextEncoder().encode(crypto.randomUUID()));
+      const upload = { spec: { ...spec, uploadId, state: 'UPLOADING', path: [spec.targetPath, spec.filename].filter(Boolean).join('/') }, parts: new Map(), cancelled: false };
+      this.uploads.set(uploadId, upload);
+      return Response.json(upload.spec);
+    }
+    const upload = this.uploads.get(id)!;
+    if (method === 'DELETE') { upload.cancelled = true; return Response.json({ success: true }); }
+    const bytes = new Uint8Array(await new Blob([...Array(upload.spec.totalChunks).keys()].map(index => upload.parts.get(index)! as Uint8Array<ArrayBuffer>)).arrayBuffer());
+    if (await sha(bytes) !== upload.spec.sha256) return Response.json({ error: 'UPLOAD_CONFLICT' }, { status: 409 });
+    return Response.json({ ...upload.spec, state: 'COMPLETED', bytesWritten: bytes.byteLength });
+  }
+
+  private async sessionHash(): Promise<string> {
+    return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('synthetic')))));
+  }
+
+  /** Sends files as the console does, all in one go; how each ended. The console's own controller gets this phone's link. */
+  async send(files: File[], signal?: AbortSignal): Promise<string[]> {
+    const { uploadManager } = await import('../../src/app/lib/upload/UploadManager');
+    const { browserTransportController } = await import('../../src/app/lib/p2p/TransportController');
+    Object.assign(browserTransportController, { getP2PTransport: () => this.transport, isConnecting: () => this.connecting,
+      httpFetch: async (url: string | URL, init?: RequestInit) => this.relay(new URL(String(url), location.href), init) });
+    this.controller = browserTransportController;
+    const shared = {};
+    return Promise.all(files.map(async file => {
+      let end = 'nothing';
+      await uploadManager.enqueue([file], 'Common', 'synthetic', location.origin, { signal, onComplete: () => { end = 'sent'; }, onError: error => { end = error.message; } },
+        { 'X-Node-Id': 'NODE_A' }, undefined, shared).catch(error => { end = `refused: ${error.message}`; });
+      return end;
+    }));
+  }
+
   /** Stop is pressed on the phone. An app that doesn't [tell] the browser just stops sending. */
   pressStop(tell: boolean): void {
     this.refusesRest = true;
@@ -143,6 +250,7 @@ export class DirectPhone {
 
   private async relay(url: URL, init?: RequestInit): Promise<Response> {
     init?.signal?.throwIfAborted();
+    if (url.pathname.startsWith('/api/uploads/')) return this.relayUpload(url, init);
     const range = new Headers(init?.headers).get('Range');
     if (range && this.refusesRest) { this.relayRequests.push({ path: url.pathname + url.search, range }); return new Response(STOPPED, { status: 403, headers: { 'Content-Type': 'application/json' } }); }
     this.relayRequests.push({ path: url.pathname + url.search, range });

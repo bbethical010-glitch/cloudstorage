@@ -202,17 +202,19 @@ internal fun ColumnScope.FileList(all: List<CloudFile>, view: View, acts: Acts, 
 /** The photo itself, small; null while it isn't there, and for everything that has none. */
 @Composable
 private fun small(file: CloudFile, device: DeviceCard?, acts: Acts): ImageBitmap? {
-    // A phone also makes them of its PDFs.
-    val may = !file.isFolder && !file.gone && if (device == null) SmallPictures.can(file.name) else fileTypeClassOf(false, null, file.name) in setOf(FileTypeClass.IMAGE, FileTypeClass.VIDEO, FileTypeClass.PDF)
+    val may = !file.isFolder && !file.gone && if (device == null) SmallPictures.can(file.name) else fileTypeClassOf(false, null, file.name) in setOf(FileTypeClass.IMAGE, FileTypeClass.VIDEO, FileTypeClass.PDF, FileTypeClass.AUDIO)
     if (!may) return null
     val got by produceState<ImageBitmap?>(null, file.path, file.size, file.changedAt, device?.id) { value = acts.small(file, device) }
     return got
 }
 
+/** The top of a page says what it is; of everything else the middle does. */
+private fun coverPart(file: CloudFile) = if (fileTypeClassOf(false, null, file.name) == FileTypeClass.PDF) Alignment.TopCenter else Alignment.Center
+
 @Composable
 private fun SmallTile(file: CloudFile, device: DeviceCard?, acts: Acts) {
     val picture = small(file, device, acts); val shape = RoundedCornerShape(6.dp)
-    if (picture == null) FileTile(file.name, false) else Image(picture, null, Modifier.size(42.dp).clip(shape).border(outlined(), shape), contentScale = ContentScale.Crop, filterQuality = FilterQuality.Medium)
+    if (picture == null) FileTile(file.name, false) else Image(picture, null, Modifier.size(42.dp).clip(shape).border(outlined(), shape), alignment = coverPart(file), contentScale = ContentScale.Crop, filterQuality = FilterQuality.Medium)
 }
 
 @Composable
@@ -221,7 +223,7 @@ private fun PictureCard(file: CloudFile, device: DeviceCard?, acts: Acts, chosen
     val source = remember { MutableInteractionSource() }; val hover by source.collectIsHoveredAsState(); val picture = small(file, device, acts)
     Column(Modifier.padding(bottom = 14.dp).focusLine(source, 8.dp).clip(shape).background(if (chosen == true) c.tintMustard else if (hover) c.surface2 else c.surface).border(outlined(), shape).press(source, enabled = !file.gone, onClick = open)) {
         Box(Modifier.fillMaxWidth().aspectRatio(4f / 3).padding(start = Line, top = Line, end = Line).background(c.surface2), Alignment.Center) {
-            if (picture != null) Image(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.Medium) else FileTile(file.name, false, 56.dp)
+            if (picture != null) Image(picture, null, Modifier.fillMaxSize(), alignment = coverPart(file), contentScale = ContentScale.Crop, filterQuality = FilterQuality.Medium) else FileTile(file.name, false, 56.dp)
             if (chosen != null) Box(Modifier.align(Alignment.TopStart).padding(9.dp)) { Mark(chosen) }
         }
         Box(Modifier.fillMaxWidth().height(Line).background(c.outline))

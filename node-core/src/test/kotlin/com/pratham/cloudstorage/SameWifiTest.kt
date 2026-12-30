@@ -128,6 +128,25 @@ class SameWifiTest {
         assertNull(around[id])
     }
 
+    /** Owner report 2026-12-28: a list asked for its pictures before the device had said that it makes any, and got none for good. */
+    @Test fun picturesComeWithoutAnythingKnownAboutTheDriveBefore() = runBlocking {
+        find()
+        fun storage(makes: Boolean?) = "{\"isReady\":${makes != null},\"mountPoint\":\"Stick\",\"totalBytes\":2,\"freeBytes\":1,\"thumbnails\":${makes == true}}".toByteArray()
+        fun answering(makes: Boolean?) { asked.clear(); answer = { it, call -> if (it.what == "GET /api/storage") call.say(200, storage(makes)) else call.say(200, "small".toByteArray()) } }
+        val cloud = cloud()
+        answering(null); assertNull(cloud.picture("a.jpg", 160)); assertEquals(listOf("GET /api/storage"), asked.map { it.what })
+        answering(true); assertEquals("small", String(cloud.picture("a.jpg", 160)!!)); assertEquals("small", String(cloud.picture("b.jpg", 160)!!))
+        assertEquals(1, asked.count { it.what == "GET /api/storage" }); assertTrue(asked.any { "thumb=160" in it.what })
+        // An older app would send the whole file.
+        answering(false); val old = cloud(); repeat(3) { assertNull(old.picture("a.jpg", 160)) }; assertEquals(listOf("GET /api/storage"), asked.map { it.what })
+    }
+
+    @Test fun onlyAFileThatIsSavedIsCalledATransfer() = runBlocking {
+        find(); answer = { it, call -> call.responseHeaders.add(FILE_VERSION_HEADER, "v1"); call.say(200, "0123456789".toByteArray()) }
+        for (straight in listOf(false, true)) { asked.clear(); cloud().download(path("a.bin"), 10, ByteArrayOutputStream(), counted = false, straight = straight); assertTrue(asked.isNotEmpty() && asked.all { "looking=true" in it.what }, "${asked.map { it.what }}") }
+        asked.clear(); cloud().download(path("a.bin"), 10, ByteArrayOutputStream(), counted = true); assertTrue(asked.isNotEmpty() && asked.none { "looking" in it.what })
+    }
+
     @Test fun aFileComesWholeAndGoesOnOnlineWhenTheWifiEnds() = runBlocking {
         find()
         val file = ByteArray(3_000_000) { (it * 31 % 251).toByte() }

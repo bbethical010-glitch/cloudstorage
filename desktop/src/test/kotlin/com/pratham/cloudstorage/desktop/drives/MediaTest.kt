@@ -47,6 +47,25 @@ class MediaTest {
         assertEquals(1280 to 720, Media.inside(3840, 2160, 1280, 800)); assertEquals(64 to 48, Media.inside(64, 48, 1280, 800)); assertEquals(450 to 800, Media.inside(1080, 1920, 1280, 800))
     }
 
+    /** An MP3 of a few silent moments, with [cover] inside it as music programs write it. */
+    private fun song(cover: ByteArray?): ByteArray {
+        fun size(n: Int) = byteArrayOf((n shr 21 and 127).toByte(), (n shr 14 and 127).toByte(), (n shr 7 and 127).toByte(), (n and 127).toByte())
+        val picture = cover?.let { byteArrayOf(0) + "image/png".toByteArray() + byteArrayOf(0, 3, 0) + it }
+        val frame = picture?.let { "APIC".toByteArray() + size(it.size) + byteArrayOf(0, 0) + it } ?: ByteArray(0)
+        val moment = byteArrayOf(0xFF.toByte(), 0xFB.toByte(), 0x90.toByte(), 0x64) + ByteArray(413)
+        return "ID3".toByteArray() + byteArrayOf(4, 0, 0) + size(frame.size) + frame + (1..40).fold(ByteArray(0)) { all, _ -> all + moment }
+    }
+    @Test fun `a song shows the cover inside it`() = runBlocking {
+        val png = java.io.ByteArrayOutputStream().also { ImageIO.write(java.awt.image.BufferedImage(300, 300, 1), "png", it) }.toByteArray()
+        assertEquals(100, ImageIO.read(Media.cover(file("a.mp3", song(png)), 100).inputStream()).width)
+        assertFailsWith<IOException> { Media.cover(file("plain.mp3", song(null)), 100) }
+        val drive = TestDrive(temporary.newFolder()); drive.check()
+        try {
+            File(drive.mount, "a.mp3").writeBytes(song(png)); File(drive.mount, "plain.mp3").writeBytes(song(null))
+            assertNotNull(drive.storage.root()!!.child("a.mp3")!!.thumbnail(100)); assertEquals(null, drive.storage.root()!!.child("plain.mp3")!!.thumbnail(100))
+        } finally { drive.scope.cancel() }
+    }
+
     @Test fun `a file that isn't what it says opens nothing else`() {
         val other = file("secret.mp4", sample("mp4"))
         for (bytes in listOf("#EXTM3U\n#EXTINF:1,\nfile:$other\n".toByteArray(), "ffconcat version 1.0\nfile '$other'\n".toByteArray(), "no film at all".toByteArray(), ByteArray(0), sample("mp4").copyOf(700))) {

@@ -182,7 +182,7 @@ class OtherDevicesModel(
         val token = store.token(device)
         if (token == null) { connections.remove(device.nodeId); return null }
         val cloud = connect(device.relay, device.nodeId, token)
-        return Connection(device, cloud, OtherDeviceFiles(device.nodeId, device.name, device.pictures, cloud, cacheDir)).also { connections[device.nodeId] = it }
+        return Connection(device, cloud, OtherDeviceFiles(device.nodeId, device.name, cloud, cacheDir)).also { connections[device.nodeId] = it }
     }
     private fun connection(nodeId: String?): Connection? = nodeId?.let(store::get)?.let(::connection)
 

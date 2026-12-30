@@ -23,7 +23,7 @@
     "NO_INTERNET": {
       "level": "nudge",
       "title": "You're offline",
-      "why": "Your laptop can't reach this phone until it's back online. We'll reconnect by ourselves.",
+      "why": "Your cloud can't be reached from other places right now. We'll reconnect by ourselves.",
       "fix": "OPEN_WIFI",
       "weather": "Offline"
     },

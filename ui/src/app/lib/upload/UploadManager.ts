@@ -2,7 +2,8 @@ import { filesToArchiveEntries } from "./tarStream";
 import { consoleFetch } from "../../lib/apiUtils";
 import { canonicalPath, sha256, tokenDigest } from '../offline/OfflineContext';
 import { hashSource } from '../offline/SourceHash';
-import { RELAY_SAFE_UPLOAD_CHUNK_BYTES } from './uploadContract';
+import { browserTransportController } from '../p2p/TransportController';
+import { RELAY_MOST_BYTES, RELAY_SAFE_UPLOAD_CHUNK_BYTES } from './uploadContract';
 import { describeUploadRejection, NODE_NOT_FOUND, readUploadErrorCode } from './uploadErrors';
 
 export type UploadStatus = 'idle' | 'uploading' | 'finalizing' | 'extracting' | 'success' | 'error' | 'partial' | 'cancelled' | 'paused' | 'ambiguous';
@@ -27,6 +28,8 @@ export interface SharedUploadContext {
   context?: Promise<{ headers: Record<string, string>; context: UploadContext }>;
   /** Until when these files wait for a cloud that is connecting again: once for all of them, not once each. */
   reconnectBy?: number;
+  /** Ends when the direct link is there, or won't be soon: waited for once, not for each file. */
+  direct?: Promise<boolean>;
 }
 
 interface UploadContext {
@@ -85,6 +88,23 @@ export interface UploadCallbacks {
   onWaiting?: () => void;
 }
 
+/** Right after sign-in the direct link needs about a second. Files sent then wait for it instead of using the relay. */
+const DIRECT_WAIT_MS = 4_000;
+/** A large file has no other way. */
+const LARGE_DIRECT_WAIT_MS = 15_000;
+
+/** A large file only starts over the direct link: a few of them would use up what the relay may send in a month for everyone. */
+async function readyForLargeUpload(bytes: number, hadLink: boolean, signal?: AbortSignal): Promise<void> {
+  if (bytes <= RELAY_MOST_BYTES) return;
+  // Without any sign of a link this is said at once; one that was there comes back.
+  if (await (hadLink ? browserTransportController.insistOnParts(LARGE_DIRECT_WAIT_MS, signal) : browserTransportController.waitForParts(LARGE_DIRECT_WAIT_MS, signal))) return;
+  const older = browserTransportController.directReady && !browserTransportController.linkTakesParts;
+  console.warn(`[ROUTE] large upload refused: ${older ? 'the app takes no parts over the direct link' : 'no direct link'}`);
+  throw new Error(older
+    ? 'Update Enablit on the phone or computer your cloud runs on to send files larger than 64 MB. Nothing was sent.'
+    : "Files larger than 64 MB need a direct connection to your cloud, and there isn't one right now. Nothing was sent.");
+}
+
 class UploadManager {
   private readonly chunkSize = RELAY_SAFE_UPLOAD_CHUNK_BYTES;
   // Two chunks in flight: on device about half of each sequential chunk cycle was the acknowledgement
@@ -119,6 +139,11 @@ class UploadManager {
     request?: typeof consoleFetch,
     shared?: SharedUploadContext,
   ) {
+    // Said before a long file is read. Anything smaller doesn't wait here, but goes on while the link is being made.
+    const largest = files.reduce((most, file) => Math.max(most, file.size), 0);
+    const once: SharedUploadContext = shared ?? {};
+    const direct = once.direct ??= browserTransportController.waitForParts(DIRECT_WAIT_MS);
+    await readyForLargeUpload(largest, browserTransportController.hasSentDirectly, callbacks.signal);
     const archiveEntries = filesToArchiveEntries(files);
     const rootNames = new Set(
       archiveEntries
@@ -154,6 +179,7 @@ class UploadManager {
       })),
     };
 
+    await direct;
     this.queue.push(batch);
     this.startWaiting();
     await settled;
@@ -333,6 +359,8 @@ class UploadManager {
       if (result.success !== true) throw new Error('Upload cleanup was not confirmed by the host.');
     };
     try {
+      // Reading a large file takes minutes, and the link may be gone since.
+      await readyForLargeUpload(file.size, true, transfer.signal);
       const begin = async () => {
         const init = await send(`${batch.relayBaseUrl.replace(/\/+$/, '')}/api/uploads/v1/init`, {
           method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },

@@ -110,7 +110,7 @@ class AppModel(
     ui: CoroutineDispatcher = Dispatchers.Main,
     private val network: () -> Boolean = ThisComputer::hasNetwork,
     /** The least time each step of waking up stays readable, and "Your cloud is on!" before Home arrives. */
-    private val readMs: Long = 450, private val awakeMs: Long = 1_150, private val giveUpMs: Long = 90_000, times: TellTimes = TellTimes(),
+    private val readMs: Long = 450, private val awakeMs: Long = 1_150, /** How long turning on waits for the internet before it goes on without. */ private val aloneMs: Long = 15_000, times: TellTimes = TellTimes(),
     /** How often it looks whether a check-in is due, and by which clock. */
     private val checkMs: Long = 60_000, private val watchMs: Long = 10_000, private val version: String = Reports.VERSION, private val clock: () -> Long = System::currentTimeMillis,
 ) : Acts {
@@ -151,6 +151,8 @@ class AppModel(
         scope.launch {
             try {
                 val opened = withContext(Dispatchers.IO) {
+                    // Fonts that a PDF doesn't bring along are looked up once, and the list of them is kept with Enablit's own data.
+                    if (System.getProperty("pdfbox.fontcache") == null) System.setProperty("pdfbox.fontcache", mode.folder.toString())
                     // One place for everything that can be damaged or taken: the data, the accounts, the chosen drive.
                     val data = this@AppModel.data ?: ComputerData.open(mode.folder, mode.devicesKey, mode.key).also { this@AppModel.data = it }
                     data.accounts; data.settings
@@ -364,19 +366,22 @@ class AppModel(
         readable(since); view.stage = Stage.Waking(1)
         val connecting = now()
         val slow = scope.launch { delay(SLOW_MS); (view.stage as? Stage.Waking)?.let { view.stage = it.copy(slow = true) } }
-        try {
-            val answer = withTimeoutOrNull(giveUpMs) {
+        val reached = try {
+            val answer = withTimeoutOrNull(aloneMs) {
                 combine(node.state, connected, hosting.state, service) { now, net, drive, service ->
                     // During a pause it goes on as well: files open here, and the rest comes back by itself.
                     when { drive != DriveState.ONLINE -> "drive"; now.tunnel == TunnelStatus.Connected || service == Service.PAUSED -> "on"; !net -> "network"; else -> null }
                 }.first { it != null }
             }
-            if (answer != "on") {
+            // Without internet it stays on: files open here and on the same Wi-Fi, and the tunnel goes on trying. Home says so.
+            if (answer == null) DebugEventLogger.log("TURN_ON_WITHOUT_INTERNET")
+            else if (answer != "on") {
                 node.stop()
                 waking = null
-                if (answer == "network") waitingForInternet = true else if (answer == null) { DebugEventLogger.log("TURN_ON_TIMEOUT"); return giveUp(Trouble.FAILED) }
+                if (answer == "network") waitingForInternet = true
                 return rest()
             }
+            answer != null
         } finally { slow.cancel() }
         readable(connecting); view.stage = Stage.Waking(2)
         val linking = now()
@@ -386,7 +391,7 @@ class AppModel(
         readable(linking)
         // Else Home says what is going on. Whoever is in the app already sees it there, and stays on their page.
         val inside = view.looking
-        if (service.value == Service.OPEN && !inside) { view.stage = Stage.Awake; delay(awakeMs) }
+        if (reached && service.value == Service.OPEN && !inside) { view.stage = Stage.Awake; delay(awakeMs) }
         if (!inside) { view.page = Page.HOME; view.folder = "" }
         view.showMissions = justSetUp || settings?.getBoolean(MISSIONS, false) == true
         if (justSetUp) save { putBoolean(MISSIONS, true) }
@@ -414,7 +419,7 @@ class AppModel(
         // The words name a file or the drive, so only what kind it was goes into the log.
         DebugEventLogger.log("TELL"); try { window.tell(title, line) } catch (failure: Exception) { DebugEventLogger.failure("TELL", failure) }
     }
-    private fun tellFace() = tells.face(view.face.takeIf { view.phase == Phase.ON }, view.drive.name)
+    private fun tellFace() = tells.face(view.face.takeIf { view.phase == Phase.ON }, view.drive.name, wifi = view.onWifi)
     private fun setUpAgain() { view.looking = false; view.askAge = false; wanted = false; waking = null; view.step = SetupStep.WELCOME; view.phase = Phase.SETUP; watchDrivesForSetup() }
 
     override fun turnOff(sure: Boolean) {
@@ -708,8 +713,6 @@ class AppModel(
     }
     override suspend fun look(file: CloudFile, device: DeviceCard?): Shown = try {
         withContext(Dispatchers.IO) {
-            // Fonts that a PDF doesn't bring along are looked up once, and the list of them is kept with Enablit's own data.
-            if (System.getProperty("pdfbox.fontcache") == null) System.setProperty("pdfbox.fontcache", mode.folder.toString())
             val onDrive = if (device == null) node?.drive?.value?.storage?.onThisComputer(CanonicalStoragePath.parse(file.path)) ?: throw java.nio.file.NoSuchFileException("") else null
             Shown.read(file, onDrive) { most ->
                 if (device == null) (node?.drive?.value?.storage?.input(CanonicalStoragePath.parse(file.path)) ?: throw java.nio.file.NoSuchFileException("")).use { if (most == null) it.readBytes() else it.readNBytes(most) }

@@ -73,6 +73,17 @@ class PicturesTest {
         }
     }
 
+    @Test fun `a PDF shows its first page, and one that isn't any shows nothing`() = runBlocking {
+        val drive = TestDrive(temporary.newFolder()); drive.check()
+        try {
+            File(drive.mount, "Tax.pdf").writeBytes(com.pratham.cloudstorage.desktop.app.aPdf(2)); File(drive.mount, "broken.pdf").writeText("%PDF-1.4 and no more"); File(drive.mount, "empty.pdf").createNewFile()
+            val root = drive.storage.root()!!
+            val page = ImageIO.read(ByteArrayInputStream(assertNotNull(root.child("Tax.pdf")!!.thumbnail(320)))); assertEquals(320, page.height); assertTrue(page.width in 240..255, "${page.width}")
+            assertTrue((0 until page.width).any { x -> (0 until page.height).any { y -> page.getRGB(x, y) and 0xff < 0xa0 } }, "it has writing on it")
+            for (name in listOf("broken.pdf", "empty.pdf")) assertNull(root.child(name)!!.thumbnail(320), name)
+        } finally { drive.scope.cancel() }
+    }
+
     @Test fun `the drive's photos have small pictures and stay free to be removed`() = runBlocking {
         val drive = TestDrive(temporary.newFolder()); drive.check()
         try {

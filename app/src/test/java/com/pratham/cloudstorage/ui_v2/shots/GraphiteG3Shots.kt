@@ -30,6 +30,7 @@ import com.pratham.cloudstorage.ui_v2.components.graphite.GNavItem
 import com.pratham.cloudstorage.ui_v2.components.weather.WeatherState
 import com.pratham.cloudstorage.ui_v2.screens.AppTabV2
 import com.pratham.cloudstorage.ui_v2.screens.HomeScreenV2
+import com.pratham.cloudstorage.ui_v2.screens.problemNearby
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -63,6 +64,12 @@ class GraphiteG3Shots {
 
     @Test fun folderMissing() = shot("folder_missing") { StorageDisconnectedScreenV2(onSelectFolder = {}, onRetry = {}, lastKnownLocation = "Docs/Share") }
 
+    @Test fun problemsNearby() = shot("problems_nearby") {
+        Column(Modifier.fillMaxWidth().background(GraphiteTheme.colors.bg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (onWifi in listOf(true, false)) for (kind in listOf(AndroidErrorKind.RELAY_UNREACHABLE, AndroidErrorKind.NO_INTERNET)) ProblemCard(kind.problemNearby(onWifi), AppProblem("Not online", "TEST"))
+        }
+    }
+
     @Composable private fun HomeWithNav(running: Boolean, weather: WeatherState, fontScale: Float = 1f) {
         val d = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale)) {
@@ -73,7 +80,7 @@ class GraphiteG3Shots {
                     folderUri = android.net.Uri.parse("content://x/tree/primary%3ADocs%2FEnablit"),
                     onToggleNode = {}, onSelectFolder = {}, onCopyCode = {}, onShareInvite = { _, _ -> error("nobody is invited here") },
                     onOpenFiles = {}, library = PhoneSamples.library,
-                    modifier = Modifier.height(if (fontScale > 1f) 1500.dp else 818.dp), weather = weather,
+                    modifier = Modifier.height(if (fontScale > 1f) 1500.dp else 818.dp), weather = weather, onWifi = true,
                 )
                 GNavBar(AppTabV2.entries.filter { it.inNavBar }.map { GNavItem(it, it.label, it.icon, if (it == AppTabV2.Transfers) 2 else 0) }, AppTabV2.Host, {})
             }

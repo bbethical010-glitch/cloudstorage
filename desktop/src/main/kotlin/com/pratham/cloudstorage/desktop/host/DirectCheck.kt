@@ -104,5 +104,6 @@ internal class Caller(
     fun answered(sdp: String) = connection.setRemoteDescription(RTCSessionDescription(RTCSdpType.ANSWER, sdp), failed("answer"))
     fun candidate(mid: String, line: Int, sdp: String) = connection.addIceCandidate(RTCIceCandidate(mid, line, sdp))
     fun send(label: String, text: String) = channels.getValue(label).send(RTCDataChannelBuffer(ByteBuffer.wrap(text.toByteArray()), false))
+    fun send(label: String, data: ByteBuffer) = channels.getValue(label).send(RTCDataChannelBuffer(data, true))
     override fun close() { channels.values.forEach { it.close(); it.dispose() }; connection.close(); factory.dispose(); silence.dispose() }
 }

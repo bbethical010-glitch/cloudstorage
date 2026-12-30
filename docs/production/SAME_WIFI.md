@@ -32,6 +32,20 @@ Owner request: two people on the same Wi-Fi connect their devices, on the phone 
 - The phone ties these connections to the Wi-Fi's network: on a Wi-Fi without internet, Android would send them over mobile data.
 - The bytes count as direct in Activity's totals (`DataRoute.DIRECT`).
 
+## Without internet
+
+- The cloud **stays on** when the online service can't be reached. The computer used to turn it off again after 90 seconds, and the Wi-Fi
+  door went with it. Now it waits 15 seconds (`AppModel.aloneMs`), goes on to Home and keeps trying. Only a computer without any network waits.
+- Home says what still works: "Only on your Wi-Fi" when others may find this device, and otherwise that they could, with the way to the switch.
+  On the phone the same is in the notice about the connection (`problemNearby`).
+
+## Looking at a file
+
+- A file that is only looked at is asked for with `looking=true` on `/api/file-content`. The device it is on lists it in its history as opened, and not
+  among its transfers, whichever way it goes. An older app there ignores the mark and still lists it.
+- Small pictures: `OtherCloud.picture` asks the device itself, once for each connection, whether it makes any. An older app would send the whole file.
+- A computer makes them of photos, films, PDFs (`PdfCover`: the first page, up to 40 MB) and songs (the cover inside), as the phone does.
+
 ## Limits
 
 - A browser can't use it: it would not trust the certificate. It is for the apps.

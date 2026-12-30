@@ -327,6 +327,19 @@ class NodeServerOnAComputerTest {
         assertTrue(client.get("/api/storage") { header("X-Session-Token", token) }.json()["thumbnails"].asBoolean)
     }
 
+    /** Owner report 2026-12-28: looking at a file on another device was listed here as a transfer to it. */
+    @Test fun aFileThatIsOnlyLookedAtIsOpenedAndNotTransferred() = computer { token ->
+        TransferManager.clear(); AuditLogger.forget()
+        suspend fun get(more: String, range: String? = null) = client.get("/api/file-content?path=Photos/beach.txt$more") { header("X-Session-Token", token); range?.let { header(HttpHeaders.Range, it) } }
+        val whole = get("&looking=true").bodyAsText()
+        get("&looking=true", "bytes=0-").let { assertEquals(HttpStatusCode.PartialContent, it.status); assertEquals(whole, it.bodyAsText()) }
+        assertEquals(emptyList<TransferItem>(), TransferManager.snapshot.value.items)
+        assertEquals(1, AuditLogger.history.value.count { it.path == "Photos/beach.txt" })
+        assertEquals(whole, get("").bodyAsText())
+        assertEquals(listOf("beach.txt"), TransferManager.snapshot.value.items.map { it.filename })
+        TransferManager.clear(); AuditLogger.forget()
+    }
+
     @Test fun onlySomeoneSignedInLearnsWhatTheOwnerCallsTheDevice() = computer { token ->
         suspend fun name() = client.get("/api/storage") { header("X-Session-Token", token) }.json()["deviceName"]?.asString
         assertEquals(null, name())

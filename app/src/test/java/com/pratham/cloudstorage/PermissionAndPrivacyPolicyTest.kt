@@ -80,9 +80,10 @@ class PermissionAndPrivacyPolicyTest {
             "FOREGROUND_SERVICE permission must be declared",
             content.contains("android.permission.FOREGROUND_SERVICE")
         )
-        assertTrue(
-            "FOREGROUND_SERVICE_DATA_SYNC permission must be declared",
-            content.contains("android.permission.FOREGROUND_SERVICE_DATA_SYNC")
+        // Nothing uses it since 2026-12-29, and Google Play asks for a video of every type that is declared.
+        assertFalse(
+            "FOREGROUND_SERVICE_DATA_SYNC must stay out",
+            content.contains("FOREGROUND_SERVICE_DATA_SYNC") || content.contains("""foregroundServiceType="dataSync"""")
         )
         assertTrue(
             "FOREGROUND_SERVICE_SPECIAL_USE permission must be declared for the always-on node",

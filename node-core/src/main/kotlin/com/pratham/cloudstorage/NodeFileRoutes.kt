@@ -222,8 +222,9 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
             val session = call.storagePrincipal().session
             val reader = session.displayName
             // "bytes=N-": the way a download goes on after its route changed. A player asks like this too, but no download of the same file is under way then.
+            val looking = call.request.queryParameters[LOOKING] == "true"
             val from = if (rangeHeader == null) 0L else Regex("bytes=(\\d+)-").matchEntire(rangeHeader)?.groupValues?.get(1)?.toLongOrNull()
-            val part = if (version == null || from == null || from >= fileSize) null else FilePart(FilePart.of(session.tokenHash, contentPath) + version, from, fileSize)
+            val part = if (looking || version == null || from == null || from >= fileSize) null else FilePart(FilePart.of(session.tokenHash, contentPath) + version, from, fileSize)
             if (part != null && TransferManager.wasStopped(part)) return@get call.respond(HttpStatusCode.Forbidden, mapOf("error" to TransferTracker.STOPPED))
             val goesOn = part != null && TransferManager.continues(part)
             val direct = call.request.headers[LocalForwardingPolicy.DIRECT_REQUEST]
@@ -233,7 +234,7 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
                     AuditLogger.played(contentPath, reader, fileSize)
                 }
                 // The first request of a download that changed its route ended early, so it isn't in the history yet. A player never uses the direct link.
-                if (goesOn || (part != null && direct != null)) AuditLogger.played(contentPath, reader, fileSize)
+                if (goesOn || (direct != null && (part != null || looking))) AuditLogger.played(contentPath, reader, fileSize)
             } else {
                 // respondStreamOrFail sends the type and the length; setting them here too sent them twice, and a
                 // browser reading "14, 14" as the length refused the file.
@@ -258,10 +259,10 @@ fun Route.nodeBrowseRoutes(host: NodeHost) = with(host) {
                         }
                     }
                     // The direct link keeps its own entry in Activity. An empty file has nothing to follow.
-                    if (direct != null || fileSize <= 0) send(this)
+                    if (direct != null || looking || fileSize <= 0) send(this)
                     else sendPart(part ?: FilePart(FilePart.of(session.tokenHash, contentPath) + java.util.UUID.randomUUID(), 0, fileSize), name, HttpStatusCode.OK, this) { send(it) }
                 }
-                AuditLogger.done(AuditAction.FILE_DOWNLOAD, contentPath, reader, fileSize)
+                if (looking) AuditLogger.played(contentPath, reader, fileSize) else AuditLogger.done(AuditAction.FILE_DOWNLOAD, contentPath, reader, fileSize)
             }
         } catch (e: Exception) {
             if (e is StorageNotAnsweringException) throw e
@@ -729,6 +730,9 @@ internal class MoveOutcome(val moved: Int, val stayed: List<Stayed>) {
  * and joins the two parts only if both came from the same version.
  */
 internal const val FILE_VERSION_HEADER = "X-File-Version"
+
+/** Set to "true" on a request for a file that somebody only looks at: it is in the history as opened, and not among the transfers. */
+internal const val LOOKING = "looking"
 
 /** Null when the storage doesn't know when the file changed: then nothing says that two answers belong together. */
 private fun HostNode.version(): String? = lastModified.takeIf { it > 0 }?.let { "$size-$it" }

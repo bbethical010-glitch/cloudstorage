@@ -167,6 +167,8 @@ class View {
     /** Whether that works now: only while the cloud is on. */
     var door by mutableStateOf(SameWifi.Door.SHUT)
     /** What others compare before they sign in here for the first time. */
+    /** Devices on the same Wi-Fi reach this computer now, also without internet. */
+    val onWifi get() = door == SameWifi.Door.OPEN
     val ownCode get() = link?.let(::nodeIdFromUserInput)?.let(WifiIdentity::code)
     /** The reports made here so far, the newest first. */
     var reports by mutableStateOf<List<MadeReport>>(emptyList())
