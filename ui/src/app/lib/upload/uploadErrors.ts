@@ -16,6 +16,11 @@ export const NODE_NOT_FOUND = 'NODE_NOT_FOUND';
 
 const PHONE_GONE = new Set([NODE_NOT_FOUND, 'NODE_DISCONNECTED', 'NODE_UNREACHABLE', 'STREAM_REGISTRATION_LOST']);
 
+/** The cloud can't be reached just now: nobody there has looked at the request, or the answer got lost. */
+export function cloudIsAway(status: number, code: string | undefined): boolean {
+  return status === 502 || status === 504 || PHONE_GONE.has(normalise(code) ?? '');
+}
+
 /** Reads the `error` code from a JSON error body without consuming the caller's response. */
 export async function readUploadErrorCode(response: Response): Promise<string | undefined> {
   try {

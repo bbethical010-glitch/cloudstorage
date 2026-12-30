@@ -12,13 +12,13 @@ The target is not reached yet. Steps 1 and 2 are built and passed on one phone, 
 |---|---|---|
 | 1 | Count the data by route | Built |
 | 2 | Web console: downloads and previews go direct first | Built |
-| 3 | Web console: uploads | Not started |
+| 3 | Web console: uploads | Built; not tried with a phone or between two networks. Files queued while offline still use the relay |
 | 4 | Computers as hosts | Built; not tried between two networks |
 | 5 | The computer app opening another device | Built; not tried between two real computers |
 | 5b | The phone app opening another device | Not started; its way is ready (`DirectWay`), only its WebRTC library must learn to begin a connection |
 | 6 | Share links | Not started |
 
-Until 3, 5b and 6 are done, 99% is out of reach: all of those still use Render.
+Until 5b and 6 are done, 99% is out of reach: all of those still use Render.
 
 ## How a download travels
 
@@ -44,6 +44,21 @@ then saved like any other download. It needs free space for the file twice for a
 **Protecting Render.** A file over 64 MiB must *start* on the direct link; otherwise the person is told. After a break it may *finish*
 over the relay. So one bad connection can still send a large rest through Render; watch the relay's share in the dashboard.
 
+## How an upload travels (step 3)
+
+Only the parts of a verified upload take the direct link. Its beginning (`context`, `init`), end (`complete`, `status`) and cancelling stay on the relay: small, and they keep the rules they had.
+
+1. When the direct link is up, the page greets the app (`handshake` with `"answer": true`, and no piece size, which would change how downloads are sent). An app from 1.0.4 on answers that it takes parts. Nothing had to change in the apps.
+2. Each part (5 MiB, two at a time) goes over the link as in "The computer app opening another device": `P2PTransport.putPart` is the page's `DirectWay.put`.
+3. If the link breaks, or nothing is heard over it for 8 s, the relay takes the same part. The device keeps a part only once, so sending it twice does no harm. The next part tries the link again; after three breaks in a row the parts leave it alone for a minute, and a link that went quiet until something is heard from it.
+4. An upload that sent something directly keeps trying for up to two minutes when the relay doesn't know the cloud either, because the device closes its links when its tunnel drops.
+5. What the device itself refuses (stopped there, not allowed, drive full) is final and isn't sent again over the relay.
+6. Files sent together wait for a link that is being set up once, at most 4 s.
+
+**A file over 64 MiB must start on the link**, as everywhere else; before, the page sent it through Render. This is said before the file is read. If the link was there before, the file waits up to 15 s for it to come back. After a break the rest may go over the relay.
+
+**Still over the relay:** files chosen while the browser was offline (`OfflineReplay`), which have their own way of being sent.
+
 ## Computers (step 4)
 
 The protocol is the phone's own, moved to node-core as `DirectPeers`; each app only brings its WebRTC library behind `DirectEngine`. On a computer that is
@@ -65,7 +80,7 @@ The protocol is the phone's own, moved to node-core as `DirectPeers`; each app o
 - **Link:** made when a device is opened, closed after three minutes without use, one for all files. After it failed it is tried again after 1, 2 and 4 minutes; a file over 64 MiB asks at once. While the relay sends the rest of a file, the link is asked for again and again within these pauses. A link that takes nothing more counts as over at once. Before 1.0.7 the app could be handed the dead link three times within a millisecond and then sent all the rest over the relay. Before 1.0.8 the relay's first word could come too early on a busy device: the offer was lost and the link hung until its 15 seconds were over.
 - **Saving:** as in "How a download travels", with the same limits. One difference: when the link is back, the relay stops at once and the link sends the rest, without the part asked for ahead.
 - **Sending:** the verified upload as before, 5 MiB a part, each with its SHA-256. A part goes over the link; if the link breaks, the same part goes over the relay. The other device keeps a part only once, so nothing is lost or doubled.
-- **Asking first:** the caller says `"answer": true` in its handshake, and only an app that takes parts answers `handshake_ack` with `"parts": true`. Browsers don't ask and get nothing new. An app older than 1.0.4 gets small files over the relay; for large ones the person is told to update it.
+- **Asking first:** the caller says `"answer": true` in its handshake, and only an app that takes parts answers `handshake_ack` with `"parts": true`. The web console asks too since step 3. An app older than 1.0.4 gets small files over the relay; for large ones the person is told to update it.
 - **What the other device accepts:** with `PUT` only `/api/uploads/v1/<id>/chunk`, at most 5 MiB, eight at a time. Everything passes the same sign-in and role checks as over the relay; the link itself gives no rights.
 - **Large files:** over 64 MiB must start on the link, both ways, else the person reads "No direct connection to Laptop". For sending this is said before the file is read. After a break the rest may go over the relay.
 
@@ -80,7 +95,7 @@ The apps reach each other without WebRTC, signalling or internet while both are 
 - **Older apps** don't send `X-File-Version`, so their files use the relay as before.
 - **Thumbnails** and **videos played in the page** still go through the relay: the browser loads them by address.
 - **When the phone's tunnel to the relay drops, the phone closes its direct links too** (`RelayTunnelClient`). A restart of Render
-  therefore interrupts direct downloads. They go on when the relay is back, within the two minutes. Worth changing in step 3.
+  therefore interrupts direct downloads. They go on when the relay is back, within the two minutes. Step 3 left it so; uploads bridge it the same way. Changing it needs the owner's approval (tunnel).
 
 ## One entry in Activity
 
@@ -134,6 +149,8 @@ Steps 1 and 2 were done on 2026-12-28, with the owner's approval.
 **TURN.** Files will now really use the Azure server, and it costs traffic there. The student subscription must not serve a paid product.
 
 ## Tests
+
+`direct-uploads.spec.ts` does for uploads what `direct-downloads.spec.ts` does for downloads, and `DirectDownloadTest` sends a file in the page's frames to a real computer's cloud. On 2026-12-30 the built page in Chrome sent 80 MB to one on the same Mac: 80,005,655 bytes direct, 12,631 over the relay.
 
 `direct-downloads.spec.ts` uses a real WebRTC connection inside one page, with a stand-in for the phone's side. `ComputerNodeTest` checks
 the version, the rest of a file and the counted bytes through the real relay. `DirectDownloadTest` connects a browser's stand-in to a computer's cloud through the real relay and

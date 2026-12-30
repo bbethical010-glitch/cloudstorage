@@ -61,7 +61,6 @@ library versions as `:app`. Both use the package `com.pratham.cloudstorage`.
 | `node-core/.../OtherCloud.kt`, `OtherDeviceStore.kt`, `DeviceTransfers.kt`; `app/.../OtherDevices*.kt`, `FilesPlace.kt`; `desktop/.../app/OtherDevices.kt`, `DevicePage.kt` | Another device's files in the phone and computer apps, over the relay; from a computer the files themselves go direct ([OTHER_DEVICES](docs/production/OTHER_DEVICES.md)) |
 | `node-core/.../Invitation.kt` | The one message that brings someone to another device's files, written and read by both apps. The password is never in it |
 | `node-core/.../DirectPeers.kt`, `DirectWay.kt`, `DirectEngine.kt` | Direct connections: `DirectPeers` answers browsers and other devices, for both kinds of host; `DirectWay` begins one, so far only from a computer. Each app brings its WebRTC library: `app/.../PhoneDirectEngine.kt`, `desktop/.../host/ComputerDirectEngine.kt` ([DIRECT_FIRST](docs/production/DIRECT_FIRST.md)) |
-| `app/.../P2PClientService.kt` | An older client of the phone; the app no longer opens it |
 | `app/.../SyncManager.kt` | WorkManager sync |
 | `app/.../ui_v2/`, `Native*Screen.kt` | Native Compose UI |
 | `app/.../PhoneLibrary.kt`, `ui_v2/files/` | Recent, search, Favorites and Bin on the phone's own screens. One job per tab: [PHONE_LAYOUT](docs/production/PHONE_LAYOUT.md) |
@@ -130,7 +129,7 @@ UI notes:
   `render.yaml` sets it to 1 MiB.
 - On the Render free plan with `RELAY_DATA_DIR=/tmp`, relay state is lost on restart.
   Cold starts take 10–30 s.
-- TURN is optional (`RELAY_REQUIRE_TURN=false`). The console downloads over WebRTC first, with the relay as
+- TURN is optional (`RELAY_REQUIRE_TURN=false`). The console downloads and uploads over WebRTC first, with the relay as
   fallback ([DIRECT_FIRST](docs/production/DIRECT_FIRST.md)). Tried on one phone; TURN is not tested yet.
 - Filenames with spaces are sanitized to underscores.
 - No crash reporting is integrated yet.

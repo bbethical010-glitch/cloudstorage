@@ -71,6 +71,26 @@ interface PendingRequest {
   connectionFailedHandler?: () => void;
 }
 
+/** A part of an upload on its way over the direct link, until the device has answered. */
+interface SentPart {
+  answer(response: P2PResponse): void;
+  fail(error: Error): void;
+  /** How much must have left this browser before the device can answer; unknown until all of it is handed over. */
+  endsAt: number;
+  waitingSince: number;
+}
+/** 64 KiB with the header, as the app sends them; Safari takes less. */
+const PART_FRAME_BYTES = (isSafari ? 16_348 : 65_536) - 21;
+/** No more on its way than the link carries off, so that a cancel takes effect soon. */
+const PART_BUFFER_BYTES = 1024 * 1024;
+const PART_BEAT_MS = 2_000;
+/** As for a download: shorter than a person waits before they wonder. */
+const PART_QUIET_MS = 8_000;
+/** Its drive has to write the part first, and may have to wake up. */
+const PART_ANSWER_MS = 60_000;
+/** An app from before 1.0.4 doesn't answer the greeting; over a slow link the answer takes a while. */
+const GREETING_MS = 5_000;
+
 interface UploadStreamOptions {
   method?: string;
   headers?: Record<string, string>;
@@ -241,6 +261,15 @@ export class P2PTransport {
   /** Files being read over the direct link. Each has its own id, so several run side by side. */
   private directStreams = new Map<string, DirectStream>();
   private linkHeardAt = 0;
+  private sentParts = new Map<string, SentPart>();
+  /** What the app at the other end said it can do. */
+  partsWelcome = false;
+  private greetedAt = 0;
+  /** The link went quiet while a part was being sent. It can take half a minute to say that it is dead. */
+  private partsQuiet = false;
+  private partsHeardAt = 0;
+  private partBytes = 0;
+  private partWatch: ReturnType<typeof setInterval> | null = null;
   private _ready = false;
   private activeReceiver: P2PFileReceiver | null = null;
   // Deferred completion: stores sha256 when download_complete arrives before all bytes
@@ -254,7 +283,22 @@ export class P2PTransport {
     return this._ready && this.controlDc?.readyState === 'open' && this.filesDc?.readyState === 'open';
   }
 
+  /** Whether parts of an upload can go over the direct link now. */
+  get takesParts(): boolean { return this.ready && this.partsWelcome && !this.partsQuiet; }
+  /** Whether the app's word on that may still come. */
+  get awaitsGreeting(): boolean { return this.ready && !this.partsWelcome && Date.now() - this.greetedAt < GREETING_MS; }
+
+  /** Asks what the app at the other end can do. Without a piece size, which would change how it sends files. */
+  private greet(control: RTCDataChannel) {
+    this.greetedAt = Date.now();
+    try { control.send(JSON.stringify({ type: 'handshake', answer: true })); }
+    catch (error) { console.warn('[P2P] The greeting was not sent:', error); }
+  }
+
   attach(controlChannel: RTCDataChannel, filesChannel: RTCDataChannel) {
+    this.loseParts('The direct connection was replaced.');
+    this.partsWelcome = false;
+    this.partsQuiet = false;
     this.controlDc = controlChannel;
     this.filesDc = filesChannel;
 
@@ -271,8 +315,10 @@ export class P2PTransport {
         this.controlDc?.send(JSON.stringify({
           type: 'handshake',
           browser: isSafari ? 'Safari' : 'Other',
-          maxChunkSize: MAX_CHUNK_SIZE
+          maxChunkSize: MAX_CHUNK_SIZE,
+          answer: true
         }));
+        this.greetedAt = Date.now();
       } catch (e) {
         console.error('[P2P] Failed to send MTU handshake', e);
       }
@@ -286,6 +332,7 @@ export class P2PTransport {
       this.pending.clear();
       this.streamedReplies.clear();
       this.loseDirectStreams();
+      if (this.controlDc === controlChannel) this.loseParts('The direct connection closed.');
     });
 
     controlChannel.addEventListener('message', (event: MessageEvent) => {
@@ -301,6 +348,7 @@ export class P2PTransport {
     filesChannel.addEventListener('close', () => {
       console.log('[P2P] Files channel closed');
       this.loseDirectStreams();
+      if (this.filesDc === filesChannel) this.loseParts('The direct connection closed.');
       if (this.activeReceiver) {
         this.activeReceiver.abort(new Error('Files channel closed mid-transfer'));
         this.activeReceiver = null;
@@ -309,6 +357,7 @@ export class P2PTransport {
 
     filesChannel.addEventListener('message', (event: MessageEvent) => {
       if (event.data instanceof ArrayBuffer) {
+        this.partsHeard();
         this.handleFilesBinaryChunk(event.data);
       }
     });
@@ -316,6 +365,8 @@ export class P2PTransport {
     if (controlChannel.readyState === 'open' && filesChannel.readyState === 'open') {
       this._ready = true;
     }
+    // The page attaches once both channels are open, and then no 'open' comes any more.
+    if (controlChannel.readyState === 'open') this.greet(controlChannel);
 
     // Fix 5: Start ping/pong health monitoring
     this.startHealthMonitor();
@@ -589,6 +640,108 @@ export class P2PTransport {
     } finally { signal?.removeEventListener('abort', stop); }
   }
 
+  /**
+   * Sends one part of a verified upload over the direct link and gives the device's answer. Fails with [RouteLostError]
+   * if the link did; the same part can then go another way, because the device keeps each part only once. The app does
+   * the same between two devices (DirectWay.kt, `put`).
+   */
+  async putPart(path: string, headers: Record<string, string>, part: Blob, signal?: AbortSignal | null): Promise<P2PResponse> {
+    signal?.throwIfAborted();
+    const bytes = new Uint8Array(await part.arrayBuffer());
+    signal?.throwIfAborted();
+    const files = this.filesDc;
+    if (!this.takesParts || !files) throw new RouteLostError('There is no direct connection for this part.');
+    const id = crypto.randomUUID();
+    const idBytes = uuidToBytes(id);
+    const [pathname, query] = path.split('?');
+    let answer: P2PResponse | null = null;
+    let failure: Error | null = null;
+    let wake = () => {};
+    const news = () => new Promise<void>(resolve => { wake = resolve; });
+    const sent: SentPart = {
+      answer: response => { answer = response; wake(); },
+      fail: error => { failure ??= error; wake(); },
+      endsAt: Infinity,
+      waitingSince: 0,
+    };
+    let number = 0;
+    let ended = false;
+    const frame = (type: number, data: Uint8Array) => {
+      const packet = new Uint8Array(21 + data.byteLength);
+      packet.set(idBytes);
+      packet[16] = type;
+      new DataView(packet.buffer).setUint32(17, number, false);
+      packet.set(data, 21);
+      try {
+        if (files.readyState !== 'open') throw new Error('closed');
+        files.send(packet);
+      } catch { throw new RouteLostError('The direct connection takes nothing more.'); }
+      number++;
+      this.partBytes += packet.byteLength;
+    };
+    const check = () => { if (failure) throw failure; };
+    const stop = () => sent.fail(signal!.reason);
+    const drained = () => wake();
+    this.sentParts.set(id, sent);
+    this.watchParts();
+    signal?.addEventListener('abort', stop, { once: true });
+    files.addEventListener('bufferedamountlow', drained);
+    try {
+      frame(MSG_TYPE_START, new TextEncoder().encode(JSON.stringify({ method: 'PUT', path: pathname, query: query ?? '', headers, contentLength: bytes.byteLength })));
+      for (let at = 0; at < bytes.byteLength && !answer; at += PART_FRAME_BYTES) {
+        while (files.bufferedAmount > PART_BUFFER_BYTES && !failure && !answer) await news();
+        check();
+        frame(MSG_TYPE_DATA, bytes.subarray(at, at + PART_FRAME_BYTES));
+      }
+      frame(MSG_TYPE_END, new Uint8Array(0));
+      ended = true;
+      sent.endsAt = this.partBytes;
+      sent.waitingSince = Date.now();
+      while (!answer) { check(); await news(); }
+      return answer;
+    } finally {
+      this.sentParts.delete(id);
+      signal?.removeEventListener('abort', stop);
+      files.removeEventListener('bufferedamountlow', drained);
+      // Stopped halfway: the end, too early, makes the device drop what it has of the part. It would keep it otherwise.
+      if (!ended && number > 0) try { frame(MSG_TYPE_END, new Uint8Array(0)); } catch { /* dropped there with the link */ }
+    }
+  }
+
+  private partsHeard() { this.partsHeardAt = Date.now(); this.partsQuiet = false; }
+
+  private loseParts(why: string) {
+    for (const part of [...this.sentParts.values()]) part.fail(new RouteLostError(why));
+  }
+
+  /** While parts are on their way the device is made to answer: a dead link can take half a minute to say so. */
+  private watchParts() {
+    if (this.partWatch) return;
+    const left = () => this.partBytes - (this.filesDc?.bufferedAmount ?? 0);
+    let gone = left();
+    let ticked = Date.now();
+    this.partsHeardAt = ticked;
+    this.partWatch = setInterval(() => {
+      if (this.sentParts.size === 0) { clearInterval(this.partWatch!); this.partWatch = null; return; }
+      const now = Date.now();
+      // On a slow line the device's word waits behind a part. But the line only takes more once what came before arrived.
+      // After a sleep, or in a page the browser slowed down, the device first gets a chance to answer.
+      if (left() > gone || now - ticked > 2 * PART_BEAT_MS) { gone = Math.max(gone, left()); this.partsHeardAt = now; }
+      ticked = now;
+      if (now - this.partsHeardAt > PART_QUIET_MS) {
+        this.partsQuiet = true;
+        this.loseParts('The direct connection went quiet.');
+        return;
+      }
+      for (const part of [...this.sentParts.values()]) {
+        if (gone < part.endsAt) part.waitingSince = now;
+        else if (now - part.waitingSince > PART_ANSWER_MS) part.fail(new RouteLostError('The device did not answer for this part.'));
+      }
+      try { this.controlDc?.send(JSON.stringify({ type: 'heartbeat', ts: now })); }
+      catch { this.loseParts('The direct connection closed.'); }
+    }, PART_BEAT_MS);
+  }
+
   private loseDirectStreams() {
     for (const stream of [...this.directStreams.values()]) stream.fail(new RouteLostError('The direct connection closed.'), false);
     this.directStreams.clear();
@@ -643,6 +796,14 @@ export class P2PTransport {
   private handleControlTextMessage(text: string) {
     try {
       const msg = JSON.parse(text);
+      this.partsHeard();
+
+      if (msg.type === 'handshake_ack') { this.partsWelcome = msg.parts === true; return; }
+      const part = msg.type === 'res' ? this.sentParts.get(msg.id) : undefined;
+      if (part) {
+        part.answer(createP2PResponse(msg.status || 502, { 'Content-Type': 'application/json' }, msg.body ? base64ToUint8Array(msg.body) : new Uint8Array(0)));
+        return;
+      }
 
       if (msg.type === 'push') {
         window.dispatchEvent(new CustomEvent('p2p-push', { detail: msg }));
@@ -938,6 +1099,7 @@ export class P2PTransport {
     this.pendingCompletion = null;
     this.streamedReplies.clear();
     this.loseDirectStreams();
+    this.loseParts('The direct connection was closed.');
     this.stopHealthMonitor();
     if (this.controlDc) {
       this.controlDc.close();

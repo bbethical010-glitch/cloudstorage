@@ -2,7 +2,10 @@ import { useWebRTCStore } from '../../stores/useWebRTCStore';
 import type { P2PResponse } from './RelayTransport';
 import type { P2PTransport } from '../../hooks/p2pTransport';
 import { getVaultKey, decryptVaultFile } from '../crypto';
+import { RouteLostError } from './directStream';
 import { openFileDownload, responseSource } from './fileDownload';
+import { UPLOAD_PART_PATH } from '../upload/uploadContract';
+import { cloudIsAway, readUploadErrorCode } from '../upload/uploadErrors';
 
 export type BrowserTransportMode = 'p2p' | 'relay' | 'offline' | 'unknown';
 export type BrowserTransportListener = (mode: BrowserTransportMode) => void;
@@ -16,7 +19,7 @@ export class AmbiguousMutationError extends Error {
   }
 }
 
-type P2PTransportLike = Pick<P2PTransport, 'ready' | 'fetch' | 'downloadFile'> & Partial<Pick<P2PTransport, 'openStream'>>;
+type P2PTransportLike = Pick<P2PTransport, 'ready' | 'fetch' | 'downloadFile'> & Partial<Pick<P2PTransport, 'openStream' | 'putPart' | 'takesParts' | 'partsWelcome' | 'awaitsGreeting'>>;
 
 export interface BrowserTransportControllerOptions {
   getP2PTransport?: () => P2PTransportLike | null;
@@ -46,6 +49,13 @@ const FILE_QUIET_MS = 8_000;
 const CONNECT_WAIT_MS = 4_000;
 const CONNECTING = ['connecting', 'signaling', 'ice-gathering', 'dc-opening'];
 const FOLDER_QUIET_MS = 30_000;
+/** Losses in a row before parts of uploads leave the direct link alone for a while. */
+const PART_LOSSES = 3;
+const PART_REST_MS = 60_000;
+/** Several parts share the link, and lose it together. That is one loss. */
+const ONE_LOSS_MS = 2_000;
+/** How long a part is tried again after the direct link broke, as for downloads: a new relay needs up to 90 s to know the cloud. */
+const PART_GIVE_UP_MS = 120_000;
 
 const CONTROL_EXCLUSIONS = [
   '/api/file-content',
@@ -129,6 +139,11 @@ export class BrowserTransportController {
   private generation = 0;
   /** Set once the phone's app turned out to be too old for files over the direct link. */
   private olderPhone = false;
+  /** Uploads that sent something over the direct link. They must not notice when it breaks. */
+  private readonly directUploads = new Set<string>();
+  private partLosses = 0;
+  private partsRestUntil = 0;
+  private partLostAt = 0;
 
   constructor(options: BrowserTransportControllerOptions = {}) {
     this.getP2PTransport = options.getP2PTransport || (() => useWebRTCStore.getState().transport);
@@ -150,6 +165,8 @@ export class BrowserTransportController {
   reset(): void {
     this.generation += 1;
     this.olderPhone = false;
+    this.partLosses = 0;
+    this.partsRestUntil = 0;
     this.publish('unknown');
   }
 
@@ -169,6 +186,9 @@ export class BrowserTransportController {
     const method = (options.method || 'GET').toUpperCase();
     const sameOrigin = !globalThis.location || parsed.origin === globalThis.location.origin;
     if (sameOrigin && isFileRead(parsed, method, options)) return this.openFile(url, parsed, options);
+    if (sameOrigin && method === 'PUT' && !options.bypassP2P && options.body instanceof Blob && UPLOAD_PART_PATH.test(parsed.pathname)) {
+      return this.sendPart(url, parsed, options, options.body);
+    }
     const p2p = this.getP2PTransport();
     const eligible = !options.bypassP2P && sameOrigin && isP2PControlPath(parsed.pathname) && !!p2p?.ready;
 
@@ -197,7 +217,8 @@ export class BrowserTransportController {
 
     try {
       const response = await whenPhoneIsFree(() => this.httpFetch(url, options), options);
-      this.publish('relay', operationGeneration);
+      // An upload begins and ends over the relay; the sidebar tells how its bytes go.
+      if (!(parsed.pathname.startsWith('/api/uploads/') && this.takesParts)) this.publish('relay', operationGeneration);
       return response;
     } catch (error) {
       // A request the caller aborted (refresh, cancel, session change) says nothing about whether the
@@ -222,6 +243,109 @@ export class BrowserTransportController {
       await new Promise(resolve => setTimeout(resolve, 50));
     }
     return this.directReady;
+  }
+
+  /** Whether a part of an upload would go over the direct link now. */
+  get takesParts(): boolean { return this.linkOpenForParts && Date.now() >= this.partsRestUntil; }
+
+  private get linkOpenForParts(): boolean {
+    const p2p = this.getP2PTransport();
+    return !!p2p?.putPart && p2p.takesParts === true;
+  }
+
+  /** Whether this page has sent files directly: then a missing link is a gap, and it comes back. */
+  get hasSentDirectly(): boolean { return this.directUploads.size > 0; }
+
+  /** Whether the app at the other end takes parts at all; false for an app from before 1.0.4. */
+  get linkTakesParts(): boolean { return this.getP2PTransport()?.partsWelcome === true; }
+
+  /** As [waitForDirect], and for the app's word that it takes parts of uploads. */
+  async waitForParts(ms: number, signal?: AbortSignal | null): Promise<boolean> {
+    const until = Date.now() + ms;
+    await this.waitForDirect(ms, signal);
+    while (!this.takesParts && this.getP2PTransport()?.awaitsGreeting && Date.now() < until) {
+      signal?.throwIfAborted();
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    return this.takesParts;
+  }
+
+  /**
+   * For a large file, which has no other way: waits even if nobody is making a link just now (after a break that begins
+   * a second or more later), and doesn't leave the link alone because of earlier losses.
+   */
+  async insistOnParts(ms: number, signal?: AbortSignal | null): Promise<boolean> {
+    const until = Date.now() + ms;
+    while (!this.linkOpenForParts && Date.now() < until) {
+      signal?.throwIfAborted();
+      const p2p = this.getP2PTransport();
+      if (p2p?.ready && !p2p.partsWelcome && !p2p.awaitsGreeting) return false; // An older app.
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    if (!this.linkOpenForParts) return false;
+    this.partsRestUntil = 0;
+    return true;
+  }
+
+  /**
+   * One part of an upload: over the direct link, and if that fails the same part over the relay. The device keeps each
+   * part only once, by its number and hash, so sending it twice does no harm. The next part tries the direct link again.
+   */
+  private async sendPart(url: string | URL, parsed: URL, options: ControllerFetchOptions, part: Blob): Promise<Response> {
+    const generation = this.generation;
+    const { signal } = options;
+    const upload = parsed.pathname;
+    const until = Date.now() + PART_GIVE_UP_MS;
+    for (let attempt = 0; ; attempt++) {
+      if (this.takesParts) {
+        this.directUploads.add(upload);
+        try {
+          const answer = await this.getP2PTransport()!.putPart!(toP2PPath(parsed), Object.fromEntries(new Headers(options.headers).entries()), part, signal);
+          const response = await toResponse(answer);
+          // The link's own refusals, not the cloud's: too many parts at once, or the part didn't arrive whole.
+          if (response.status !== 502 && !(response.status === 400 && await readUploadErrorCode(response) === 'PART_REFUSED')) {
+            this.partLosses = 0;
+            this.publish('p2p', generation);
+            return response;
+          }
+          this.partLost(`answered ${response.status}`);
+        } catch (error) {
+          signal?.throwIfAborted();
+          if (!(error instanceof RouteLostError)) throw error;
+          this.partLost(error.message);
+        }
+      }
+      const repair = this.directUploads.has(upload) && Date.now() < until;
+      try {
+        const response = await whenPhoneIsFree(() => this.httpFetch(url, options), options);
+        if (!repair || !cloudIsAway(response.status, await readUploadErrorCode(response))) {
+          this.publish('relay', generation);
+          return response;
+        }
+        console.warn(`[ROUTE] upload part: the relay answered ${response.status}, trying again`);
+      } catch (error) {
+        const aborted = signal?.aborted || (error instanceof DOMException && error.name === 'AbortError');
+        if (aborted || !repair || !(error instanceof TypeError)) {
+          if (!aborted) this.publish('offline', generation);
+          throw error;
+        }
+        console.warn('[ROUTE] upload part: the relay can’t be reached, trying again');
+      }
+      await new Promise<void>(resolve => {
+        const done = () => { clearTimeout(timer); signal?.removeEventListener('abort', done); resolve(); };
+        const timer = setTimeout(done, Math.min(5_000, 250 * 2 ** attempt));
+        signal?.addEventListener('abort', done, { once: true });
+      });
+      signal?.throwIfAborted();
+    }
+  }
+
+  private partLost(why: string): void {
+    console.warn(`[ROUTE] upload part: the direct link failed (${why}), the relay takes it`);
+    const now = Date.now();
+    if (now - this.partLostAt < ONE_LOSS_MS) return;
+    this.partLostAt = now;
+    if (++this.partLosses >= PART_LOSSES) this.partsRestUntil = Date.now() + PART_REST_MS;
   }
 
   private async openFile(url: string | URL, parsed: URL, { directOnly, size, bypassP2P: _bypass, ...options }: ControllerFetchOptions): Promise<Response> {
