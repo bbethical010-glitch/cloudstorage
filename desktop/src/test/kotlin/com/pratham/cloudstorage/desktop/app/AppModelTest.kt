@@ -94,11 +94,11 @@ class AppModelTest {
     }
 
     private fun relay() = LocalRelay(temporary.root).also { closing += it::close }.url
-    private fun model(relay: String, secret: SecretSlot? = null, ejector: EjectResult = EjectResult.SAFE_TO_UNPLUG, giveUp: Long = 60_000, control: String? = null, version: String = "from source", atLogin: Boolean = false): AppModel {
+    private fun model(relay: String, secret: SecretSlot? = null, ejector: EjectResult = EjectResult.SAFE_TO_UNPLUG, alone: Long = 60_000, control: String? = null, version: String = "from source", atLogin: Boolean = false): AppModel {
         stick.mkdirs().let { File(stick, "Photos").mkdirs(); File(stick, "Photos/beach.jpg").writeText("sun"); File(stick, "note.txt").writeText("hello") }
         val usual = AppMode.practice(File(temporary.root, "practice"), relay)
         val mode = AppMode(true, usual.folder, secret?.let { { _: Path -> it } } ?: usual.key, relay, usual.drives, { ejector }, null, control, usual.devicesKey, usual.downloads, { asked++; owner() })
-        return AppModel(mode, window, ui.asCoroutineDispatcher(), { network }, readMs = 0, awakeMs = 50, giveUpMs = giveUp, times = TellTimes(longMs = 0, quietMs = 200, goneMs = 300), checkMs = 100, version = version, clock = { System.currentTimeMillis() + later }).also { closing += it::shutDown; it.on { open(atLogin) } }
+        return AppModel(mode, window, ui.asCoroutineDispatcher(), { network }, readMs = 0, awakeMs = 50, aloneMs = alone, times = TellTimes(longMs = 0, quietMs = 200, goneMs = 300), checkMs = 100, version = version, clock = { System.currentTimeMillis() + later }).also { closing += it::shutDown; it.on { open(atLogin) } }
     }
     private fun <T> AppModel.on(work: AppModel.() -> T): T = ui.submit<T> { work() }.get()
     private fun AppModel.waitFor(what: String, seconds: Long = 40, done: View.() -> Boolean) {
@@ -217,7 +217,7 @@ class AppModelTest {
         assertEquals(900, assertIs<Shown.Photo>(look("lake.png")).picture.width); assertEquals(listOf("hello"), assertIs<Shown.Text>(look("note.txt")).lines)
         assertIs<Shown.Pages>(look("Tax.pdf")).pdf.use { assertEquals(2, it.count); assertTrue(assertNotNull(it.page(1, 400)).width in 398..402); it.close(); assertNull(it.page(0, 400)) }
         assertFalse("beach" in assertIs<Shown.Not>(look("beach.jpg")).problem.let { it.title + it.code })
-        assertEquals(320, assertNotNull(runBlocking { app.small(seen.files[0], null) }).width); assertNull(runBlocking { app.small(seen.files[3], null) })
+        assertEquals(320, assertNotNull(runBlocking { app.small(seen.files[0], null) }).width); assertNull(runBlocking { app.small(seen.files[3], null) }); assertNotNull(runBlocking { app.small(seen.files[2], null) })
 
         // Favorites follow a file that is renamed or moved, and say when it is gone.
         app.on { favorite(seen.files[0], true) }; app.waitFor("the favorite") { favorites == setOf("Photos/lake.png") }
@@ -242,6 +242,12 @@ class AppModelTest {
         app.on { go(Page.FILES); openFolder("Photos") }; app.waitFor("the photos") { files.orNull?.files?.any { it.name == "beach.jpg" } == true }
         app.on { open(view.files.orNull!!.files.first { it.name == "beach.jpg" }, view.files.orNull!!.files, null) }; Files.move(stick.toPath(), away.toPath()); app.waitFor("it to close") { !driveHere && ask == null }
         Files.move(away.toPath(), stick.toPath()); val where = names(); assertTrue(where == null || "beach.jpg" in where)
+    }
+
+    @Test fun `a small picture that wasn't there is asked for again`() = runBlocking {
+        val images = SmallImages(); val png = ByteArrayOutputStream().also { ImageIO.write(BufferedImage(9, 6, BufferedImage.TYPE_INT_RGB), "png", it) }.toByteArray(); var asked = 0
+        assertNull(images.of("a") { asked++; null }); assertNull(images.of("a") { asked++; throw java.io.IOException("away") })
+        repeat(2) { assertEquals(9, images.of("a") { asked++; png }!!.width) }; assertEquals(3, asked)
     }
 
     @Test fun `the check of the installed app draws a photo and a PDF`() = assertTrue("pdf=300x" in LookCheck.run(), LookCheck.run())
@@ -270,7 +276,8 @@ class AppModelTest {
         tells.moving(listOf(item("e", TransferStatus.ACTIVE))); tells.moving(listOf(item("e", TransferStatus.FAILED))); delay(60); assertEquals(listOf("A file didn’t finish: Open Enablit to see what to do."), said); said.clear()
         // The connection may be away for a moment.
         tells.face(Face.RECONNECTING, "Stick"); tells.face(Face.ON, "Stick"); delay(60); assertEquals(emptyList(), said)
-        tells.face(Face.NO_INTERNET, "Stick"); delay(60); tells.face(Face.RECONNECTING, "Stick"); delay(60); tells.face(null, "Stick"); tells.face(Face.ON, "Stick"); assertEquals(1, said.size)
+        tells.face(Face.NO_INTERNET, "Stick"); delay(60); tells.face(Face.RECONNECTING, "Stick"); delay(60); tells.face(null, "Stick"); tells.face(Face.ON, "Stick"); assertEquals(1, said.size); said.clear()
+        tells.face(Face.RECONNECTING, "Stick", wifi = true); delay(60); assertEquals(listOf("Your cloud works on this Wi-Fi only: It can’t reach the internet and keeps trying. Devices on the same Wi-Fi can still use it."), said)
         scope.cancel()
     }
 
@@ -346,10 +353,13 @@ class AppModelTest {
         app.on { turnOff() }; assertEquals(Stage.Resting, app.view.stage); network = true; Thread.sleep(4_000); assertEquals(Phase.OFF, app.view.phase)
     }
 
-    @Test fun `a relay that never answers ends in something to try again and report`() {
-        val app = model("http://127.0.0.1:1", giveUp = 1_500); app.setUp(); app.on { turnOn() }
-        app.waitFor("the storm") { stage == Stage.DidNotWork }
-        app.on { turnOn(); turnOff() }; assertEquals(Stage.Ready, app.view.stage); Thread.sleep(2_500); assertEquals(Stage.Ready, app.view.stage)
+    @Test fun `a relay that never answers leaves the cloud on, for this computer and its Wi-Fi`() {
+        val app = model("http://127.0.0.1:1", alone = 1_500); app.setUp(); app.on { turnOn() }
+        app.waitFor("Home") { phase == Phase.ON && face == Face.RECONNECTING }; assertNotEquals(Stage.Awake, app.view.stage) // It never said that it is online.
+        app.on { go(Page.FILES) }; app.waitFor("the files") { files is Loaded.Here }
+        Thread.sleep(2_500); assertEquals(Phase.ON to Face.RECONNECTING, app.on { view.phase to view.face }); assertTrue(app.view.files is Loaded.Here)
+        app.on { turnOff() }; assertEquals(Stage.Resting, app.view.stage)
+        app.on { turnOn(); turnOff() }; Thread.sleep(2_500); assertEquals(Phase.OFF to Stage.Resting, app.on { view.phase to view.stage })
     }
 
     @Test fun `a break for everyone, a note and a block are said, and end by themselves`() {

@@ -50,7 +50,8 @@ internal fun rememberFilePicture(place: FilesPlace?, document: NativeDocument, p
     val context = LocalContext.current.applicationContext
     val key = "${place.key}|${document.id}|${document.modified}|${document.size}|$pixels"
     var picture by remember(key) { mutableStateOf(pictures.get(key)) }
-    LaunchedEffect(key) {
+    // A new sign-in or connection gets to try again what the one before couldn't.
+    LaunchedEffect(key, place) {
         if (picture != null) return@LaunchedEffect
         delay(60) // A fast scroll passes many files; only the ones it stops at are drawn.
         picture = withContext(drawing) {

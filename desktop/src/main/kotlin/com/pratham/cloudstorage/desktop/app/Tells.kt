@@ -46,7 +46,7 @@ internal class Tells(private val scope: CoroutineScope, private val now: () -> L
     private var stopped = false; private var waiting: Job? = null; private var wasAway = false
 
     /** [face]: null while the cloud is off, which the owner knows. */
-    fun face(face: Face?, drive: String) {
+    fun face(face: Face?, drive: String, wifi: Boolean = false) {
         val away = face == Face.RECONNECTING || face == Face.NO_INTERNET
         // Between "no internet" and "trying again" the time goes on.
         if (away && wasAway && waiting != null) return
@@ -59,10 +59,10 @@ internal class Tells(private val scope: CoroutineScope, private val now: () -> L
             Face.FOLDER_GONE -> "The folder you chose isn’t there any more."
             Face.NOT_ALLOWED -> "Enablit may not read $drive any more. Open Enablit to see what to do."
             Face.NO_INTERNET -> "This computer isn’t online. It goes on by itself when it is."
-            Face.RECONNECTING -> "It can’t reach the internet. It keeps trying by itself."
+            Face.RECONNECTING -> if (wifi) "It can’t reach the internet and keeps trying. Devices on the same Wi-Fi can still use it." else "It can’t reach the internet. It keeps trying by itself."
             Face.PAUSED -> "Enablit has a break for everyone right now. It goes on by itself."
             else -> "Open Enablit to see why."
         }
-        waiting = scope.launch { if (away) delay(times.goneMs); stopped = true; tell("Your cloud can’t be reached", line) }
+        waiting = scope.launch { if (away) delay(times.goneMs); stopped = true; tell(if (wifi && face == Face.RECONNECTING) "Your cloud works on this Wi-Fi only" else "Your cloud can’t be reached", line) }
     }
 }

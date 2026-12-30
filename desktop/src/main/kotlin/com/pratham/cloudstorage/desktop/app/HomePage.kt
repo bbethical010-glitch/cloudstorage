@@ -83,17 +83,20 @@ private fun Hero(view: View, acts: Acts, modifier: Modifier) {
     val shape = RoundedCornerShape(8.dp)
     val fill = when (face) { Face.ON, Face.MOVING -> c.tintBlue; Face.DRIVE_AWAY, Face.FOLDER_GONE, Face.NOT_ALLOWED, Face.BLOCKED -> c.tintRed; Face.OFF -> if (view.stage.problem == null) c.tintViolet else c.tintRed; else -> c.surface3 }
     val computer = if (view.mac) "Your Mac" else "Windows"
+    // They could, but the owner has not allowed it yet.
+    val offerWifi = (face == Face.RECONNECTING || face == Face.NO_INTERNET) && !view.onWifi && view.far.near != null
     val (title, line) = when (face) {
         Face.ON -> "Your cloud is on" to "Open your drive on any phone or computer."
         Face.MOVING -> "Your cloud is on" to when (view.movingFiles) { 0 -> "Open your drive on any phone or computer."; 1 -> "1 file is on its way."; else -> "${view.movingFiles} files are on their way." }
-        Face.RECONNECTING -> "Reconnecting…" to "Your cloud comes back by itself. Your files still open on this computer."
-        Face.NO_INTERNET -> "Waiting for internet" to "Your cloud comes back when your internet does. Your files still open on this computer."
+        Face.RECONNECTING -> if (view.onWifi) "Only on your Wi-Fi" to "Enablit can’t reach the internet and keeps trying. Devices on the same Wi-Fi can still open your files and send you some."
+            else "Reconnecting…" to "Your cloud comes back by itself. Your files still open on this computer" + if (offerWifi) ", and on the same Wi-Fi if you allow it." else "."
+        Face.NO_INTERNET -> "Waiting for internet" to "Your files still open on this computer." + if (view.far.near == null) " Your cloud comes back when your internet does." else " To share them with devices next to you, any Wi-Fi will do, even one without internet."
         Face.DRIVE_AWAY -> "Can’t find your drive" to "Plug it back in and it goes online by itself."
         Face.FOLDER_GONE -> "Can’t find your folder" to "Put it back where it was and it goes online by itself."
         Face.REMOVED -> "You can unplug it now" to "Plug it in again and your cloud comes back by itself."
         Face.ALMOST_REMOVED -> "One more step" to "Everything is saved. Click the USB icon next to the clock, choose ${view.drive.name}, then unplug it."
         Face.NOT_ALLOWED -> "Needs your help" to "$computer isn’t letting Enablit use the drive." + if (view.mac) " Allow “Removable Volumes”." else " Allow it in your settings."
-        Face.PAUSED -> "Taking a short break" to "We’re fixing something at Enablit. Your cloud comes back by itself. Your files still open on this computer."
+        Face.PAUSED -> "Taking a short break" to "We’re fixing something at Enablit. Your cloud comes back by itself. Your files still open on this computer" + if (view.onWifi) " and on the same Wi-Fi." else "."
         Face.OFF -> lookOf(view.stage, view).let { it.title to it.line }
         Face.BLOCKED -> "This computer can’t go online" to "Enablit has stopped it. Your files are safe on your drive. If you think this is a mistake, tell us."
     }
@@ -107,6 +110,7 @@ private fun Hero(view: View, acts: Acts, modifier: Modifier) {
             else if (face == Face.OFF) WhileOff(view, acts, drive = false, centered = false, Modifier.padding(top = 10.dp))
             else if (face != Face.ALMOST_REMOVED && face != Face.PAUSED) Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                 if (face == Face.NOT_ALLOWED) Btn("Open settings", acts::allowInSystem, kind = BtnKind.PRIMARY)
+                if (offerWifi) Btn("Use Wi-Fi", { acts.go(Page.SHARING) }, icon = Lucide.Wifi)
                 if (face == Face.REMOVED) Btn("Use another drive", { acts.ask(Ask.AnotherDrive) })
                 else ReportLink(acts, AppProblem(title.replace("’", "'"), "HOME_$face", screen = "home"))
             }

@@ -60,7 +60,7 @@ class TooLargeToShow : IOException("Too large to show")
  * Another device's files. Photos and PDFs are fetched whole into a bounded cache before they are shown; songs and videos
  * play as they arrive, and of a text only its beginning is fetched.
  */
-class OtherDeviceFiles(val nodeId: String, override val device: String, private val pictures: Boolean, private val cloud: OtherCloud, cacheDir: File) : FilesPlace {
+class OtherDeviceFiles(val nodeId: String, override val device: String, private val cloud: OtherCloud, cacheDir: File) : FilesPlace {
     override val key get() = "device:$nodeId"
     private val folder = folder(cacheDir, nodeId)
     private val fetching = ConcurrentHashMap<String, Mutex>()
@@ -68,7 +68,6 @@ class OtherDeviceFiles(val nodeId: String, override val device: String, private 
     @Volatile private var pictureFailed = false
 
     override suspend fun picture(context: Context, document: NativeDocument, pixels: Int): ByteArray? {
-        if (!pictures) return null
         return try { pictureTurns.withPermit { cloud.picture(document.id, pixels.coerceIn(64, 640)) } }
         catch (problem: OtherCloudProblem) {
             // Once is enough to know: a folder has hundreds of them.

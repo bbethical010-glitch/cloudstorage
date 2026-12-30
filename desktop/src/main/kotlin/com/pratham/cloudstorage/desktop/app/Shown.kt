@@ -127,12 +127,12 @@ class PdfPages(bytes: ByteArray) : Closeable {
 
 /** The small pictures on the screen. A few are fetched at a time, those looked at last stay. */
 internal class SmallImages {
-    private val kept = object : LinkedHashMap<String, ImageBitmap?>(64, .75f, true) { override fun removeEldestEntry(eldest: Map.Entry<String, ImageBitmap?>) = size > 300 }
+    private val kept = object : LinkedHashMap<String, ImageBitmap>(64, .75f, true) { override fun removeEldestEntry(eldest: Map.Entry<String, ImageBitmap>) = size > 300 }
     private val turns = Semaphore(3)
     suspend fun of(key: String, fetch: suspend () -> ByteArray?): ImageBitmap? {
-        synchronized(kept) { if (key in kept) return kept[key] }
+        synchronized(kept) { kept[key] }?.let { return it }
         return try {
-            turns.withPermit { withContext(Dispatchers.IO) { fetch()?.let { Image.makeFromEncoded(it).toComposeImageBitmap() } } }.also { synchronized(kept) { kept[key] = it } }
+            turns.withPermit { withContext(Dispatchers.IO) { fetch()?.let { Image.makeFromEncoded(it).toComposeImageBitmap() } } }.also { if (it != null) synchronized(kept) { kept[key] = it } } // None now may be there later: the drive or the device was not ready.
         } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { DebugEventLogger.failure("SMALL_PICTURE", failure); null } // Its icon stays.
     }
     companion object { const val PIXELS = 320 }

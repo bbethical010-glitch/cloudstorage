@@ -1,6 +1,7 @@
 package com.pratham.cloudstorage.ui_v2.screens
 
 import com.pratham.cloudstorage.AppProblem
+import com.pratham.cloudstorage.ui_v2.copy.ProblemCopy
 import com.pratham.cloudstorage.ui_v2.copy.problem
 import com.pratham.cloudstorage.ui_v2.copy.NoticeKind
 import com.pratham.cloudstorage.ui_v2.components.FixCallbacks
@@ -38,6 +39,15 @@ import com.pratham.cloudstorage.AndroidErrorKind
 import com.pratham.cloudstorage.RelayDiagnostics
 import com.pratham.cloudstorage.ServerService
 
+/** Why the link doesn't work, and what still does. [onWifi]: its owner lets others on the same Wi-Fi reach this phone. */
+internal fun AndroidErrorKind.problemNearby(onWifi: Boolean): ProblemCopy = problem().let {
+    it.copy(why = it.why + when {
+        !onWifi -> " Your cloud also works on the same Wi-Fi, without internet: tap Same Wi-Fi below."
+        this == AndroidErrorKind.NO_INTERNET -> " For devices next to you any Wi-Fi will do, even one without internet."
+        else -> " Devices on the same Wi-Fi can still open your files and send you some."
+    })
+}
+
 /** Why your link is not working right now, or null while connected or stopped. */
 @Composable
 internal fun rememberConnectionIssue(isNodeRunning: Boolean): AndroidErrorKind? {
@@ -52,12 +62,13 @@ internal fun rememberConnectionIssue(isNodeRunning: Boolean): AndroidErrorKind? 
     )
 }
 
+/** [onWifi]: whether others on the same Wi-Fi can reach this phone; null where nothing is said about it. */
 @Composable
-internal fun RelayIssueCardV2(issue: AndroidErrorKind, modifier: Modifier = Modifier, onOpenSettings: (() -> Unit)? = null) {
+internal fun RelayIssueCardV2(issue: AndroidErrorKind, modifier: Modifier = Modifier, onWifi: Boolean? = null, onOpenSettings: (() -> Unit)? = null) {
     val status by ServerService.tunnelStatusFlow.collectAsState()
     val diagnostics by RelayDiagnostics.state.collectAsState()
     ProblemCard(
-        copy = issue.problem(),
+        copy = if (onWifi == null) issue.problem() else issue.problemNearby(onWifi),
         problem = AppProblem(issue.problem().title, "CONNECTION $issue ${diagnostics.lastExceptionMessage}".trim()),
         modifier = modifier.fillMaxWidth(),
         details = listOf(status.name, diagnostics.lastExceptionMessage, diagnostics.dnsError).filter { it.isNotBlank() }.joinToString(" · "),

@@ -79,7 +79,7 @@ internal fun LightDark(view: View) { val dark = isDark(view.look); IconBtn(if (d
 @Composable
 fun Frame(view: View, acts: Acts, page: @Composable () -> Unit) {
     val c = GraphiteTheme.colors
-    val look = if (view.face != Face.OFF) lookOf(view.face) else cornerOf(view.stage).let { (corner, dot) -> FaceLook(lookOf(view.stage, view).weather, corner, dot, if (view.driveHere) null else driveSays(view.stage, view.drive.folder)) }
+    val look = if (view.face == Face.RECONNECTING && view.onWifi) FaceLook(WeatherState.Local, "Wi-Fi only", 1) else if (view.face != Face.OFF) lookOf(view.face) else cornerOf(view.stage).let { (corner, dot) -> FaceLook(lookOf(view.stage, view).weather, corner, dot, if (view.driveHere) null else driveSays(view.stage, view.drive.folder)) }
     Row(Modifier.fillMaxSize()) {
         Row(Modifier.width(218.dp).fillMaxHeight().part(Part.SIDE).background(c.surface)) {
             Column(Modifier.weight(1f).padding(14.dp, 20.dp, 14.dp, 12.dp), Arrangement.spacedBy(5.dp)) {

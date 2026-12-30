@@ -1959,3 +1959,29 @@ The owner's two remarks after using that build, changed and seen on the V2025 th
 | Y4. Delete a file on the drive, look in the Bin, put it back | It is in the Bin and comes back whole |
 | Y5. Console open on a laptop: let it sleep for 10 minutes, wake it; then change its Wi-Fi | The connection line says direct again within a minute, without a reload |
 | Y6. Download a file through a link with a password that takes longer than 15 minutes | It finishes. The page asks for the password again meanwhile |
+
+## Same Wi-Fi without internet, previews, covers (branch `fix/wifi-offline-and-previews`, 2026-12-28): DEFERRED_TESTS
+
+Both devices need this build: an older app still lists what is only looked at.
+
+| Check | Expected |
+|---|---|
+| Z1. Mac on a Wi-Fi without internet, "Others can find this computer" on, turn the cloud on, wait 3 minutes | After about 15 seconds Home says "Only on your Wi-Fi". The phone still finds it and opens its files after 3 minutes |
+| Z2. The same with the switch off | Home offers "Use Wi-Fi", which leads to the switch |
+| Z3. Phone on a Wi-Fi without internet, cloud on | The notice says that it still works on the same Wi-Fi, or where to allow it. The Mac opens its files |
+| Z4. Internet comes back | Both go back to "Your cloud is on" without a touch |
+| Z5. Look at a photo, a PDF and a large PDF on the other device, both ways; then save one | On the other device only the saved one is among the transfers; the others are "opened" |
+| Z6. Folder with photos, a film, a PDF and a song: on the phone in the Mac's files, on the Mac in its own files and in the phone's | Each shows its cover, in the list and as pictures. A song only if it has one inside |
+
+## Uploads from the browser over the direct link (branch `fix/wifi-offline-and-previews`, 2026-12-30): DEFERRED_TESTS
+
+Needs the relay running with this console. The bytes are on the dashboard ("How data travels") and in the browser's console (`[ROUTE]`). Notes: [`session/20261230_170819/`](../../session/20261230_170819/NOTES.md).
+
+| Check | Expected |
+|---|---|
+| V1. Send a file of about 100 MB from a computer's browser to the phone, both on one Wi-Fi | It arrives whole; the relay carries almost nothing |
+| V2. The same with the phone on mobile data | The same, directly or over TURN |
+| V3. In the middle of V2, turn the browser's Wi-Fi off and on again | The upload goes on by itself within two minutes, and the file is whole |
+| V4. Cancel in the middle; then stop one on the phone | Both sides say so, nothing is saved, and nothing is left over in the app |
+| V5. A folder with 200 photos | All arrive; the phone stays usable |
+| V6. V1 with Safari and with Firefox | The same as in Chrome |

@@ -333,6 +333,7 @@ fun MainAppContainerV2(
                             onConnectPhone = { currentTab = AppTabV2.Remote },
                             onResetPassword = { openPage(MorePage.Password) },
                             sameWifi = { com.pratham.cloudstorage.ui_v2.devices.SameWifiRow(devices) { openPage(MorePage.SameWifi) } },
+                            onWifi = devices.door == com.pratham.cloudstorage.SameWifi.Door.OPEN,
                             updateOffer = updateOffer
                         )
 

@@ -160,6 +160,16 @@ class OtherDevicesModelTest {
         assertTrue("POST /api/auth/logout" in phone.asked)
     }
 
+    /** Owner report 2026-12-28: the list asked for its covers before the device had said that it makes any, and never again. */
+    @Test fun coversComeAlsoWhenTheDeviceSaysLateThatItMakesThem() = runBlocking {
+        laptop.pictures = null; model.found(laptop.id, OtherDevice.Kind.COMPUTER); waitFor("the sign-in page") { it.signIn?.online == true }
+        model.signIn("owner", "right password", "Laptop"); waitFor("its files") { it.files?.folder != null }
+        val place = now.place!!; val context = RuntimeEnvironment.getApplication()
+        assertNull(place.picture(context, entry("notes.txt"), 160))
+        laptop.pictures = true
+        assertEquals("small notes.txt", String(place.picture(context, entry("notes.txt"), 160)!!))
+    }
+
     @Test fun aSignInThatEndedLeadsBackInAndToTheSameFolder() {
         add(laptop, "Laptop")
         model.navigate(CanonicalStoragePath.parse("Photos")); waitFor("Photos") { it.files?.folder?.path?.relative == "Photos" }

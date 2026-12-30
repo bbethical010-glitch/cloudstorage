@@ -95,11 +95,11 @@ class OtherDevicesTest {
         val until = System.nanoTime() + seconds * 1_000_000_000
         while (!on { view.done() }) { check(System.nanoTime() < until) { "Waited $seconds s for $what; page ${view.page}, ask ${view.ask}, problem ${view.askProblem}, toast ${view.toast}, files ${view.far.files}, moving ${view.moving}. The log ends:\n${DebugEventLogger.events.value.takeLast(12).joinToString("\n")}" }; Thread.sleep(25) }
     }
-    private fun app(radio: WifiRadio? = null, through: (String) -> String = { it }): AppModel {
+    private fun app(radio: WifiRadio? = null, alone: Long = 15_000, through: (String) -> String = { it }): AppModel {
         val relay = through(LocalRelay(temporary.root).also { closing += it::close }.url)
         laptop(relay)
         File(stick, "Photos").mkdirs(); File(stick, "note.txt").writeText("from the stick")
-        val app = AppModel(AppMode.practice(File(temporary.root, "practice"), relay, null, radio = { radio }), window, ui.asCoroutineDispatcher(), { true }, readMs = 0, awakeMs = 50, watchMs = 200, version = "from source").also { closing += it::shutDown; it.on { open() } }
+        val app = AppModel(AppMode.practice(File(temporary.root, "practice"), relay, null, radio = { radio }), window, ui.asCoroutineDispatcher(), { true }, readMs = 0, awakeMs = 50, aloneMs = alone, watchMs = 200, version = "from source").also { closing += it::shutDown; it.on { open() } }
         app.waitFor("the welcome") { phase == Phase.SETUP }; app.on { begin(); answerAge(false) }; app.waitFor("the answer") { step == SetupStep.DRIVE }; app.waitFor("the drive") { found.isNotEmpty() }; app.on { useDrive() }
         app.waitFor("the name") { step == SetupStep.ACCOUNT }; app.on { setUp("Asha", "another long password") }; app.waitFor("the start screen") { phase == Phase.OFF }
         app.on { turnOn() }; app.waitFor("the cloud") { phase == Phase.ON }; app.on { go(Page.FILES) }
@@ -314,6 +314,35 @@ class OtherDevicesTest {
         // A new link is a new identity: the old one is gone, the new one there.
         app.on { newLink() }; await("the new identity") { other.neighbours.all.value.keys.let { it.size == 1 && near.nodeId !in it } }; app.waitFor("the new code") { !working && ownCode == WifiIdentity.code(other.neighbours.all.value.keys.single()) }
         app.on { turnOff() }; await("it to be gone") { other.neighbours.all.value.isEmpty() }
+    }
+
+    /** Owner report 2026-12-28: after 90 s without internet the whole cloud was turned off again, and with it the way over the Wi-Fi. */
+    @Test fun `without the internet this computer can still be found and used on the same Wi-Fi`() {
+        val air = Air(); val middle = Middle().also { closing += it::close }; val app = app(air.Ears(), alone = 1_500, through = middle::to)
+        val other = SameWifi(air.Ears(), OtherDevice.Kind.PHONE, { laptopData.signer }) { null }.also { closing += it::close }; other.look(true)
+        app.on { setFindable(true) }; app.waitFor("the switch") { findable && door == SameWifi.Door.OPEN }
+        app.on { turnOff() }; await("it to be gone") { other.neighbours.all.value.isEmpty() }
+        // Not allowed yet: Home knows that it could be, and offers it.
+        middle.silent = true; app.on { setFindable(false); turnOn() }
+        app.waitFor("Home, without the internet") { phase == Phase.ON && face == Face.RECONNECTING }; assertTrue(app.on { !view.onWifi && view.far.near != null })
+        app.on { setFindable(true) }; app.waitFor("the Wi-Fi alone") { onWifi && face == Face.RECONNECTING }
+        await("this computer") { other.neighbours.all.value.size == 1 }; Thread.sleep(2_500); assertTrue(app.on { view.phase == Phase.ON && view.onWifi })
+        val id = other.neighbours.all.value.keys.single()
+        fun cloud(token: String? = null) = com.pratham.cloudstorage.OtherCloud("http://127.0.0.1:1", id, token, patienceMs = 0, near = { other.neighbours[id] })
+        val me = cloud(cloud().signIn("Asha", "another long password").token)
+        assertTrue(me.list(com.pratham.cloudstorage.CanonicalStoragePath.parse("")).any { it.name == "note.txt" })
+    }
+
+    /** Owner report 2026-12-28: no covers in the list of another device, and what was only looked at was listed there as sent. */
+    @Test fun `files of another device show their pictures at once, and looking at one is no transfer`() {
+        val png = java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(java.awt.image.BufferedImage(90, 60, 1), "png", it) }.toByteArray()
+        far.mkdirs(); File(far, "sun.png").writeBytes(png); File(far, "Tax.pdf").writeBytes(aPdf(1)); File(far, "long.pdf").writeBytes(aPdf(1) + ByteArray(5_000_000) { ' '.code.toByte() })
+        val app = app(); app.on { ask(FarAsk.Add); findDevice(laptop.link()!!) }; app.waitFor("the sign-in") { ask is FarAsk.SignIn }
+        app.on { signInDevice(view.ask as FarAsk.SignIn, "maya", FAR_PASSWORD, "Laptop") }; app.waitFor("the files") { here != null }
+        for (name in listOf("sun.png", "Tax.pdf")) assertNotNull(runBlocking { app.small(app.file(name), app.device) }, name)
+        TransferManager.clear()
+        for (name in listOf("sun.png", "long.pdf")) runBlocking { app.look(app.file(name), app.device) }.let { assertFalse(it is Shown.Not, name); (it as? Shown.Pages)?.pdf?.close() }
+        Thread.sleep(300); assertEquals(emptyList(), TransferManager.snapshot.value.items.map { it.filename })
     }
 
     /** It used to say "Looking…" for ever. */

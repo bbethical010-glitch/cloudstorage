@@ -32,7 +32,7 @@ Owner request: people name their devices, and a connection doesn't end because o
 ## How it works
 
 - Everything goes over the online service, with the same requests as the web console: `node-core/.../OtherCloud.kt`. No new server code, no new permission, no direct connection yet. The old direct-connection screen is gone;
-  `P2PClientService` stays in the code and nothing opens it.
+  `P2PClientService` was removed on 2026-12-29, with its `dataSync` permission: nothing opened it.
 - `node-core/.../OtherDeviceStore.kt` (`app/.../OtherDevices.kt` brings the Keystore): the list of devices in the app's private files (`other-devices-v1.json`). **The password is never kept.** The sign-in is sealed with a Keystore key of its own, bound to the device and the online address.
 - `OtherDevicesModel.kt`: which device is open, one `NativeFilesController` for each, signing in, coming back after it was away. `FilesPlace.kt`: where a preview reads from, the phone's drive or another device.
   `node-core/.../DeviceTransfers.kt`: saving and sending (`app/.../PhoneSavedFiles.kt`: where to on the phone). `ui_v2/devices/DeviceViews.kt`: the screens.

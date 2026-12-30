@@ -159,7 +159,7 @@ object Pictures {
 }
 
 /**
- * The small pictures of photos and films for lists, here and in browsers and phones. They are kept in memory for a while and never
+ * The small pictures of photos, films, PDFs (their first page) and songs (the cover inside) for lists, here and in browsers and phones. They are kept in memory for a while and never
  * written anywhere: Enablit doesn't keep a copy of what is on the drive.
  */
 internal class SmallPictures(private val mostBytes: Long = 24L * 1024 * 1024) {
@@ -168,21 +168,27 @@ internal class SmallPictures(private val mostBytes: Long = 24L * 1024 * 1024) {
     /** A page of a hundred photos asks for all of them at once. */
     private val turns = Semaphore(2, true)
 
-    /** Null when the file is no photo or film that can be read. [open] and [path] are only called for one that isn't kept. */
+    /** Null when the file has no picture that can be read. [open] and [path] are only called for one that isn't kept. */
     fun of(id: String, name: String, bytes: Long, changedAt: Long, pixels: Int, path: () -> Path?, open: () -> InputStream?): ByteArray? {
-        val film = Media.isFilm(name)
-        if (!can(name) || bytes <= 0 || !film && bytes > Pictures.MOST_BYTES) return null
+        val film = Media.isFilm(name); val song = Media.isSong(name); val pdf = PdfCover.isPdf(name)
+        if (!can(name) || bytes <= 0 || bytes > when { film || song -> Long.MAX_VALUE; pdf -> PdfCover.MOST_BYTES; else -> Pictures.MOST_BYTES }) return null
         val key = "$pixels:$bytes:$changedAt:$id"
         synchronized(kept) { kept[key] }?.let { return it.takeIf { found -> found.isNotEmpty() } }
-        turns.acquire()
+        // PDFs wait for each other instead, and never hold up the photos.
+        if (!pdf) turns.acquire()
         val made = try {
-            synchronized(kept) { kept[key] } ?: if (film) Media.still(path() ?: return null, pixels) else (open() ?: return null).use { Pictures.jpeg(Pictures.read(name, it, pixels, path)) }
+            synchronized(kept) { kept[key] } ?: when {
+                film -> Media.still(path() ?: return null, pixels)
+                song -> Media.cover(path() ?: return null, pixels)
+                pdf -> Pictures.jpeg(PdfCover.of(pixels) { open()?.use { it.readBytes() } } ?: return null)
+                else -> (open() ?: return null).use { Pictures.jpeg(Pictures.read(name, it, pixels, path)) }
+            }
         } catch (failure: StorageNotAnsweringException) { throw failure }
         catch (failure: IOException) {
             // The drive may just have been pulled out: only a file that was read and makes no sense is remembered as such.
             NodeLog.w("Pictures", "No small picture (${(failure.cause ?: failure)::class.simpleName})")
             if (failure.cause is RuntimeException || failure is javax.imageio.IIOException) ByteArray(0) else return null
-        } finally { turns.release() }
+        } finally { if (!pdf) turns.release() }
         synchronized(kept) {
             kept.put(key, made)?.let { size -= it.size + EXTRA }
             size += made.size + EXTRA
@@ -193,7 +199,6 @@ internal class SmallPictures(private val mostBytes: Long = 24L * 1024 * 1024) {
     }
     companion object {
         private const val EXTRA = 200
-        /** Photos, and a picture out of a film. */
-        fun can(name: String): Boolean = Pictures.canShow(name) || Media.isFilm(name)
+        fun can(name: String): Boolean = Pictures.canShow(name) || Media.isFilm(name) || Media.isSong(name) || PdfCover.isPdf(name)
     }
 }

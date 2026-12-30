@@ -77,7 +77,8 @@ export async function loadPreviewBlob(
   request: ConsoleRequest,
   options: { signal?: AbortSignal; onProgress?: (bytes: number) => void; vaultKey?: CryptoKey | null } = {},
 ): Promise<Blob> {
-  const response = await request(`/api/file-content?path=${encodeURIComponent(file.path)}`, { signal: options.signal });
+  // Only looked at: the phone lists it as opened, and not among the files it sent.
+  const response = await request(`/api/file-content?path=${encodeURIComponent(file.path)}&looking=true`, { signal: options.signal });
   if (!response.ok) {
     await response.body?.cancel().catch(() => {});
     throw new Error(`Couldn't load this file for a preview (HTTP ${response.status}).`);

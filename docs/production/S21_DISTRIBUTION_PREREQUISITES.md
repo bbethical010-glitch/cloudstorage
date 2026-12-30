@@ -169,7 +169,7 @@ All inbound invite links are strictly parsed and validated by `JoinLinkContract`
     - It starts only after the owner turns the node on, shows an ongoing notification with a Stop action, and stops when the owner turns it off.
     - The manifest's `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` carries the same text.
     - Prepare a short video: turn on the node, open the console from a browser, stop the node from the notification.
-  - **Client transfers (`P2PClientService`):** type `DATA_SYNC`, for bounded user-initiated file transfers.
+  - `DATA_SYNC` is no longer declared: the unused `P2PClientService` was removed on 2026-12-29 (version code 24).
 
 ---
 

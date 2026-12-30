@@ -36,6 +36,8 @@ class FakeClouds : AutoCloseable {
         /** Ends a download early. */
         @Volatile var cut = false
         val asked = CopyOnWriteArrayList<String>()
+        /** Whether it makes small pictures; null while its drive isn't ready. */
+        @Volatile var pictures: Boolean? = false
     }
 
     private val devices = ConcurrentHashMap<String, Device>()
@@ -64,7 +66,7 @@ class FakeClouds : AutoCloseable {
         }
         if (request.header("Authorization") != "Bearer ${device.token}") return json("""{"error":"AUTH_REQUIRED"}""", 401)
         when (path) {
-            "/api/storage" -> json("""{"isReady":true,"mountPoint":"Drive ${device.id.first()}","totalBytes":100,"freeBytes":50,"thumbnails":false${device.called?.let { ""","deviceName":"$it"""" }.orEmpty()}}""")
+            "/api/storage" -> json("""{"isReady":${device.pictures != null},"mountPoint":"Drive ${device.id.first()}","totalBytes":100,"freeBytes":50,"thumbnails":${device.pictures == true}${device.called?.let { ""","deviceName":"$it"""" }.orEmpty()}}""")
             "/api/files" -> {
                 val parent = query["path"].orEmpty().trim('/')
                 val found = (device.folders.map { it to null } + device.files.map { it.key to it.value }).filter { inside(parent, it.first) && query["q"].let { q -> q == null || it.first.substringAfterLast('/').contains(q, ignoreCase = true) } }
@@ -86,6 +88,7 @@ class FakeClouds : AutoCloseable {
             "/api/file-content", "/api/download" -> {
                 val at = if (path.endsWith("download")) listOf(query["path"].orEmpty(), query["file"]!!).filter { it.isNotEmpty() }.joinToString("/") else query["path"]!!.trim('/')
                 val bytes = device.files[at] ?: return json("""{"error":"NOT_FOUND"}""", 404)
+                if (query["thumb"] != null) return respondText("small $at")
                 // Without its length, as the online service passes files on.
                 respondOutputStream { write(if (device.cut) bytes.copyOf(bytes.size / 2) else bytes) }
             }
