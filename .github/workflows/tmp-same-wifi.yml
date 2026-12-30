@@ -1,0 +1,38 @@
+# TEMPORARY: shows why OtherDevicesModelTest.aDeviceOnThisWifiIsMetAndComparedOnce fails on Linux. Deleted before the pull request.
+name: Temporary same Wi-Fi probe
+on:
+  push:
+    branches: [ "fix/same-wifi-test" ]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        way: [ as-it-is, conscrypt-off, conscrypt-2.6 ]
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-java@v4
+      with: { java-version: '17', distribution: 'temurin', cache: gradle }
+    - uses: android-actions/setup-android@v3
+      with: { packages: platform-tools }
+    - run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
+    - name: Run the probe and the test
+      env:
+        WAY: ${{ matrix.way }}
+      run: |
+        cat > "$RUNNER_TEMP/way.init.gradle" <<'GRADLE'
+        def way = System.getenv('WAY')
+        allprojects {
+          if (way == 'conscrypt-2.6') configurations.configureEach { resolutionStrategy.eachDependency { d -> if (d.requested.group == 'org.conscrypt' && d.requested.name == 'conscrypt-openjdk-uber') d.useVersion('2.6.3') } }
+          tasks.withType(Test).configureEach { if (way == 'conscrypt-off') systemProperty 'robolectric.conscryptMode', 'OFF' }
+        }
+        GRADLE
+        chmod +x gradlew
+        ./gradlew --no-daemon --console=plain -I "$RUNNER_TEMP/way.init.gradle" :app:testDebugUnitTest --tests '*TmpWifiProbeTest' --tests '*OtherDevicesModelTest'
+    - name: What it said
+      if: ${{ always() }}
+      run: cat app/build/test-results/testDebugUnitTest/*TmpWifiProbe*.xml; grep -h -A12 "<failure" app/build/test-results/testDebugUnitTest/*OtherDevicesModel*.xml || true
