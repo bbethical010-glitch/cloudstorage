@@ -8,8 +8,23 @@ export function DeletionPage() {
     <LegalLayout
       weather="needs" hint="Move over the snow to melt it"
       title="Deleting your data"
-      intro={<p>Enablit has no account with us, so there's no account to close. Your files and settings live on your phone or computer, and you delete them there. The little the app sends online deletes itself, or we delete it on request.</p>}
+      updated="December 29, 2026"
+      intro={<p>This page is for Enablit on Android, Mac and Windows. It explains how to delete your account, which is the name and password you made in the app, and everything that goes with it. We don't have a copy of them: they are kept on your own phone or computer, so you delete them there. The little the app sends online deletes itself, or we delete it on request.</p>}
       sections={[
+        { id: 'account', title: 'Deleting your account', body: (
+          <>
+            <p><strong>On a phone:</strong></p>
+            <ol>
+              <li>Open Enablit, then <strong>More</strong>, then <strong>Privacy</strong>, and choose <strong>Delete this phone's record</strong>. This deletes what we have online about the phone.</li>
+              <li>Go back to <strong>More</strong>, open <strong>You and your password</strong>, and choose <strong>Start over</strong>. This turns your cloud off, deletes your name and password, signs everyone out and removes the people you invited.</li>
+              <li>Uninstall Enablit. Android then deletes the rest of the app's data: share links, activity and the phone's identity key.</li>
+            </ol>
+            <p>If you only want a new name and password, do only step 2, then set them.</p>
+            <p><strong>On a computer:</strong> open <strong>More</strong>, then <strong>Advanced</strong>, then <strong>Remove Enablit's data</strong>. That deletes your name, password, link and the people you invited, and the computer's record online if there is internet. Then quit Enablit and move it to the Trash (Mac) or uninstall it in Settings, Apps (Windows).</p>
+            <p><strong>What stays:</strong> your files. They stay on your drive or in the folder you chose until you delete them, because they're yours, not the app's.</p>
+            <p><strong>If you were invited to somebody else's cloud:</strong> your sign-in is kept on their device. Ask them to remove you.</p>
+          </>
+        ) },
         { id: 'files', title: 'Deleting files', body: (
           <>
             <ul>
@@ -19,9 +34,6 @@ export function DeletionPage() {
             </ul>
           </>
         ) },
-        { id: 'signins', title: 'Signing everyone out', body: <p>On the phone, open More, then <strong>Reset your password</strong>. This turns your cloud off, signs everyone out and cancels every invite; then you set a new name and password. Share links can be stopped one by one under Sharing.</p> },
-        { id: 'everything', title: 'Deleting everything on the phone', body: <p>Uninstall Enablit. Android then deletes all of the app's own data: sign-ins, invites, share links, activity and the phone's identity key. Your files stay in the folder you chose until you delete them, because they're your files, not the app's.</p> },
-        { id: 'computer', title: 'Deleting everything on a computer', body: <p>In Enablit for Mac or Windows, open More, then Advanced, then <strong>Remove Enablit's data</strong>. That forgets your name, password, link and the people you invited, and deletes the computer's record online if there is internet. Then quit Enablit and move it to the Trash (Mac) or uninstall it in Settings, Apps (Windows). Your files stay on the drive.</p> },
         { id: 'online', title: 'Deleting what is online', body: (
           <>
             <ul>
